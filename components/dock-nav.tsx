@@ -40,15 +40,21 @@ export function DockNav<T extends string>({
         <div
           aria-hidden
           style={NOTCH_MASK}
-          className="absolute inset-x-5 top-6 -bottom-2 -z-10 rounded-[2rem] bg-black/30 blur-xl dark:bg-black/70"
+          className="absolute inset-x-5 top-6 -bottom-2 -z-10 rounded-[2rem] bg-black/12 blur-xl dark:bg-black/70"
         />
         <div
           aria-hidden
           style={NOTCH_MASK}
           className={cn(
             "absolute inset-0 -z-10 rounded-[2rem]",
-            "border border-foreground/15 bg-secondary/90 dark:bg-[color-mix(in_oklch,var(--secondary)_88%,var(--foreground))]/90 backdrop-blur-xl backdrop-saturate-150",
-            "shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]",
+            // Vidrio: tinte translúcido + desenfoque de lo que pasa por abajo +
+            // un reflejo arriba. Ojo: en esta barra Chromium no desenfocaba nada
+            // con blur-xl (24px) ni blur-lg (16px); con blur-sm (8px) sí.
+            "border border-black/10 dark:border-white/12",
+            "bg-secondary/70 dark:bg-[color-mix(in_oklch,var(--secondary)_85%,var(--foreground))]/55",
+            "bg-linear-to-b from-white/35 via-white/5 to-transparent dark:from-white/12 dark:via-white/[0.02]",
+            "backdrop-blur-sm backdrop-saturate-[1.8]",
+            "shadow-[inset_0_1px_0_rgb(255_255_255/0.5),inset_0_-1px_0_rgb(0_0_0/0.06)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.18),inset_0_-1px_0_rgb(0_0_0/0.25)]",
           )}
         />
         {tabs.map((tab) => {
