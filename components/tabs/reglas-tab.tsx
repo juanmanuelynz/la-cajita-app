@@ -95,7 +95,7 @@ export function ReglasTab({
   onSelectTournament,
   showTorneoSignal,
 }: ReglasTabProps) {
-  const [subtab, setSubtab] = useState<ReglasSubtab>("torneo");
+  const [subtab, setSubtab] = useState<ReglasSubtab>("ajustes");
   useEffect(() => {
     if (showTorneoSignal) setSubtab("torneo");
   }, [showTorneoSignal]);
@@ -178,7 +178,7 @@ export function ReglasTab({
 
   return (
     <>
-      {/* Pasar a Truco: siempre a la vista en Configuración, arriba de Torneo / Ajustes / Reglas. */}
+      {/* Pasar a Truco: siempre a la vista en Configuración, arriba de Ajustes / Torneo / Reglas. */}
       {/* Bien separada de las pestañas, para que no parezcan parte de la caja. */}
       <div className="pt-3 pb-5">
         <TrucoPromo />
@@ -191,8 +191,8 @@ export function ReglasTab({
         <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm pt-3 pb-2 -mx-1 px-1">
           <IconTabsList
             tabs={[
-              { value: "torneo", label: "Torneo", icon: Flag },
               { value: "ajustes", label: "Ajustes", icon: SlidersHorizontal },
+              { value: "torneo", label: "Torneo", icon: Flag },
               { value: "reglas", label: "Reglas", icon: ScrollText },
             ]}
           />

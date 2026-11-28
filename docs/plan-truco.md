@@ -17,7 +17,7 @@ mano a mano sin flor, la máquina, lecciones, ejercicios y anotador. Acordado el
   antes abría siempre en Poker): `lib/last-app.ts` guarda `la-cajita:app` y
   Poker, al abrir, manda a `/truco` si la última fue Truco. Los botones "Quiero
   jugar Truco / Poker" lo actualizan antes de navegar.
-- En Poker → Configuración, arriba de las pestañas Torneo / Ajustes / Reglas (siempre a la vista), una presentación
+- En Poker → Configuración, arriba de las pestañas Ajustes / Torneo / Reglas (siempre a la vista), una presentación
   de Truco con las cuatro bravas en abanico y "Quiero jugar Truco"
   (`components/truco/truco-promo.tsx`). En Truco → Ajustes, la presentación
   espejo para volver: los cuatro ases en abanico sobre el paño verde y "Quiero
