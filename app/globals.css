@@ -201,6 +201,21 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* En el iPhone, Safari dibuja los campos de fecha con su aspecto nativo:
+     ignora el alto del Input y les pone un ancho mínimo propio, así que se
+     salían de la tarjeta y quedaban más altos que el resto. Sin el aspecto
+     nativo toman el tamaño de los demás campos (el selector sigue abriéndose). */
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
 }
 
 /* Paleta de La Cajita Truco (app/truco): "Oro y espada", colores de la baraja
