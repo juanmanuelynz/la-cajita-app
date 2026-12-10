@@ -91,7 +91,7 @@ const TABS: DockTab<TabId>[] = [
   { id: "reglas", label: "Configuración", short: "Ajustes", icon: Settings },
 ]
 
-// El invitado (GUEST_PIN) solo ve sus sueltas, Entrenar y los Ajustes (con el logout).
+// El invitado solo ve sus sueltas, Entrenar y los Ajustes (con el logout).
 const GUEST_TABS: typeof TABS = [
   { id: "entrenar", label: "Entrenar", short: "Entrenar", icon: Brain },
   { id: "partidas", label: "Partidas", short: "Partidas", icon: CENTER_ICON },
@@ -102,7 +102,10 @@ function LaCajitaPoker() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [role, setRole] = useState<AuthRole | null>(null)
+  /** Quién entró con su PIN (Entrenar graba a su nombre). */
+  const [me, setMe] = useState<Player | null>(null)
   const isGuest = role === "guest"
+  const isAdmin = role === "admin"
   const tabs = isGuest ? GUEST_TABS : TABS
   const [activeTab, setActiveTab] = useState<TabId>("ranking")
   const [emblaRef, emblaApi] = useEmblaCarousel({
@@ -271,16 +274,10 @@ function LaCajitaPoker() {
     await refreshRoster()
   }
 
-  // Alta de jugador desde Entrenar: no lo suma a ningún torneo.
-  const handleCreateTrainingPlayer = async (name: string): Promise<Player> => {
-    const created = await db.createPlayer(name)
-    setAllPlayers(await db.getAllPlayers())
-    return created
-  }
-
   const initializeApp = useCallback(async () => {
     try {
-      const sessionRole = await db.getSessionRole()
+      const { role: sessionRole, player } = await db.getMe()
+      setMe(player)
       setRole(sessionRole)
       if (sessionRole === "guest") {
         await loadCasualData()
@@ -632,7 +629,7 @@ function LaCajitaPoker() {
         onCreateCasual={() => createNewActiveMatch(true)}
         onContinueActive={editActiveMatch}
         onDeleteActive={setActiveMatchToDelete}
-        onConfirmDeleteMatch={isGuest ? undefined : confirmDeleteMatch}
+        onConfirmDeleteMatch={isAdmin ? confirmDeleteMatch : undefined}
         onShowSummary={setSummaryMatchId}
         header={
           isGuest ? (
@@ -660,7 +657,7 @@ function LaCajitaPoker() {
       />
     ),
     entrenar: (
-      <EntrenarTab players={allPlayers} onCreatePlayer={handleCreateTrainingPlayer} />
+      <EntrenarTab me={me} />
     ),
     reglas: isGuest ? (
       <div className="space-y-4 pt-4 pb-8">
@@ -691,6 +688,7 @@ function LaCajitaPoker() {
         onRemovePlayerFromRoster={handleRemovePlayerFromRoster}
         onCreateAndAddPlayer={handleCreateAndAddPlayer}
         onSelectTournament={handleTournamentChange}
+        isAdmin={isAdmin}
         showTorneoSignal={torneoSignal}
       />
     ),

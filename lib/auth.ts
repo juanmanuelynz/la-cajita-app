@@ -32,64 +32,67 @@ function timingSafeEqual(a: string, b: string): boolean {
 }
 
 /**
- * "admin": el PIN del grupo (APP_PIN), ve todo.
- * "guest": el PIN de invitado (GUEST_PIN), solo partidas sueltas y Entrenar.
- * "truco": el PIN de Truco (TRUCO_PIN), solo La Cajita Truco y sin ver a
- *          nadie del grupo (para compartir Truco con gente de afuera).
+ * Cada persona entra con su propio PIN, que la identifica.
+ * "admin":  APP_PIN (variable de Vercel). Ve y administra todo; es el jugador
+ *           ADMIN_PLAYER (Zeta).
+ * "player": jugador de torneo. Ve todo y carga partidas (del torneo y sueltas);
+ *           torneos, roster, borrar partidas registradas y usuarios: solo admin.
+ * "guest":  invitado (gente de afuera). Partidas sueltas y Entrenar en Poker.
+ * Los tres usan Truco completo. Los PIN de "player" y "guest" los genera el
+ * admin (Configuración → Usuarios) y cada uno lo puede cambiar después.
  */
-export type AuthRole = "admin" | "guest" | "truco"
+export type AuthRole = "admin" | "player" | "guest"
 
-/** PIN de cada rol que no es admin. La sesión de esos roles queda atada a su PIN. */
-export type RolePins = { guest?: string; truco?: string }
-
-/** Los PIN de invitado y de Truco, de las variables de entorno (solo servidor/middleware). */
-export function rolePins(): RolePins {
-  return { guest: process.env.GUEST_PIN || undefined, truco: process.env.TRUCO_PIN || undefined }
+export interface Session {
+  role: AuthRole
+  /** Quién es. El admin puede no tener jugador si no existe ADMIN_PLAYER en la base. */
+  playerId: string | null
+  /** Versión del PIN del jugador: al cambiarlo o resetearlo, las sesiones viejas dejan de valer. */
+  pinVersion: number
 }
 
-// Clave de la firma. Admin: el secret solo (igual que siempre, así las
-// sesiones del grupo siguen valiendo). Invitado y Truco: el secret más su PIN,
-// así cambiar ese PIN en Vercel cierra solo las sesiones de ese PIN.
-function keyFor(secret: string, role: AuthRole, pins: RolePins): string | null {
-  if (role === "admin") return secret
-  const pin = pins[role]
-  return pin ? `${secret}:${role}:${pin}` : null
-}
+const ROLES: readonly AuthRole[] = ["admin", "player", "guest"]
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// Formato del token: `${expiry}.${sig}` (admin; igual que antes) o
-// `${expiry}.${rol}.${sig}`. La firma cubre todo lo anterior al último punto,
-// así que el rol no se puede editar.
-export async function makeToken(secret: string, role: AuthRole = "admin", pins: RolePins = {}): Promise<string> {
-  const key = keyFor(secret, role, pins)
-  if (!key) throw new Error(`Falta el PIN del rol ${role}`)
+// "v2" en la clave: los tokens de antes (PIN compartido del grupo) ya no
+// valen, así que al publicar esto todos vuelven a entrar con su PIN.
+const tokenKey = (secret: string) => `${secret}:v2`
+
+// Formato: `${expiry}.${rol}.${playerId | "-"}.${pinVersion}.${firma}`. La
+// firma cubre todo lo anterior, así que nada se puede editar.
+export async function makeToken(secret: string, session: Session): Promise<string> {
   const expiry = Date.now() + AUTH_MAX_AGE_SECONDS * 1000
-  const payload = role === "admin" ? `${expiry}` : `${expiry}.${role}`
-  const sig = await hmacHex(payload, key)
-  return `${payload}.${sig}`
+  const payload = `${expiry}.${session.role}.${session.playerId ?? "-"}.${session.pinVersion}`
+  return `${payload}.${await hmacHex(payload, tokenKey(secret))}`
 }
 
-/** Devuelve el rol del token si es válido y no venció; si no, null. */
-export async function verifyToken(
-  token: string | undefined,
-  secret: string,
-  pins: RolePins = {},
-): Promise<AuthRole | null> {
+/** La sesión del token si la firma es válida y no venció; si no, null. */
+export async function verifyToken(token: string | undefined, secret: string): Promise<Session | null> {
   if (!token) return null
   const parts = token.split(".")
-  if (parts.length !== 2 && parts.length !== 3) return null
-  const role: AuthRole | null =
-    parts.length === 2 ? "admin" : parts[1] === "guest" || parts[1] === "truco" ? parts[1] : null
-  if (!role) return null
-  const key = keyFor(secret, role, pins)
-  if (!key) return null
-  const sig = parts[parts.length - 1]
+  if (parts.length !== 5) return null
+  const [expiryStr, role, player, versionStr, sig] = parts
+  if (!ROLES.includes(role as AuthRole)) return null
+  if (player !== "-" && !UUID.test(player)) return null
+  if (role !== "admin" && player === "-") return null
   const payload = parts.slice(0, -1).join(".")
-  const expected = await hmacHex(payload, key)
-  if (!timingSafeEqual(sig, expected)) return null
-  const expiry = Number(parts[0])
-  if (isNaN(expiry) || expiry < Date.now()) return null
-  return role
+  if (!timingSafeEqual(sig, await hmacHex(payload, tokenKey(secret)))) return null
+  const expiry = Number(expiryStr)
+  const pinVersion = Number(versionStr)
+  if (!Number.isFinite(expiry) || expiry < Date.now() || !Number.isInteger(pinVersion)) return null
+  return { role: role as AuthRole, playerId: player === "-" ? null : player, pinVersion }
 }
+
+/**
+ * Lo que se guarda del PIN de un jugador (nunca el PIN). Determinístico, así
+ * el login busca al jugador directo por esto; con el secret adentro, quien vea
+ * la base no puede probar los 10^6 PIN sin saber APP_SECRET.
+ */
+export async function hashPin(pin: string, secret: string): Promise<string> {
+  return hmacHex(`pin:${pin}`, secret)
+}
+
+export const PIN_PATTERN = /^\d{6}$/
 
 export function verifyPin(input: string, expected: string): boolean {
   return timingSafeEqual(input, expected)

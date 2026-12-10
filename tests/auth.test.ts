@@ -1,51 +1,50 @@
 import { describe, expect, it } from "vitest"
-import { makeToken, verifyToken } from "../lib/auth"
+import { hashPin, makeToken, verifyToken, type Session } from "../lib/auth"
 
 const SECRET = "a".repeat(64)
-const PINS = { guest: "111111", truco: "222222" }
+const PLAYER = "11111111-2222-4333-8444-555555555555"
+const OTHER = "99999999-2222-4333-8444-555555555555"
+const player: Session = { role: "player", playerId: PLAYER, pinVersion: 3 }
 
-describe("auth tokens con rol", () => {
-  it("el token de admin conserva el formato viejo (expiry.firma)", async () => {
-    const token = await makeToken(SECRET)
-    expect(token.split(".")).toHaveLength(2)
-    expect(await verifyToken(token, SECRET)).toBe("admin")
+describe("auth tokens por jugador", () => {
+  it("devuelve rol, jugador y versión del PIN", async () => {
+    expect(await verifyToken(await makeToken(SECRET, player), SECRET)).toEqual(player)
+    const admin: Session = { role: "admin", playerId: null, pinVersion: 0 }
+    expect(await verifyToken(await makeToken(SECRET, admin), SECRET)).toEqual(admin)
+    const guest: Session = { role: "guest", playerId: OTHER, pinVersion: 1 }
+    expect(await verifyToken(await makeToken(SECRET, guest), SECRET)).toEqual(guest)
   })
 
-  it("el token de invitado devuelve guest", async () => {
-    const token = await makeToken(SECRET, "guest", PINS)
-    expect(token.split(".")).toHaveLength(3)
-    expect(await verifyToken(token, SECRET, PINS)).toBe("guest")
+  it("no se puede editar rol, jugador ni versión", async () => {
+    const [expiry, , id, version, sig] = (await makeToken(SECRET, player)).split(".")
+    expect(await verifyToken(`${expiry}.admin.${id}.${version}.${sig}`, SECRET)).toBeNull()
+    expect(await verifyToken(`${expiry}.player.${OTHER}.${version}.${sig}`, SECRET)).toBeNull()
+    expect(await verifyToken(`${expiry}.player.${id}.4.${sig}`, SECRET)).toBeNull()
   })
 
-  it("no se puede pasar de invitado a admin editando el token", async () => {
-    const [expiry, , sig] = (await makeToken(SECRET, "guest", PINS)).split(".")
-    expect(await verifyToken(`${expiry}.${sig}`, SECRET, PINS)).toBeNull()
-    expect(await verifyToken(`${expiry}.admin.${sig}`, SECRET, PINS)).toBeNull()
+  it("los tokens del PIN compartido de antes ya no valen", async () => {
+    // Formato viejo: `${expiry}.${sig}` (admin) o `${expiry}.${rol}.${sig}`.
+    const expiry = Date.now() + 1e6
+    expect(await verifyToken(`${expiry}.abc`, SECRET)).toBeNull()
+    expect(await verifyToken(`${expiry}.guest.abc`, SECRET)).toBeNull()
   })
 
-  it("rechaza firma de otro secret y tokens vencidos o vacíos", async () => {
-    expect(await verifyToken(await makeToken("b".repeat(64), "guest", PINS), SECRET, PINS)).toBeNull()
+  it("rechaza firma de otro secret, vencidos y vacíos", async () => {
+    expect(await verifyToken(await makeToken("b".repeat(64), player), SECRET)).toBeNull()
     expect(await verifyToken(undefined, SECRET)).toBeNull()
-    expect(await verifyToken("1.guest.abc", SECRET)).toBeNull()
+    expect(await verifyToken("1.player.x.0.abc", SECRET)).toBeNull()
   })
 
-  it("el token de Truco devuelve truco y no sirve como invitado ni admin", async () => {
-    const token = await makeToken(SECRET, "truco", PINS)
-    expect(await verifyToken(token, SECRET, PINS)).toBe("truco")
-    const [expiry, , sig] = token.split(".")
-    expect(await verifyToken(`${expiry}.guest.${sig}`, SECRET, PINS)).toBeNull()
-    expect(await verifyToken(`${expiry}.${sig}`, SECRET, PINS)).toBeNull()
+  it("un jugador o invitado siempre tiene jugador", async () => {
+    const token = await makeToken(SECRET, { role: "guest", playerId: null, pinVersion: 0 })
+    expect(await verifyToken(token, SECRET)).toBeNull()
   })
 
-  it("cambiar el PIN de invitado o de Truco cierra solo esas sesiones", async () => {
-    const admin = await makeToken(SECRET)
-    const guest = await makeToken(SECRET, "guest", PINS)
-    const truco = await makeToken(SECRET, "truco", PINS)
-    const newGuestPin = { ...PINS, guest: "333333" }
-    expect(await verifyToken(guest, SECRET, newGuestPin)).toBeNull()
-    expect(await verifyToken(truco, SECRET, newGuestPin)).toBe("truco")
-    expect(await verifyToken(admin, SECRET, newGuestPin)).toBe("admin")
-    // Sin el PIN configurado, el rol no existe.
-    expect(await verifyToken(truco, SECRET, { guest: PINS.guest })).toBeNull()
+  it("el hash del PIN depende del secret y no es el PIN", async () => {
+    const h = await hashPin("123456", SECRET)
+    expect(h).toBe(await hashPin("123456", SECRET))
+    expect(h).not.toBe(await hashPin("123457", SECRET))
+    expect(h).not.toBe(await hashPin("123456", "b".repeat(64)))
+    expect(h).not.toContain("123456")
   })
 })

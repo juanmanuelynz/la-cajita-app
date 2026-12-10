@@ -1,8 +1,8 @@
 "use client"
 
 // La Cajita Truco: app hermana de Poker (ver docs/plan-truco.md). Misma PWA y
-// misma sesión (admin e invitado); se entra y se sale desde Configuración. Con
-// el PIN de Truco (rol "truco") solo existe esta app: no se ofrece ir a Poker.
+// misma sesión (todos los usuarios la usan completa); se entra y se sale desde
+// Configuración.
 
 import { useEffect, useState } from "react"
 import { Brain, GraduationCap, Settings, Swords } from "lucide-react"
@@ -21,7 +21,6 @@ import { PokerPromo } from "@/components/poker-promo"
 import { DockNav, type DockTab } from "@/components/dock-nav"
 import { OfflineIndicator } from "@/components/offline-indicator"
 import { PWAInstall } from "@/components/pwa-install"
-import { getSessionRole } from "@/lib/database"
 
 type TrucoTab = "aprender" | "practicar" | "jugar" | "anotar" | "config"
 
@@ -42,13 +41,6 @@ export default function TrucoPage() {
   const [tab, setTab] = useState<TrucoTab>("anotar")
   useTrucoTheme()
   useEffect(() => setLastApp("truco"), [])
-  // La sesión de Truco no puede entrar a Poker: sin la presentación para ir.
-  const [trucoOnly, setTrucoOnly] = useState(true)
-  useEffect(() => {
-    getSessionRole()
-      .then((role) => setTrucoOnly(role === "truco"))
-      .catch(() => {})
-  }, [])
 
   // Splash de Truco cada vez que se llega (también desde Poker, como al revés).
   // Arranca en "on" desde el primer HTML.
@@ -84,7 +76,7 @@ export default function TrucoPage() {
     anotar: <Anotador active={tab === "anotar"} />,
     config: (
       <div className="space-y-4 pt-4 pb-8">
-        {!trucoOnly && <PokerPromo />}
+        <PokerPromo />
         <AjustesCard />
       </div>
     ),

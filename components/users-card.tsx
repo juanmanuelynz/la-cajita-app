@@ -1,0 +1,239 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Copy, KeyRound, Plus } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ChipSpinner } from "@/components/poker-chip";
+import * as db from "@/lib/database";
+import type { UserAccess, UserRow } from "@/lib/types";
+
+type AccessChoice = UserAccess | "none";
+
+const ACCESS_LABEL: Record<AccessChoice, string> = {
+  player: "Jugador de torneo",
+  guest: "Invitado",
+  none: "Sin acceso",
+};
+
+/** El PIN recién generado: se muestra una sola vez (en la base queda cifrado). */
+function PinReveal({ shown, onClose }: { shown: { name: string; pin: string } | null; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [shown]);
+  return (
+    <Dialog open={!!shown} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>PIN de {shown?.name}</DialogTitle>
+          <DialogDescription>
+            Pasáselo ahora: después no se puede volver a ver (si se pierde, se genera otro). Lo puede cambiar por uno
+            propio en Configuración → Ajustes.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-2 text-center font-mono text-4xl font-bold tracking-[0.3em] tabular-nums">{shown?.pin}</div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            className="flex-1"
+            onClick={() => {
+              if (!shown) return;
+              navigator.clipboard?.writeText(shown.pin).then(
+                () => setCopied(true),
+                () => {},
+              );
+            }}
+          >
+            <Copy className="w-4 h-4 mr-2" />
+            {copied ? "Copiado" : "Copiar"}
+          </Button>
+          <Button className="flex-1" onClick={onClose}>
+            Listo
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AccessSelect({
+  value,
+  onChange,
+  disabled,
+  withNone = true,
+}: {
+  value: AccessChoice;
+  onChange: (v: AccessChoice) => void;
+  disabled?: boolean;
+  withNone?: boolean;
+}) {
+  return (
+    <Select value={value} onValueChange={(v) => onChange(v as AccessChoice)} disabled={disabled}>
+      <SelectTrigger className="w-[11rem] shrink-0">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {(withNone ? (["player", "guest", "none"] as const) : (["player", "guest"] as const)).map((a) => (
+          <SelectItem key={a} value={a}>
+            {ACCESS_LABEL[a]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/**
+ * Configuración → Ajustes, solo admin: quién puede entrar y con qué PIN.
+ * Cada uno entra con el suyo y así la app sabe quién es (Entrenar y Practicar
+ * graban a su nombre).
+ */
+export function UsersCard() {
+  const [users, setUsers] = useState<UserRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [shown, setShown] = useState<{ name: string; pin: string } | null>(null);
+  const [newName, setNewName] = useState("");
+  const [newAccess, setNewAccess] = useState<UserAccess>("player");
+  const [showOthers, setShowOthers] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setUsers(await db.getUsers());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron cargar los usuarios");
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const run = async (id: string, fn: () => Promise<void>) => {
+    setBusyId(id);
+    setError(null);
+    try {
+      await fn();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const changeAccess = (u: UserRow, choice: AccessChoice) =>
+    run(u.id, async () => {
+      const access = choice === "none" ? null : choice;
+      await db.setUserAccess(u.id, access);
+      // Recién habilitado y sin PIN: se le genera uno.
+      if (access && !u.has_pin) setShown({ name: u.name, pin: await db.resetUserPin(u.id) });
+    });
+
+  const resetPin = (u: UserRow) =>
+    run(u.id, async () => {
+      setShown({ name: u.name, pin: await db.resetUserPin(u.id) });
+    });
+
+  const create = () => {
+    const name = newName.trim();
+    if (!name) return;
+    void run("new", async () => {
+      const { user, pin } = await db.createUser(name, newAccess);
+      setNewName("");
+      setShown({ name: user.name, pin });
+    });
+  };
+
+  const withAccess = (users ?? []).filter((u) => u.access);
+  const others = (users ?? []).filter((u) => !u.access);
+
+  const row = (u: UserRow) => (
+    <div key={u.id} className="flex items-center gap-2 rounded-lg border py-2 pl-3 pr-2">
+      <span className="min-w-0 flex-1 truncate font-medium">{u.name}</span>
+      {busyId === u.id && <ChipSpinner className="w-4 h-4 shrink-0" />}
+      <AccessSelect value={u.access ?? "none"} onChange={(v) => changeAccess(u, v)} disabled={busyId !== null} />
+      {u.access && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => resetPin(u)}
+          disabled={busyId !== null}
+          aria-label={`PIN nuevo para ${u.name}`}
+          title="PIN nuevo"
+        >
+          <KeyRound className="w-4 h-4" />
+        </Button>
+      )}
+    </div>
+  );
+
+  return (
+    <Card>
+      <PinReveal shown={shown} onClose={() => setShown(null)} />
+      <CardHeader>
+        <CardTitle className="text-xl">Usuarios</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Cada uno entra con su propio PIN. Jugador de torneo: ve todo y carga partidas. Invitado: sueltas y Entrenar.
+          Todos usan Truco. La llave genera un PIN nuevo y cierra sus sesiones abiertas.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {error && <p className="text-sm text-rose-500">{error}</p>}
+        {users === null ? (
+          <ChipSpinner className="w-5 h-5" />
+        ) : (
+          <>
+            {withAccess.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nadie tiene PIN todavía.</p>
+            ) : (
+              <div className="space-y-2">{withAccess.map(row)}</div>
+            )}
+
+            <form
+              className="space-y-2 pt-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                create();
+              }}
+            >
+              <div className="text-xs text-muted-foreground">Nuevo usuario</div>
+              <div className="flex gap-2">
+                <Input
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Nombre"
+                  maxLength={50}
+                  aria-label="Nombre del nuevo usuario"
+                />
+                <AccessSelect
+                  value={newAccess}
+                  onChange={(v) => v !== "none" && setNewAccess(v)}
+                  withNone={false}
+                />
+              </div>
+              <Button type="submit" variant="outline" className="w-full" disabled={!newName.trim() || busyId !== null}>
+                {busyId === "new" ? <ChipSpinner className="w-4 h-4 mr-2" /> : <Plus className="w-4 h-4 mr-2" />}
+                Crear y generar PIN
+              </Button>
+            </form>
+
+            {others.length > 0 && (
+              <div className="space-y-2 pt-2">
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground underline"
+                  onClick={() => setShowOthers((v) => !v)}
+                >
+                  {showOthers ? "Ocultar" : "Ver"} jugadores sin acceso ({others.length})
+                </button>
+                {showOthers && <div className="space-y-2">{others.map(row)}</div>}
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

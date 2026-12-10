@@ -9,6 +9,9 @@ import { Switch } from "@/components/ui/switch";
 import { logout } from "@/app/login/actions";
 import { useSoundEnabled } from "@/hooks/use-sound-enabled";
 import { playSound } from "@/lib/sounds";
+import * as db from "@/lib/database";
+import type { AuthRole } from "@/lib/auth";
+import { ChangePinButton } from "@/components/change-pin";
 
 /**
  * Tema, sonidos y cerrar sesión. Va en Configuración → Ajustes (y es todo lo
@@ -21,6 +24,13 @@ export function AjustesCard() {
   useEffect(() => setMounted(true), []);
   const isDark = mounted && theme === "dark";
   const [soundOn, setSoundOn] = useSoundEnabled();
+  // El admin entra con APP_PIN (se cambia en Vercel); los demás cambian el suyo acá.
+  const [me, setMe] = useState<{ role: AuthRole; name: string | null } | null>(null);
+  useEffect(() => {
+    db.getMe()
+      .then((m) => setMe({ role: m.role, name: m.player?.name ?? null }))
+      .catch(() => {});
+  }, []);
 
   return (
     <Card>
@@ -60,7 +70,13 @@ export function AjustesCard() {
           </span>
         </div>
 
-
+        {me?.name && (
+          <p className="text-sm text-muted-foreground">
+            Entraste como <span className="font-semibold text-foreground">{me.name}</span>
+            {me.role === "admin" ? " (admin)" : me.role === "guest" ? " (invitado)" : ""}
+          </p>
+        )}
+        {me && me.role !== "admin" && <ChangePinButton />}
         <form action={logout}>
           <Button type="submit" variant="outline" className="w-full">
             <LogOut className="w-4 h-4 mr-2" />

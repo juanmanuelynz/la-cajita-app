@@ -115,3 +115,18 @@ export interface DailyResult {
   score: number
   total: number
 }
+
+/** Tipo de usuario de un jugador con PIN propio (el admin entra con APP_PIN). */
+export type UserAccess = "player" | "guest"
+
+/** Jugador visto desde Configuración → Usuarios (solo admin). Nunca trae el PIN. */
+export interface UserRow {
+  id: string
+  name: string
+  /** null: no puede entrar. */
+  access: UserAccess | null
+  has_pin: boolean
+  /** Está o estuvo en el roster de algún torneo. */
+  fixed: boolean
+  truco_only: boolean
+}

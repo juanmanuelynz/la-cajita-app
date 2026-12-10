@@ -63,6 +63,11 @@ const MIGRATIONS = [
         AND NOT EXISTS (SELECT 1 FROM active_matches WHERE players::text LIKE '%' || p.id::text || '%');
     END IF;
   END $$`,
+  // 17-player-pins.sql: cada jugador entra con su propio PIN.
+  "ALTER TABLE players ADD COLUMN IF NOT EXISTS access TEXT CHECK (access IN ('player', 'guest'))",
+  "ALTER TABLE players ADD COLUMN IF NOT EXISTS pin_hash TEXT",
+  "ALTER TABLE players ADD COLUMN IF NOT EXISTS pin_version INTEGER NOT NULL DEFAULT 0",
+  "CREATE UNIQUE INDEX IF NOT EXISTS players_pin_hash ON players (pin_hash)",
 ]
 
 const url = process.env.DATABASE_URL

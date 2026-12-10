@@ -4,12 +4,12 @@
 // (truco_answers). El jugador es el mismo que eligió en Entrenar (misma clave
 // de localStorage); el nivel, la meta del día y la racha son propios de Truco.
 
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Flame, UserRound } from "lucide-react"
+import { useCallback, useEffect, useState } from "react"
+import { Check, ChevronLeft, ChevronRight, Flame } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { AnswerButton, answerTone } from "@/components/training/drill-shell"
-import { Avatar, HIDDEN_TRAINEES, PlayerDrawer } from "@/components/training/progress-panel"
+import { Avatar, NoPlayerCard } from "@/components/training/progress-panel"
 import { useBackToClose } from "@/hooks/use-back-to-close"
 import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
@@ -22,7 +22,6 @@ import { cn } from "@/lib/utils"
 import { SpanishCard } from "./spanish-card"
 
 /** La misma clave que Entrenar: el jugador se elige una vez por celular. */
-const PLAYER_KEY = "la-cajita:entrenar:jugador"
 
 const QUIZ_DESC: Record<TrucoQuizId, string> = {
   gana: "Dos cartas: ¿cuál gana la baza?",
@@ -66,44 +65,18 @@ function GoalRing({ done, goal }: { done: number; goal: number }) {
   )
 }
 
-function TrainerCard({
-  player,
-  progress,
-  onPick,
-}: {
-  player: Player | undefined
-  progress: TrucoProgress | null
-  onPick: () => void
-}) {
-  if (!player) {
-    return (
-      <button
-        type="button"
-        onClick={onPick}
-        className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-primary/50 bg-primary/5 p-3 text-left active:scale-[0.99]"
-      >
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-          <UserRound className="h-6 w-6 text-muted-foreground" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="font-semibold">¿Quién sos?</div>
-          <div className="text-xs text-muted-foreground">Elegí tu nombre para guardar tu progreso</div>
-        </div>
-        <ChevronDown className="h-5 w-5 text-muted-foreground" />
-      </button>
-    )
-  }
+function TrainerCard({ player, progress }: { player: Player | null; progress: TrucoProgress | null }) {
+  if (!player) return <NoPlayerCard />
   const right = progress ? Object.values(progress.byQuiz).reduce((a, t) => a + t.right, 0) : 0
   const lvl = trucoLevelFor(right)
   const streak = progress ? dayStreak(progress.days, getTodayLocalDate()) : 0
   return (
     <div className="flex items-center gap-3 rounded-2xl border bg-gradient-to-br from-primary/20 via-card to-card px-3 py-2">
-      <button type="button" onClick={onPick} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Cambiar quién practica">
+      <div className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <Avatar name={player.name} className="h-10 w-10" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
             <span className="min-w-0 truncate font-bold leading-tight">{player.name}</span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           </div>
           <div className="mt-1 flex items-center gap-2">
             <div className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-muted">
@@ -114,7 +87,7 @@ function TrainerCard({
             </span>
           </div>
         </div>
-      </button>
+      </div>
       {streak > 0 && (
         <div className="flex shrink-0 items-center gap-0.5 text-sm font-bold text-primary" title={`${streak} días seguidos`}>
           <Flame className="size-4" />
@@ -224,54 +197,17 @@ function QuizScreen({
 }
 
 export function Practicar() {
-  const [allPlayers, setAllPlayers] = useState<Player[]>([])
-  const players = useMemo(
-    () => allPlayers.filter((p) => !HIDDEN_TRAINEES.includes(p.name.trim().toLowerCase())),
-    [allPlayers],
-  )
-  const [playerId, setPlayerId] = useState<string | null>(null)
+  /** Quién entró con su PIN: el progreso va a su nombre. */
+  const [me, setMe] = useState<Player | null>(null)
+  const playerId = me?.id ?? null
   const [progress, setProgress] = useState<TrucoProgress | null>(null)
-  const [pickOpen, setPickOpen] = useState(false)
   const [open, setOpen] = useState<TrucoQuizId | null>(null)
-  /** Sesión de Truco (TRUCO_PIN): no ve a nadie más; solo su jugador. */
-  const [alone, setAlone] = useState(false)
-  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
-    let saved: string | null = null
-    try {
-      saved = localStorage.getItem(PLAYER_KEY)
-      setPlayerId(saved)
-    } catch {}
-    db.getSessionRole()
-      .then(async (role) => {
-        if (role === "truco") {
-          setAlone(true)
-          // Solo el jugador de este celular (si es de Truco; si no, se olvida).
-          const me = saved ? await db.getTrucoPlayer(saved) : null
-          setAllPlayers(me ? [me] : [])
-        } else {
-          setAllPlayers(await db.getTrucoPlayers())
-        }
-        setLoaded(true)
-      })
+    db.getMe()
+      .then((m) => setMe(m.player))
       .catch(() => {}) // sin señal: se practica igual, sin guardar
   }, [])
-
-  const changePlayer = (id: string | null) => {
-    setPlayerId(id)
-    setProgress(null)
-    try {
-      if (id) localStorage.setItem(PLAYER_KEY, id)
-      else localStorage.removeItem(PLAYER_KEY)
-    } catch {}
-  }
-
-  // Si el jugador guardado ya no existe (se borró) o esta sesión no lo puede usar, olvidarlo.
-  useEffect(() => {
-    if (playerId && loaded && (alone || allPlayers.length > 0) && !allPlayers.some((p) => p.id === playerId))
-      changePlayer(null)
-  }, [allPlayers, playerId, loaded, alone])
 
   useEffect(() => {
     if (!playerId) return
@@ -307,36 +243,15 @@ export function Practicar() {
   const close = useCallback(() => setOpen(null), [])
   useBackToClose(open !== null, close, "truco-practica")
 
-  const drawer = (
-    <PlayerDrawer
-      open={pickOpen}
-      onOpenChange={setPickOpen}
-      players={players}
-      value={playerId}
-      onChange={changePlayer}
-      alone={alone}
-      onCreate={async (name) => {
-        const p = await db.createTrucoPlayer(name)
-        setAllPlayers(alone ? [p] : await db.getTrucoPlayers())
-        return p
-      }}
-    />
-  )
-
   if (open) {
     return (
-      <>
-        {drawer}
-        <QuizScreen id={open} onClose={close} onAnswer={(c) => onAnswer(open, c)} />
-      </>
+      <QuizScreen id={open} onClose={close} onAnswer={(c) => onAnswer(open, c)} />
     )
   }
 
-  const player = players.find((p) => p.id === playerId)
   return (
     <div className="space-y-3 pt-4 pb-8">
-      {drawer}
-      <TrainerCard player={player} progress={progress} onPick={() => setPickOpen(true)} />
+      <TrainerCard player={me} progress={progress} />
       {TRUCO_QUIZ_IDS.map((id) => {
         const t = progress?.byQuiz[id]
         return (
@@ -358,11 +273,6 @@ export function Practicar() {
           </button>
         )
       })}
-      {!player && (
-        <p className="px-1 text-xs text-muted-foreground">
-          Podés practicar igual sin elegir tu nombre; solo que no se guarda tu progreso.
-        </p>
-      )}
     </div>
   )
 }

@@ -7,7 +7,7 @@ import type { Player } from "@/lib/types"
 import { isGameFree, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
 import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
 import { TrainingContext } from "@/components/training/drill-shell"
-import { HIDDEN_TRAINEES, TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
+import { TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
 import { PracticeSession } from "@/components/training/practice-session"
 import { PreflopVsDrill } from "@/components/training/preflop-vs-drill"
 import { DailyChallenge } from "@/components/training/daily-challenge"
@@ -269,21 +269,13 @@ function DrillMenu({
   )
 }
 
-const PLAYER_KEY = "la-cajita:entrenar:jugador"
-
-
 export function EntrenarTab({
-  players: allPlayers,
-  onCreatePlayer,
+  me,
 }: {
-  players: Player[]
-  /** "Soy nuevo": crea el jugador (sin sumarlo a ningún torneo) y lo devuelve. */
-  onCreatePlayer?: (name: string) => Promise<Player>
+  /** Quién entró con su PIN: el progreso y el Desafío van a su nombre. */
+  me: Player | null
 }) {
-  const players = useMemo(
-    () => allPlayers.filter((p) => !HIDDEN_TRAINEES.includes(p.name.trim().toLowerCase())),
-    [allPlayers],
-  )
+  const playerId = me?.id ?? null
   const [game, setGame] = useState<GameId>("holdem")
   const [deck, setDeck] = useState<DeckType>("long")
   const [subtab, setSubtab] = useState<Subtab>("ejercicios")
@@ -292,21 +284,19 @@ export function EntrenarTab({
   const topRef = useRef<HTMLDivElement>(null)
   /** Lección abierta en Aprender (se sacan las pestañas de arriba). */
   const [inLesson, setInLesson] = useState(false)
-  const [playerId, setPlayerId] = useState<string | null>(null)
   /** Práctica de "lo que más fallo" en curso (reemplaza la pantalla de ejercicios). */
   const [practice, setPractice] = useState<WeakSpot[] | null>(null)
   const [version, setVersion] = useState(0)
   const [challengeActive, setChallengeActive] = useState(false)
 
-  // Recordar el último juego elegido y quién entrena, en este dispositivo.
+  // Recordar el último juego elegido, en este dispositivo.
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")
       if (saved?.game in GAMES) setGame(saved.game)
       if (saved?.deck === "long" || saved?.deck === "short") setDeck(saved.deck)
-      setPlayerId(localStorage.getItem(PLAYER_KEY))
     } catch {
-      // sin storage: arrancamos con Hold'em Long y sin jugador
+      // sin storage: arrancamos con Hold'em Long
     }
   }, [])
   useEffect(() => {
@@ -316,21 +306,6 @@ export function EntrenarTab({
       // ignorar
     }
   }, [game, deck])
-
-  // Si el jugador guardado ya no existe (se borró), olvidarlo.
-  useEffect(() => {
-    if (playerId && players.length > 0 && !players.some((p) => p.id === playerId)) changePlayer(null)
-  }, [players, playerId])
-
-  const changePlayer = (id: string | null) => {
-    setPlayerId(id)
-    try {
-      if (id) localStorage.setItem(PLAYER_KEY, id)
-      else localStorage.removeItem(PLAYER_KEY)
-    } catch {
-      // ignorar
-    }
-  }
 
   // Cada respuesta se guarda (si hay jugador elegido). Si falla por falta de
   // señal, se pierde esa respuesta: no vale la pena una cola para esto.
@@ -387,7 +362,7 @@ export function EntrenarTab({
   const entry = drill ? ENTRIES.find((e) => e.id === drill)! : null
   const inExercise =
     (subtab === "ejercicios" && (!!drill || !!practice || challengeActive || bots)) || (subtab === "aprender" && inLesson)
-  const heroName = players.find((p) => p.id === playerId)?.name ?? "Vos"
+  const heroName = me?.name ?? "Vos"
   const vsSituation = drill === "vsOpen" || drill === "vs3bet" ? drill : null
 
   /** Juego y mazo en una sola fila; el mazo es una pastilla que alterna. */
@@ -489,10 +464,7 @@ export function EntrenarTab({
                 <>
                   {!challengeActive && (
                     <TrainerCard
-                      players={players}
-                      playerId={playerId}
-                      onPlayerChange={changePlayer}
-                      onCreatePlayer={onCreatePlayer}
+                      player={me}
                       progress={progress}
                       onPractice={setPractice}
                     />

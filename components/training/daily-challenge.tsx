@@ -240,7 +240,7 @@ export function DailyChallenge({
   const done = submitted || finished
   const myPos = board ? board.findIndex((r) => r.player_id === playerId) : -1
   const status = !playerId
-    ? "Elegí quién sos para jugar"
+    ? "Sin jugador: no se puede jugar"
     : done
       ? `Sacaste ${mine ? mine.score : score}/${DAILY_LENGTH}${myPos >= 0 && board ? ` · ${myPos + 1}º de ${board.length}` : ""}`
       : answers.length > 0

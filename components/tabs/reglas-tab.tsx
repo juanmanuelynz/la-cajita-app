@@ -38,6 +38,7 @@ import { X } from "lucide-react";
 import { AjustesCard } from "@/components/ajustes-card";
 import { TrucoPromo } from "@/components/truco/truco-promo";
 import { TournamentClosingPodium } from "@/components/tournament-closing-podium";
+import { UsersCard } from "@/components/users-card";
 
 type ReglasSubtab = "torneo" | "reglas" | "ajustes";
 
@@ -64,6 +65,8 @@ interface ReglasTabProps {
   onRemovePlayerFromRoster: (playerId: string) => Promise<void>;
   onCreateAndAddPlayer: (name: string) => Promise<void>;
   onSelectTournament: (tournamentId: string) => void;
+  /** Admin (APP_PIN): crea y cierra torneos, arma el roster y maneja los usuarios. El jugador de torneo solo mira. */
+  isAdmin: boolean;
   /** Cada vez que cambia, vuelve a la sub-pestaña Torneo (al tocar el nombre del torneo en otra pantalla). */
   showTorneoSignal?: number;
 }
@@ -93,6 +96,7 @@ export function ReglasTab({
   onRemovePlayerFromRoster,
   onCreateAndAddPlayer,
   onSelectTournament,
+  isAdmin,
   showTorneoSignal,
 }: ReglasTabProps) {
   const [subtab, setSubtab] = useState<ReglasSubtab>("ajustes");
@@ -125,6 +129,7 @@ export function ReglasTab({
 
   // Gestión del roster del torneo seleccionado.
   const isTournamentClosed = !!selectedTournament?.closed_at;
+  const canEditRoster = isAdmin && !isTournamentClosed;
   const rosterIds = new Set(roster.map((p) => p.id));
   const availableToAdd = allPlayers.filter((p) => !rosterIds.has(p.id));
   const [showAddPlayer, setShowAddPlayer] = useState(false);
@@ -235,15 +240,17 @@ export function ReglasTab({
               </div>
 
               <div className="flex gap-2 pt-2">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => onShowCreateTournament(true)}
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  Crear Torneo
-                </Button>
-                {selectedTournament && !selectedTournament.closed_at && (
+                {isAdmin && (
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => onShowCreateTournament(true)}
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Crear Torneo
+                  </Button>
+                )}
+                {isAdmin && selectedTournament && !selectedTournament.closed_at && (
                   <Button
                     variant="outline"
                     className="flex-1"
@@ -289,7 +296,7 @@ export function ReglasTab({
                         className="flex items-center justify-between pl-4 pr-2 py-2 rounded-lg border"
                       >
                         <span className="text-base font-medium">{p.name}</span>
-                        {!isTournamentClosed && (
+                        {canEditRoster && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -309,7 +316,7 @@ export function ReglasTab({
                   </div>
                 )}
 
-                {!isTournamentClosed && (
+                {canEditRoster && (
                   <>
                     {availableToAdd.length > 0 && (
                       <div className="space-y-2 pt-2">
@@ -611,6 +618,7 @@ export function ReglasTab({
 
         <TabsContent value="ajustes" className="pt-4 pb-8 space-y-6 mt-0">
           <AjustesCard />
+          {isAdmin && <UsersCard />}
         </TabsContent>
       </Tabs>
 

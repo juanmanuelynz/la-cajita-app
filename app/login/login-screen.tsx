@@ -86,9 +86,7 @@ export function LoginScreen({ initialApp }: { initialApp: CajitaApp }) {
 
   useEffect(() => {
     if (!state?.ok) return;
-    // El PIN de Truco entra solo a Truco: si la escena era la de Poker, pasa a la de Truco.
-    const toTruco = truco || state.app === "truco";
-    if (toTruco && !truco) setApp("truco");
+    const toTruco = truco;
     // Se cierra el teclado, así la escena queda centrada igual que el splash.
     inputRef.current?.blur();
     playSequence(
@@ -110,11 +108,9 @@ export function LoginScreen({ initialApp }: { initialApp: CajitaApp }) {
           ],
     );
     const t1 = setTimeout(() => setRevealed(true), REVEAL_AT_MS);
-    // El login se muestra en la dirección que se abrió: se recarga esa misma
-    // (la sesión de Truco, siempre a /truco; el middleware igual lo asegura).
+    // El login se muestra en la dirección que se abrió: se recarga esa misma.
     const here = window.location.pathname;
-    const target =
-      here === "/login" ? (toTruco ? "/truco" : "/") : state.app === "truco" && !here.startsWith("/truco") ? "/truco" : here + window.location.search;
+    const target = here === "/login" ? (toTruco ? "/truco" : "/") : here + window.location.search;
     const t2 = setTimeout(() => window.location.replace(target), OPEN_DURATION_MS);
     return () => {
       clearTimeout(t1);

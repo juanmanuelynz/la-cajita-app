@@ -1,9 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Check, ChevronDown, Flame, Target, UserRound } from "lucide-react"
+import { Check, Flame, Target, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { DIFFICULTY_NAMES, difficultyForLevel, nextDifficultyAt } from "@/lib/poker/difficulty"
 import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
@@ -57,9 +56,6 @@ export function useTrainingProgress(playerId: string | null, version: number) {
   return progress
 }
 
-/** Jugadores que no aparecen en "¿Quién sos?" (Entrenar y Practicar), por nombre sin importar mayúsculas. */
-export const HIDDEN_TRAINEES = ["nano", "tito"]
-
 export function Avatar({ name, className }: { name: string; className?: string }) {
   const initials = name
     .trim()
@@ -109,126 +105,6 @@ function GoalRing({ done, goal }: { done: number; goal: number }) {
         )}
       </div>
     </div>
-  )
-}
-
-/** "¿Quién entrena?": elegir o crear el jugador (Entrenar de poker y Practicar de Truco). */
-export function PlayerDrawer({
-  open,
-  onOpenChange,
-  players,
-  value,
-  onChange,
-  onCreate,
-  alone = false,
-}: {
-  open: boolean
-  onOpenChange: (o: boolean) => void
-  players: Player[]
-  value: string | null
-  onChange: (id: string | null) => void
-  onCreate?: (name: string) => Promise<Player>
-  /** Sesión de Truco: no hay lista, cada uno pone su nombre. */
-  alone?: boolean
-}) {
-  const [newName, setNewName] = useState("")
-  const [creating, setCreating] = useState(false)
-  const [createError, setCreateError] = useState<string | null>(null)
-
-  const create = async () => {
-    const name = newName.trim()
-    if (!onCreate || !name || creating) return
-    setCreating(true)
-    setCreateError(null)
-    try {
-      // Si el nombre ya existe, createPlayer devuelve ese jugador.
-      const player = await onCreate(name)
-      onChange(player.id)
-      setNewName("")
-      onOpenChange(false)
-    } catch {
-      setCreateError("No se pudo. Probá con otro nombre (por ejemplo, con tu apellido).")
-    } finally {
-      setCreating(false)
-    }
-  }
-
-  // Los del grupo (roster de algún torneo) arriba; el resto aparte.
-  const fixed = players.filter((p) => p.fixed)
-  const others = players.filter((p) => !p.fixed)
-  const sections = alone
-    ? []
-    : fixed.length > 0
-      ? [
-          { title: null, list: fixed },
-          { title: "Otros", list: others },
-        ]
-      : [{ title: null, list: players }]
-
-  const playerButton = (p: Player) => (
-    <button
-      key={p.id}
-      type="button"
-      onClick={() => {
-        onChange(p.id)
-        onOpenChange(false)
-      }}
-      className={cn(
-        "flex flex-col items-center gap-1.5 rounded-2xl border p-3 transition-colors active:scale-[0.97]",
-        p.id === value ? "border-primary bg-primary/15" : "border-transparent bg-muted/60",
-      )}
-    >
-      <Avatar name={p.name} className="h-12 w-12 text-lg" />
-      <span className="w-full truncate text-center text-sm font-medium">{p.name}</span>
-    </button>
-  )
-
-  return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent>
-        <DrawerHeader>
-          <DrawerTitle>{alone ? "¿Cómo te llamás?" : "¿Quién entrena?"}</DrawerTitle>
-          <DrawerDescription>Queda guardado en este celular.</DrawerDescription>
-        </DrawerHeader>
-        {sections.length > 0 && (
-          <div className="max-h-[60vh] space-y-4 overflow-y-auto px-4 pb-8">
-            {sections
-              .filter((sec) => sec.list.length > 0)
-              .map((sec) => (
-                <div key={sec.title ?? "grupo"} className="space-y-2">
-                  {sec.title && <div className="text-xs font-medium text-muted-foreground">{sec.title}</div>}
-                  <div className="grid grid-cols-3 gap-3">{sec.list.map(playerButton)}</div>
-                </div>
-              ))}
-          </div>
-        )}
-        {onCreate && (
-          <form
-            className={cn("px-4 pb-8 space-y-1", !alone && "-mt-4")}
-            onSubmit={(e) => {
-              e.preventDefault()
-              void create()
-            }}
-          >
-            {!alone && <div className="text-xs text-muted-foreground">¿No estás en la lista?</div>}
-            <div className="flex gap-2">
-              <Input
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Tu nombre"
-                maxLength={50}
-                aria-label="Tu nombre"
-                autoFocus={alone}
-              />
-              <Button type="submit" disabled={!newName.trim() || creating}>
-                {creating ? "Creando..." : alone ? "Listo" : "Agregarme"}
-              </Button>
-            </div>
-            {createError && <div className="text-xs text-rose-500">{createError}</div>}
-          </form>
-        )}
-      </DrawerContent>
-    </Drawer>
   )
 }
 
@@ -497,62 +373,37 @@ function StatsDrawer({
   )
 }
 
+/** Aviso cuando la sesión no tiene jugador (el admin, si ADMIN_PLAYER no está en la base). */
+export function NoPlayerCard() {
+  return (
+    <div className="flex w-full items-center gap-3 rounded-2xl border border-dashed p-3">
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+        <UserRound className="h-6 w-6 text-muted-foreground" />
+      </div>
+      <div className="min-w-0 flex-1 text-sm text-muted-foreground">
+        Tu usuario no tiene jugador asociado, así que el progreso no se guarda.
+      </div>
+    </div>
+  )
+}
+
 /**
- * Tarjeta de quien entrena: avatar y nombre (tocando se cambia), nivel con su
- * barra, racha de días y el anillo de la meta de hoy (tocando, el detalle).
+ * Tarjeta de quien entrena (el que entró con su PIN): avatar y nombre, nivel
+ * con su barra, racha de días y el anillo de la meta de hoy (tocando, el detalle).
  */
 export function TrainerCard({
-  players,
-  playerId,
-  onPlayerChange,
-  onCreatePlayer,
+  player,
   progress,
   onPractice,
 }: {
-  players: Player[]
-  playerId: string | null
-  onPlayerChange: (id: string | null) => void
-  onCreatePlayer?: (name: string) => Promise<Player>
+  player: Player | null
   progress: TrainingProgress | null
   /** "Practicar lo que más fallo" (desde el panel de progreso). */
   onPractice: (spots: WeakSpot[]) => void
 }) {
-  const [pickOpen, setPickOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
-  const player = players.find((p) => p.id === playerId)
 
-  const drawer = (
-    <PlayerDrawer
-      open={pickOpen}
-      onOpenChange={setPickOpen}
-      players={players}
-      value={playerId}
-      onChange={onPlayerChange}
-      onCreate={onCreatePlayer}
-    />
-  )
-
-  if (!player) {
-    return (
-      <>
-        {drawer}
-        <button
-          type="button"
-          onClick={() => setPickOpen(true)}
-          className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-primary/50 bg-primary/5 p-3 text-left active:scale-[0.99]"
-        >
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <UserRound className="h-6 w-6 text-muted-foreground" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="font-semibold">¿Quién sos?</div>
-            <div className="text-xs text-muted-foreground">Elegí tu nombre para sumar nivel y jugar el desafío</div>
-          </div>
-          <ChevronDown className="h-5 w-5 text-muted-foreground" />
-        </button>
-      </>
-    )
-  }
+  if (!player) return <NoPlayerCard />
 
   const right = progress ? Object.values(progress.byDrill).reduce((a, t) => a + t.right, 0) : 0
   const lvl = levelFor(right)
@@ -561,7 +412,6 @@ export function TrainerCard({
 
   return (
     <>
-      {drawer}
       <StatsDrawer
         open={statsOpen}
         onOpenChange={setStatsOpen}
@@ -571,17 +421,11 @@ export function TrainerCard({
       />
       <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/20 via-card to-card px-3 py-2">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setPickOpen(true)}
-            className="flex min-w-0 flex-1 items-center gap-3 text-left"
-            aria-label="Cambiar quién entrena"
-          >
+          <div className="flex min-w-0 flex-1 items-center gap-3 text-left">
             <Avatar name={player.name} className="h-10 w-10" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
                 <span className="min-w-0 truncate font-bold leading-tight">{player.name}</span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               </div>
               {/* El nivel, una sola vez: al lado de la barra que muestra cuánto falta para el próximo. */}
               <div className="mt-1 flex items-center gap-2">
@@ -596,7 +440,7 @@ export function TrainerCard({
                 </span>
               </div>
             </div>
-          </button>
+          </div>
           <button
             type="button"
             onClick={() => setStatsOpen(true)}

@@ -1,7 +1,7 @@
 "use server"
 
-import { neon, types } from "@neondatabase/serverless"
-import { randomUUID } from "node:crypto"
+import { randomInt, randomUUID } from "node:crypto"
+import { z } from "zod"
 import type {
   Player,
   MatchWithPlayers,
@@ -11,6 +11,8 @@ import type {
   TrainingProgress,
   TrucoProgress,
   DailyResult,
+  UserAccess,
+  UserRow,
 } from "./types"
 import {
   CreateActiveMatchSchema,
@@ -30,34 +32,36 @@ import {
 } from "./validators"
 import { POINTS_DISTRIBUTION } from "./constants"
 import { rankMatchPlayers } from "./ranking"
-import { getCurrentRole, requireAdmin, requirePoker } from "./session"
-import type { AuthRole } from "./auth"
+import { sql } from "./sql"
+import { getSession, requireAdmin, requireMember, requirePoker, requireSelf } from "./session"
+import { hashPin, type AuthRole } from "./auth"
 
-// Devolver fechas/timestamps como string ISO (igual que Supabase via PostgREST),
-// en lugar de objetos Date nativos — React no puede renderizar Date como child.
-// OIDs: 1082 = DATE, 1114 = TIMESTAMP, 1184 = TIMESTAMPTZ.
-types.setTypeParser(1082, (val) => val)
-types.setTypeParser(1114, (val) => val)
-types.setTypeParser(1184, (val) => val)
-
-const sql = neon(process.env.DATABASE_URL!)
 
 // ────────────────────────────────────────────────────────────────────────────
 // Sesión
 // ────────────────────────────────────────────────────────────────────────────
-// Permisos: el invitado (GUEST_PIN) solo usa partidas sueltas y Entrenar. Todo
-// lo del torneo llama a requireAdmin(); lo de partidas activas por id chequea
-// que sea suelta. Se valida acá porque el cliente puede llamar cualquier
-// Server Action, aunque la UI no la muestre.
+// Permisos (ver lib/auth.ts): requireAdmin = administrar (torneos, roster,
+// borrar partidas registradas, usuarios); requireMember = ver el torneo y
+// cargar sus partidas (admin y jugador de torneo); requirePoker = cualquiera
+// con sesión (sueltas, Entrenar, Truco). Se valida acá porque el cliente
+// puede llamar cualquier Server Action, aunque la UI no la muestre.
 
 export async function getSessionRole(): Promise<AuthRole> {
-  return getCurrentRole()
+  return (await getSession()).role
 }
 
-/** El invitado solo puede tocar partidas activas que sean sueltas (y la sesión de Truco, ninguna). */
+/** Quién entró (rol y jugador). Entrenar y Practicar graban a su nombre. */
+export async function getMe(): Promise<{ role: AuthRole; player: Player | null }> {
+  const session = await getSession()
+  if (!session.playerId) return { role: session.role, player: null }
+  const rows = await sql`SELECT id, name, created_at FROM players WHERE id = ${session.playerId}`
+  return { role: session.role, player: (rows[0] as Player) ?? null }
+}
+
+/** El invitado solo puede tocar partidas activas que sean sueltas. */
 async function assertCanUseActiveMatch(match: { is_casual?: boolean } | undefined | null) {
   await requirePoker()
-  if (match && !match.is_casual) await requireAdmin()
+  if (match && !match.is_casual) await requireMember()
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -86,9 +90,10 @@ export async function createPlayer(
 ): Promise<Player> {
   await requirePoker()
   const parsed = PlayerNameSchema.parse(name)
-  // Sumar al roster de un torneo es cosa del admin; crear el jugador solo
-  // (para una suelta o para Entrenar) lo puede hacer el invitado.
-  if (tournamentId) await requireAdmin()
+  // Sumarlo al roster desde una partida del torneo ("+ Crear nuevo jugador")
+  // es cargar la partida: admin y jugador de torneo. Crearlo solo (para una
+  // suelta) lo puede hacer el invitado.
+  if (tournamentId) await requireMember()
   // UPSERT por nombre: si ya existe, devolvemos ese jugador. Si era solo de
   // Truco, pasa a ser también de Poker (ahora juega o entrena poker).
   // Si se pasa tournamentId, lo agregamos al roster del torneo en la misma
@@ -130,7 +135,7 @@ export async function getPlayerByName(name: string): Promise<Player | null> {
 export async function getTournamentRoster(
   tournamentId: string,
 ): Promise<Player[]> {
-  await requireAdmin()
+  await requireMember()
   const parsed = UuidSchema.parse(tournamentId)
   const rows = await sql`
     SELECT p.id, p.name, p.created_at
@@ -174,7 +179,7 @@ export async function removePlayerFromTournament(
 // ────────────────────────────────────────────────────────────────────────────
 
 export async function getTournaments(): Promise<Tournament[]> {
-  await requireAdmin()
+  await requireMember()
   const rows = await sql`
     SELECT * FROM tournaments ORDER BY created_at DESC
   `
@@ -182,7 +187,7 @@ export async function getTournaments(): Promise<Tournament[]> {
 }
 
 export async function getTournamentById(id: string): Promise<Tournament | null> {
-  await requireAdmin()
+  await requireMember()
   const parsed = UuidSchema.parse(id)
   const rows = await sql`SELECT * FROM tournaments WHERE id = ${parsed} LIMIT 1`
   return (rows[0] as Tournament) ?? null
@@ -231,7 +236,7 @@ export async function closeTournament(id: string): Promise<void> {
 // ────────────────────────────────────────────────────────────────────────────
 
 export async function getAllMatches(tournamentId: string): Promise<MatchWithPlayers[]> {
-  await requireAdmin()
+  await requireMember()
   const parsed = UuidSchema.parse(tournamentId)
   // Las sueltas no son del torneo: van aparte (getCasualMatches).
   const rows = await sql`
@@ -330,7 +335,7 @@ export async function createMatch(matchData: {
 }): Promise<MatchWithPlayers> {
   const validated = CreateMatchSchema.parse(matchData)
   await requirePoker()
-  if (!validated.isCasual) await requireAdmin()
+  if (!validated.isCasual) await requireMember()
   // Las sueltas no cuelgan de un torneo (ni reparten puntos).
   const tournamentId = validated.isCasual ? null : validated.tournamentId!
 
@@ -444,7 +449,7 @@ export async function deleteMatch(matchId: string): Promise<void> {
 // ────────────────────────────────────────────────────────────────────────────
 
 export async function getPlayerStats(tournamentId: string): Promise<PlayerStats[]> {
-  await requireAdmin()
+  await requireMember()
   const parsed = UuidSchema.parse(tournamentId)
   const rows = await sql`
     SELECT
@@ -482,7 +487,7 @@ export async function getPlayerStats(tournamentId: string): Promise<PlayerStats[
 }
 
 export async function getAllTimeStats(): Promise<PlayerStats[]> {
-  await requireAdmin()
+  await requireMember()
   const rows = await sql`
     SELECT
       p.id,
@@ -526,7 +531,7 @@ export async function getAllTimeStats(): Promise<PlayerStats[]> {
 // ────────────────────────────────────────────────────────────────────────────
 
 export async function getAllActiveMatches(tournamentId: string): Promise<ActiveMatch[]> {
-  await requireAdmin()
+  await requireMember()
   const parsed = UuidSchema.parse(tournamentId)
   const rows = await sql`
     SELECT * FROM active_matches
@@ -575,7 +580,7 @@ export async function createActiveMatch(matchData: {
 }): Promise<ActiveMatch> {
   const validated = CreateActiveMatchSchema.parse(matchData)
   await requirePoker()
-  if (!validated.isCasual) await requireAdmin()
+  if (!validated.isCasual) await requireMember()
   // No persistimos tieBreak en active_matches: el orden de carga se infiere
   // del orden del array y se materializa como tie_break entero en createMatch.
   const playersClean = validated.players.map(({ tieBreak: _omit, ...rest }) => rest)
@@ -668,8 +673,8 @@ export async function registerActiveMatch(matchId: string): Promise<MatchWithPla
 // ────────────────────────────────────────────────────────────────────────────
 
 export async function recordTrainingAnswer(input: TrainingAnswerInput): Promise<void> {
-  await requirePoker()
   const a = TrainingAnswerSchema.parse(input)
+  await requireSelf(a.playerId)
   await sql`
     INSERT INTO training_answers (player_id, drill, game, deck, correct, local_date, street, seat)
     VALUES (${a.playerId}, ${a.drill}, ${a.game}, ${a.deck}, ${a.correct}, ${a.localDate}, ${a.street ?? null}, ${a.seat ?? null})
@@ -744,8 +749,8 @@ export async function getTrainingProgress(playerId: string, today: string): Prom
 
 /** Guarda el resultado del Desafío del día. Un solo intento por día: si ya había uno, queda el primero. */
 export async function submitDailyResult(input: DailyResultInput): Promise<void> {
-  await requirePoker()
   const r = DailyResultSchema.parse(input)
+  await requireSelf(r.playerId)
   await sql`
     INSERT INTO training_daily (player_id, challenge_date, score, total)
     VALUES (${r.playerId}, ${r.date}, ${r.score}, ${r.total})
@@ -766,79 +771,13 @@ export async function getDailyLeaderboard(date: string): Promise<DailyResult[]> 
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// La Cajita Truco: jugadores y progreso de Practicar (aparte del Entrenar de poker)
-// Roles: todos. La sesión de Truco (TRUCO_PIN) no ve a nadie más que a sí
-// misma: no recibe la lista y solo usa jugadores anotados desde Truco.
+// La Cajita Truco: progreso de Practicar (aparte del Entrenar de poker).
+// Todos los roles; cada uno graba a su nombre.
 // ────────────────────────────────────────────────────────────────────────────
-
-/**
- * Para elegir quién practica. Admin e invitado: los de Poker (con `fixed`) y
- * los anotados desde Truco (`truco_only`). Sesión de Truco: nadie (cada uno
- * se anota con su nombre y su celular lo recuerda).
- */
-export async function getTrucoPlayers(): Promise<Player[]> {
-  if ((await getCurrentRole()) === "truco") return []
-  const rows = await sql`
-    SELECT p.id, p.name, p.created_at, p.truco_only,
-      EXISTS (SELECT 1 FROM tournament_players tp WHERE tp.player_id = p.id) AS fixed
-    FROM players p
-    ORDER BY p.name
-  `
-  return rows as Player[]
-}
-
-/** El jugador guardado en este celular, si esta sesión lo puede usar (para mostrar su nombre). */
-export async function getTrucoPlayer(playerId: string): Promise<Player | null> {
-  const role = await getCurrentRole()
-  const id = UuidSchema.parse(playerId)
-  const rows = await sql`
-    SELECT id, name, created_at, truco_only FROM players
-    WHERE id = ${id} AND (${role !== "truco"} OR truco_only)
-    LIMIT 1
-  `
-  return (rows[0] as Player) ?? null
-}
-
-/**
- * Anotarse desde Truco. Un nombre nuevo queda como jugador solo de Truco (no
- * aparece en ninguna lista de Poker). Si el nombre ya existe: admin e invitado
- * reciben ese jugador; la sesión de Truco solo si es de Truco o si nunca hizo
- * nada en Poker (así no se puede hacer pasar por alguien del grupo).
- */
-export async function createTrucoPlayer(name: string): Promise<Player> {
-  const role = await getCurrentRole()
-  const parsed = PlayerNameSchema.parse(name)
-  const rows = await sql`
-    INSERT INTO players (name, truco_only) VALUES (${parsed}, true)
-    ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
-    RETURNING id, name, created_at, truco_only
-  `
-  const player = rows[0] as Player
-  if (role !== "truco" || player.truco_only) return player
-  const claimed = await sql`
-    UPDATE players p SET truco_only = true
-    WHERE p.id = ${player.id}
-      AND NOT EXISTS (SELECT 1 FROM tournament_players WHERE player_id = p.id)
-      AND NOT EXISTS (SELECT 1 FROM match_players WHERE player_id = p.id)
-      AND NOT EXISTS (SELECT 1 FROM training_answers WHERE player_id = p.id)
-      AND NOT EXISTS (SELECT 1 FROM training_daily WHERE player_id = p.id)
-      AND NOT EXISTS (SELECT 1 FROM active_matches WHERE players::text LIKE '%' || p.id::text || '%')
-    RETURNING id, name, created_at, truco_only
-  `
-  if (!claimed[0]) throw new Error("Ese nombre ya está en uso")
-  return claimed[0] as Player
-}
-
-/** La sesión de Truco solo puede grabar o leer progreso de jugadores de Truco. */
-async function assertTrucoPlayer(playerId: string) {
-  if ((await getCurrentRole()) !== "truco") return
-  const rows = await sql`SELECT 1 FROM players WHERE id = ${playerId} AND truco_only LIMIT 1`
-  if (!rows[0]) throw new Error("No tenés permiso para esto")
-}
 
 export async function recordTrucoAnswer(input: TrucoAnswerInput): Promise<void> {
   const a = TrucoAnswerSchema.parse(input)
-  await assertTrucoPlayer(a.playerId)
+  await requireSelf(a.playerId)
   await sql`
     INSERT INTO truco_answers (player_id, quiz, correct, local_date)
     VALUES (${a.playerId}, ${a.quiz}, ${a.correct}, ${a.localDate})
@@ -848,7 +787,7 @@ export async function recordTrucoAnswer(input: TrucoAnswerInput): Promise<void> 
 export async function getTrucoProgress(playerId: string, today: string): Promise<TrucoProgress> {
   const id = UuidSchema.parse(playerId)
   const day = DateSchema.parse(today)
-  await assertTrucoPlayer(id)
+  await requirePoker()
   const [quizzes, days, todayRows] = (await sql.transaction([
     sql`
       SELECT quiz AS key, COUNT(*) FILTER (WHERE correct)::int AS right, COUNT(*)::int AS total
@@ -870,3 +809,92 @@ export async function getTrucoProgress(playerId: string, today: string): Promise
   }
 }
 
+
+// ────────────────────────────────────────────────────────────────────────────
+// Usuarios: cada jugador entra con su PIN (solo admin los administra)
+// ────────────────────────────────────────────────────────────────────────────
+
+const AccessSchema = z.enum(["player", "guest"]).nullable()
+
+function newPin(): string {
+  return String(randomInt(0, 1_000_000)).padStart(6, "0")
+}
+
+/**
+ * Le pone un PIN nuevo al jugador (6 dígitos al azar, distinto de APP_PIN y
+ * de los demás) y sube su versión, así se cierran sus sesiones abiertas.
+ * Devuelve el PIN: es la única vez que se puede ver.
+ */
+async function assignRandomPin(playerId: string): Promise<string> {
+  const secret = process.env.APP_SECRET
+  if (!secret) throw new Error("Auth no configurada en el servidor")
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const pin = newPin()
+    if (pin === process.env.APP_PIN) continue
+    try {
+      await sql`
+        UPDATE players SET pin_hash = ${await hashPin(pin, secret)}, pin_version = pin_version + 1
+        WHERE id = ${playerId}
+      `
+      return pin
+    } catch (err) {
+      // Otro jugador ya tiene ese PIN (índice único): probar otro.
+      if ((err as { code?: string }).code !== "23505") throw err
+    }
+  }
+  throw new Error("No se pudo generar un PIN, probá de nuevo")
+}
+
+export async function getUsers(): Promise<UserRow[]> {
+  await requireAdmin()
+  const rows = await sql`
+    SELECT p.id, p.name, p.access, p.pin_hash IS NOT NULL AS has_pin, p.truco_only,
+      EXISTS (SELECT 1 FROM tournament_players tp WHERE tp.player_id = p.id) AS fixed
+    FROM players p
+    ORDER BY p.name
+  `
+  return rows as UserRow[]
+}
+
+/**
+ * Da acceso a un jugador (existente o nuevo, por nombre) con un PIN nuevo.
+ * Si se anotó desde Truco pasa a verse también en Poker (los invitados juegan
+ * sueltas y entrenan). Devuelve el PIN para pasárselo.
+ */
+export async function createUser(name: string, access: UserAccess): Promise<{ user: UserRow; pin: string }> {
+  await requireAdmin()
+  const parsed = PlayerNameSchema.parse(name)
+  const parsedAccess = AccessSchema.parse(access)
+  if (!parsedAccess) throw new Error("Elegí el tipo de usuario")
+  const rows = await sql`
+    INSERT INTO players (name, access) VALUES (${parsed}, ${parsedAccess})
+    ON CONFLICT (name) DO UPDATE SET access = EXCLUDED.access, truco_only = false
+    RETURNING id
+  `
+  const id = String(rows[0].id)
+  const pin = await assignRandomPin(id)
+  const user = (await getUsers()).find((u) => u.id === id)!
+  return { user, pin }
+}
+
+/** Cambiar el tipo de usuario, o sacarle el acceso (null). Cierra sus sesiones. */
+export async function setUserAccess(playerId: string, access: UserAccess | null): Promise<void> {
+  await requireAdmin()
+  const id = UuidSchema.parse(playerId)
+  const parsedAccess = AccessSchema.parse(access)
+  await sql`
+    UPDATE players
+    SET access = ${parsedAccess}, pin_version = pin_version + 1,
+      truco_only = CASE WHEN ${parsedAccess}::text IS NULL THEN truco_only ELSE false END
+    WHERE id = ${id}
+  `
+}
+
+/** PIN nuevo para un usuario (lo perdió o hay que cambiarlo). Cierra sus sesiones. */
+export async function resetUserPin(playerId: string): Promise<string> {
+  await requireAdmin()
+  const id = UuidSchema.parse(playerId)
+  const rows = await sql`SELECT access FROM players WHERE id = ${id}`
+  if (!rows[0]?.access) throw new Error("Ese jugador no tiene acceso")
+  return assignRandomPin(id)
+}
