@@ -2,13 +2,14 @@
 
 // Anotador de Truco para partidas de verdad (ver docs/plan-truco.md): dos
 // equipos, fósforos de a 5, a 15 o a 30 (malas arriba, buenas abajo). Tocar la
-// columna suma 1; mantener apretado medio segundo saca 1 (el último fósforo se
-// va apagando; en Android vibra). Cada equipo suena distinto al sumar y, si se
+// columna suma 1; mantener apretado medio segundo saca 1 y, si se sigue
+// apretando, sigue sacando de a uno (el último fósforo se va apagando; en
+// Android vibra). Abajo de cada columna hay también un botón "−1". Cada equipo suena distinto al sumar y, si se
 // prende, la voz del celular dice los puntos. La pantalla no se apaga mientras
 // está a la vista. Todo queda en este celular (localStorage).
 
 import { useEffect, useRef, useState } from "react"
-import { RotateCcw, Speech } from "lucide-react"
+import { Minus, RotateCcw, Speech } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -42,8 +43,11 @@ import { Fosforos } from "./fosforos"
 const KEY = "la-cajita:truco:anotador"
 const VOICE_KEY = "la-cajita:truco:voz"
 const HOLD_MS = 500
-/** Si el dedo se mueve más que esto, es un scroll: no suma ni resta. */
-const MOVE_TOLERANCE = 12
+/** Mantener apretado después del primero: saca otro cada tanto. */
+const REPEAT_MS = 550
+/** Si el dedo se mueve más que esto, es un scroll: no suma ni resta. Un dedo
+ * apoyado se corre solo unos píxeles: con 12 se cancelaba muy seguido. */
+const MOVE_TOLERANCE = 24
 
 /** Pide que la pantalla no se apague mientras `active` (y la vuelve a pedir al volver a la app). */
 function useWakeLock(active: boolean) {
@@ -99,6 +103,11 @@ function TeamColumn({
   const start = useRef<{ x: number; y: number } | null>(null)
   /** Ya se sacó un fósforo con este toque: el click que sigue no suma. */
   const removed = useRef(false)
+  // El timer que repite lee siempre los puntos y la función de restar más nuevos.
+  const scoreRef = useRef(score)
+  scoreRef.current = score
+  const onRemoveRef = useRef(onRemove)
+  onRemoveRef.current = onRemove
   const [name, setName] = useState(s.names[team])
   useEffect(() => setName(s.names[team]), [s.names, team])
 
@@ -127,7 +136,7 @@ function TeamColumn({
         <span className="mt-1 text-xs text-muted-foreground">{where}</span>
       </div>
       <button
-        aria-label={`Sumar un punto a ${s.names[team]}. Mantené apretado para sacar uno.`}
+        aria-label={`Sumar un punto a ${s.names[team]}. Mantené apretado para ir sacando.`}
         className={cn(
           "flex w-full flex-1 touch-manipulation select-none flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/40 px-1 py-3",
           "[-webkit-touch-callout:none] active:bg-muted",
@@ -138,13 +147,18 @@ function TeamColumn({
           start.current = { x: e.clientX, y: e.clientY }
           if (score === 0) return
           setHolding(true)
-          timer.current = setTimeout(() => {
-            timer.current = null
+          const removeOne = () => {
             removed.current = true
-            setHolding(false)
-            onRemove()
+            onRemoveRef.current()
             navigator.vibrate?.(40)
-          }, HOLD_MS)
+            // Si queda algo, sigue sacando mientras no se suelte.
+            if (scoreRef.current > 1) timer.current = setTimeout(removeOne, REPEAT_MS)
+            else {
+              timer.current = null
+              setHolding(false)
+            }
+          }
+          timer.current = setTimeout(removeOne, HOLD_MS)
         }}
         onPointerMove={(e) => {
           if (!start.current) return
@@ -186,6 +200,16 @@ function TeamColumn({
           </>
         )}
       </button>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={score === 0}
+        onClick={onRemove}
+        aria-label={`Sacar un punto a ${s.names[team]}`}
+        className="h-10 w-full gap-1 rounded-xl text-base"
+      >
+        <Minus className="size-4" />1
+      </Button>
       <div className="text-xs text-muted-foreground">
         Partidas ganadas: <b className="text-foreground">{s.wins[team]}</b>
       </div>
@@ -324,7 +348,7 @@ export function Anotador({ active }: { active: boolean }) {
       </div>
 
       <p className="text-center text-sm text-muted-foreground">
-        Tocá la columna para sumar un punto. Mantené apretado para sacar uno.
+        Tocá la columna para sumar un punto. Para sacar, tocá −1 o mantené apretada la columna.
       </p>
 
       <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>

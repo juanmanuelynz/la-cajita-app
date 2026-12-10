@@ -94,11 +94,15 @@ opción de Jugar el 27/11/2026, ver "Flor" abajo.)
   en cuadrado y el quinto cruzado en diagonal. A 30, las malas arriba y las
   buenas abajo, separadas por una línea.
 - **Tocar** la columna de un equipo suma 1 fósforo.
-- **Mantener apretado medio segundo** saca 1 fósforo (solo uno, nunca todo).
-  Mientras se mantiene, el último fósforo se va apagando; si se suelta antes,
-  no pasa nada. En Android vibra (`navigator.vibrate`); en iPhone no se puede.
-- **Sin botones de +N / −N**: los puntos grandes (por ejemplo una falta
-  envido) se suman tocando varias veces, como en la mesa de verdad.
+- **Mantener apretado medio segundo** saca 1 fósforo y, si se sigue apretando,
+  sigue sacando de a uno (cada ~0,5 s; cambiado el 10/12/2026 porque costaba
+  borrar). Mientras se mantiene, el último fósforo se va apagando; si se suelta
+  antes, no pasa nada. En Android vibra (`navigator.vibrate`); en iPhone no se
+  puede. El dedo se puede correr hasta 24 px sin que cuente como scroll.
+- **Botón "−1"** abajo de cada columna (agregado el 10/12/2026, pedido porque
+  mantener apretado costaba): un toque saca un fósforo. **Sin botones de +N**:
+  los puntos grandes (por ejemplo una falta envido) se suman tocando varias
+  veces, como en la mesa de verdad.
 - "Empezar de cero" queda a un costado, con confirmación (`AlertDialog`).
   "A 15 / A 30" y los nombres de los equipos se mantienen.
 - Hecho así: lógica pura en `lib/truco/scorer.ts` (tests en
