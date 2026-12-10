@@ -7,6 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ChipSpinner } from "@/components/poker-chip";
 import * as db from "@/lib/database";
 import type { UserAccess, UserRow } from "@/lib/types";
@@ -98,6 +108,11 @@ export function UsersCard() {
   const [newName, setNewName] = useState("");
   const [newAccess, setNewAccess] = useState<UserAccess>("player");
   const [showOthers, setShowOthers] = useState(false);
+  /**
+   * Lo que deja a alguien afuera (PIN nuevo o sacarle el acceso) se confirma
+   * antes: el PIN que tenía deja de andar y se le cierran las sesiones.
+   */
+  const [confirm, setConfirm] = useState<{ user: UserRow; kind: "reset" | "remove" } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -153,12 +168,16 @@ export function UsersCard() {
     <div key={u.id} className="flex items-center gap-2 rounded-lg border py-2 pl-3 pr-2">
       <span className="min-w-0 flex-1 truncate font-medium">{u.name}</span>
       {busyId === u.id && <ChipSpinner className="w-4 h-4 shrink-0" />}
-      <AccessSelect value={u.access ?? "none"} onChange={(v) => changeAccess(u, v)} disabled={busyId !== null} />
+      <AccessSelect
+        value={u.access ?? "none"}
+        onChange={(v) => (v === "none" && u.access ? setConfirm({ user: u, kind: "remove" }) : changeAccess(u, v))}
+        disabled={busyId !== null}
+      />
       {u.access && (
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => resetPin(u)}
+          onClick={() => setConfirm({ user: u, kind: "reset" })}
           disabled={busyId !== null}
           aria-label={`PIN nuevo para ${u.name}`}
           title="PIN nuevo"
@@ -172,6 +191,33 @@ export function UsersCard() {
   return (
     <Card>
       <PinReveal shown={shown} onClose={() => setShown(null)} />
+      <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirm?.kind === "reset" ? `¿PIN nuevo para ${confirm.user.name}?` : `¿Sacarle el acceso a ${confirm?.user.name}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirm?.kind === "reset"
+                ? "El PIN que tiene ahora deja de andar y se le cierra la sesión en todos sus celulares. Vas a tener que pasarle el nuevo."
+                : "No va a poder entrar más y se le cierra la sesión. Su historial queda; lo podés habilitar de nuevo cuando quieras."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!confirm) return;
+                if (confirm.kind === "reset") resetPin(confirm.user);
+                else changeAccess(confirm.user, "none");
+                setConfirm(null);
+              }}
+            >
+              {confirm?.kind === "reset" ? "Generar PIN nuevo" : "Sacar acceso"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <CardHeader>
         <CardTitle className="text-xl">Usuarios</CardTitle>
         <p className="text-xs text-muted-foreground">
