@@ -257,6 +257,8 @@ Reglas confirmadas (las fuentes no coinciden en los valores):
   (radio 198 de 512, la zona segura es 205). Se generan de `favicon.svg`
   envolviendo todo menos el fondo en
   `<g transform="translate(256 256) scale(1.32) translate(-256 -256)">`.
+  Desde el 10/12/2026 `favicon.svg` ya lleva ese `<g>` (el favicon de la
+  pestaña es igual al ícono instalado) y `favicon.png` (32) sale de él.
   `ICON_VERSION` pasó a "3" para que los iPhone que ya la tenían la vuelvan a
   agregar.
 - **Logo** "LA CAJITA" (`components/logo-type.tsx`, clase `.logo-type`):
