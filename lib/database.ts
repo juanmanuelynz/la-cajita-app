@@ -32,7 +32,7 @@ import {
 } from "./validators"
 import { POINTS_DISTRIBUTION } from "./constants"
 import { rankMatchPlayers } from "./ranking"
-import { sql } from "./sql"
+import { NOT_IN_USERS, sql } from "./sql"
 import { getSession, requireAdmin, requireMember, requirePoker, requireSelf } from "./session"
 import { hashPin, type AuthRole } from "./auth"
 
@@ -851,6 +851,7 @@ export async function getUsers(): Promise<UserRow[]> {
     SELECT p.id, p.name, p.access, p.pin_hash IS NOT NULL AS has_pin, p.truco_only,
       EXISTS (SELECT 1 FROM tournament_players tp WHERE tp.player_id = p.id) AS fixed
     FROM players p
+    WHERE lower(trim(p.name)) <> ALL(${NOT_IN_USERS})
     ORDER BY p.name
   `
   return rows as UserRow[]
@@ -866,6 +867,7 @@ export async function createUser(name: string, access: UserAccess): Promise<{ us
   const parsed = PlayerNameSchema.parse(name)
   const parsedAccess = AccessSchema.parse(access)
   if (!parsedAccess) throw new Error("Elegí el tipo de usuario")
+  if (NOT_IN_USERS.includes(parsed.trim().toLowerCase())) throw new Error("Ese nombre no se puede usar")
   const rows = await sql`
     INSERT INTO players (name, access) VALUES (${parsed}, ${parsedAccess})
     ON CONFLICT (name) DO UPDATE SET access = EXCLUDED.access, truco_only = false

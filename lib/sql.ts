@@ -13,3 +13,10 @@ export const sql = neon(process.env.DATABASE_URL!)
 
 /** Jugador que es el admin (el que entra con APP_PIN). */
 export const ADMIN_PLAYER = process.env.ADMIN_PLAYER || "Zeta"
+
+/**
+ * Jugadores que no se ofrecen en Configuración → Usuarios: Nano (un amigo del
+ * grupo que falleció; su historial queda) y el admin, que ya entra con APP_PIN.
+ * Por nombre, sin importar mayúsculas.
+ */
+export const NOT_IN_USERS = ["nano", ADMIN_PLAYER.toLowerCase()]
