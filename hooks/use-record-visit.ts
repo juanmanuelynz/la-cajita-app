@@ -1,7 +1,7 @@
 "use client"
 
 // Anota que alguien usó Poker o Truco (tabla app_visits; el admin lo ve en
-// Configuración → Ajustes → Uso). Una entrada al abrir la app y otra cada vez
+// Configuración → Uso). Una entrada al abrir la app y otra cada vez
 // que vuelve a ella después de AWAY_MS sin anotar (la app instalada queda
 // abierta en segundo plano días enteros). Sin conexión o sin sesión no pasa
 // nada: es solo para medir.

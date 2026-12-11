@@ -134,7 +134,7 @@ export interface UserRow {
 /** Una de las dos apps de La Cajita. */
 export type CajitaAppName = "poker" | "truco"
 
-/** Uso de un día (Configuración → Ajustes → Uso, solo admin). */
+/** Uso de un día (Configuración → Uso, solo admin). */
 export interface UsageDay {
   date: string
   /** Personas distintas que entraron ese día (a cualquiera de las dos apps). */

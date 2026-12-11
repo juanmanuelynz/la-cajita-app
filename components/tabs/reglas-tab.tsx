@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { IconTabsList } from "@/components/icon-tabs";
-import { Flag, ScrollText, SlidersHorizontal } from "lucide-react";
+import { Activity, Flag, ScrollText, SlidersHorizontal } from "lucide-react";
 import { Plus, Trophy } from "lucide-react";
 import { ChipSpinner } from "@/components/poker-chip";
 import { useEffect, useState } from "react";
@@ -41,7 +41,7 @@ import { TournamentClosingPodium } from "@/components/tournament-closing-podium"
 import { UsersCard } from "@/components/users-card";
 import { UsageCard } from "@/components/usage-card";
 
-type ReglasSubtab = "torneo" | "reglas" | "ajustes";
+type ReglasSubtab = "torneo" | "reglas" | "ajustes" | "uso";
 
 interface ReglasTabProps {
   tournaments: Tournament[];
@@ -200,6 +200,8 @@ export function ReglasTab({
               { value: "ajustes", label: "Ajustes", icon: SlidersHorizontal },
               { value: "torneo", label: "Torneo", icon: Flag },
               { value: "reglas", label: "Reglas", icon: ScrollText },
+              // Cuánto se usa la app: solo el admin.
+              ...(isAdmin ? [{ value: "uso", label: "Uso", icon: Activity }] : []),
             ]}
           />
         </div>
@@ -619,9 +621,14 @@ export function ReglasTab({
 
         <TabsContent value="ajustes" className="pt-4 pb-8 space-y-6 mt-0">
           <AjustesCard />
-          {isAdmin && <UsageCard />}
           {isAdmin && <UsersCard />}
         </TabsContent>
+
+        {isAdmin && (
+          <TabsContent value="uso" className="pt-4 pb-8 space-y-6 mt-0">
+            <UsageCard />
+          </TabsContent>
+        )}
       </Tabs>
 
       <Dialog open={showCreateTournament} onOpenChange={handleOpenChangeCreate}>

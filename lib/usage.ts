@@ -1,4 +1,4 @@
-// Cuentas para la tarjeta "Uso" (Configuración → Ajustes, solo admin). Puro,
+// Cuentas para la pestaña Uso (Configuración → Uso, solo admin). Puro,
 // sin base: los datos vienen de getUsage en lib/database.ts.
 import type { UsageDay } from "./types"
 

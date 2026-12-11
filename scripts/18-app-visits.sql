@@ -1,7 +1,7 @@
 -- Uso de la app: una fila por jugador, día (fecha del celular) y app.
 -- Se graba al abrir Poker o Truco y al volver a la app después de un rato
 -- (ver hooks/use-record-visit.ts); `visits` cuenta esas entradas del día.
--- Solo el admin lo ve, en Configuración → Ajustes → Uso.
+-- Solo el admin lo ve, en Configuración → Uso.
 -- En la base de producción lo aplica scripts/migrate.mjs.
 
 CREATE TABLE IF NOT EXISTS app_visits (
