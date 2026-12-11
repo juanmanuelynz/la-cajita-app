@@ -15,6 +15,7 @@ import { Jugar } from "@/components/truco/jugar"
 import { Practicar } from "@/components/truco/practicar"
 import { useTrucoTheme } from "@/hooks/use-truco-theme"
 import { setLastApp } from "@/lib/last-app"
+import { useRecordVisit } from "@/hooks/use-record-visit"
 import { TrucoSplash } from "@/components/splash-screen"
 import { AjustesCard } from "@/components/ajustes-card"
 import { PokerPromo } from "@/components/poker-promo"
@@ -41,6 +42,7 @@ export default function TrucoPage() {
   const [tab, setTab] = useState<TrucoTab>("anotar")
   useTrucoTheme()
   useEffect(() => setLastApp("truco"), [])
+  useRecordVisit("truco")
 
   // Splash de Truco cada vez que se llega (también desde Poker, como al revés).
   // Arranca en "on" desde el primer HTML.

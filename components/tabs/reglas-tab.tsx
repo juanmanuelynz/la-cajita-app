@@ -39,6 +39,7 @@ import { AjustesCard } from "@/components/ajustes-card";
 import { TrucoPromo } from "@/components/truco/truco-promo";
 import { TournamentClosingPodium } from "@/components/tournament-closing-podium";
 import { UsersCard } from "@/components/users-card";
+import { UsageCard } from "@/components/usage-card";
 
 type ReglasSubtab = "torneo" | "reglas" | "ajustes";
 
@@ -618,6 +619,7 @@ export function ReglasTab({
 
         <TabsContent value="ajustes" className="pt-4 pb-8 space-y-6 mt-0">
           <AjustesCard />
+          {isAdmin && <UsageCard />}
           {isAdmin && <UsersCard />}
         </TabsContent>
       </Tabs>

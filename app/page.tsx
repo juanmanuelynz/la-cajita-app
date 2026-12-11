@@ -63,6 +63,7 @@ import { SplashScreen } from "@/components/splash-screen"
 import { LogoType } from "@/components/logo-type"
 import { getLastApp, setLastApp } from "@/lib/last-app"
 import { DockNav, type DockTab } from "@/components/dock-nav"
+import { useRecordVisit } from "@/hooks/use-record-visit"
 
 ChartJS.register(
   CategoryScale,
@@ -153,6 +154,8 @@ function LaCajitaPoker() {
   // Splash: tapa todo hasta que termina la primera carga (rol + datos), así no
   // se ve la ficha, media pantalla y la ficha otra vez. Después se va con un fundido.
   const [booted, setBooted] = useState(false)
+  // Recién cuando arrancó Poker (si abría en Truco, la entrada la anota Truco).
+  useRecordVisit("poker", booted)
   const [splashLeaving, setSplashLeaving] = useState(false)
   const [splashDone, setSplashDone] = useState(false)
   const [error, setError] = useState<string | null>(null)

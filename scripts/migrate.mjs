@@ -68,6 +68,17 @@ const MIGRATIONS = [
   "ALTER TABLE players ADD COLUMN IF NOT EXISTS pin_hash TEXT",
   "ALTER TABLE players ADD COLUMN IF NOT EXISTS pin_version INTEGER NOT NULL DEFAULT 0",
   "CREATE UNIQUE INDEX IF NOT EXISTS players_pin_hash ON players (pin_hash)",
+  // 18-app-visits.sql: cuánto se usa la app (una fila por jugador, día y app).
+  `CREATE TABLE IF NOT EXISTS app_visits (
+    player_id  UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    visit_date DATE NOT NULL,
+    app        TEXT NOT NULL CHECK (app IN ('poker', 'truco')),
+    visits     INTEGER NOT NULL DEFAULT 1,
+    first_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (player_id, visit_date, app)
+  )`,
+  "CREATE INDEX IF NOT EXISTS app_visits_date ON app_visits (visit_date)",
 ]
 
 const url = process.env.DATABASE_URL

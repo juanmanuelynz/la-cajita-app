@@ -130,3 +130,44 @@ export interface UserRow {
   fixed: boolean
   truco_only: boolean
 }
+
+/** Una de las dos apps de La Cajita. */
+export type CajitaAppName = "poker" | "truco"
+
+/** Uso de un día (Configuración → Ajustes → Uso, solo admin). */
+export interface UsageDay {
+  date: string
+  /** Personas distintas que entraron ese día (a cualquiera de las dos apps). */
+  people: number
+  poker: number
+  truco: number
+}
+
+/** Uso de una persona en la ventana pedida. */
+export interface UsagePerson {
+  id: string
+  name: string
+  /** Último día que entró (YYYY-MM-DD, fecha de su celular). */
+  last_date: string
+  /** Días distintos que entró. */
+  days: number
+  poker_days: number
+  truco_days: number
+  /** Entradas (abrir la app o volver después de un rato). */
+  visits: number
+  /** Ejercicios respondidos en Entrenar y en Truco → Practicar. */
+  exercises: number
+}
+
+export interface UsageReport {
+  /** Desde qué día cuenta (incluido) y hasta cuál. */
+  from: string
+  to: string
+  /** Un elemento por día con al menos una entrada (los días sin nadie no vienen). */
+  days: UsageDay[]
+  /** Quienes entraron en la ventana, el último en entrar primero. */
+  people: UsagePerson[]
+  /** Personas distintas en la ventana y en los últimos 7 días. */
+  total: number
+  last7: number
+}

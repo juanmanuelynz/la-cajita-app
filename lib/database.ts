@@ -13,6 +13,8 @@ import type {
   DailyResult,
   UserAccess,
   UserRow,
+  CajitaAppName,
+  UsageReport,
 } from "./types"
 import {
   CreateActiveMatchSchema,
@@ -899,4 +901,77 @@ export async function resetUserPin(playerId: string): Promise<string> {
   const rows = await sql`SELECT access FROM players WHERE id = ${id}`
   if (!rows[0]?.access) throw new Error("Ese jugador no tiene acceso")
   return assignRandomPin(id)
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Uso de la app: quién entra y cuánto (solo admin lo ve)
+// ────────────────────────────────────────────────────────────────────────────
+
+const AppNameSchema = z.enum(["poker", "truco"])
+
+/**
+ * Anota una entrada a Poker o Truco a nombre de quien llama (la sesión dice
+ * quién es; sin jugador no se anota). La fecha es la del celular, como el
+ * resto del progreso. Ver hooks/use-record-visit.ts.
+ */
+export async function recordVisit(app: CajitaAppName, localDate: string): Promise<void> {
+  const session = await getSession()
+  if (!session.playerId) return
+  const parsedApp = AppNameSchema.parse(app)
+  const day = DateSchema.parse(localDate)
+  await sql`
+    INSERT INTO app_visits (player_id, visit_date, app) VALUES (${session.playerId}, ${day}, ${parsedApp})
+    ON CONFLICT (player_id, visit_date, app) DO UPDATE SET visits = app_visits.visits + 1, last_at = NOW()
+  `
+}
+
+/** Uso de los últimos `days` días hasta `today` (incluido). */
+export async function getUsage(today: string, days = 30): Promise<UsageReport> {
+  await requireAdmin()
+  const to = DateSchema.parse(today)
+  const span = z.number().int().min(1).max(365).parse(days)
+  const [dayRows, peopleRows, totals] = (await sql.transaction([
+    sql`
+      SELECT visit_date AS date,
+        COUNT(DISTINCT player_id)::int AS people,
+        COUNT(DISTINCT player_id) FILTER (WHERE app = 'poker')::int AS poker,
+        COUNT(DISTINCT player_id) FILTER (WHERE app = 'truco')::int AS truco
+      FROM app_visits
+      WHERE visit_date > ${to}::date - ${span}::int AND visit_date <= ${to}::date
+      GROUP BY visit_date ORDER BY visit_date
+    `,
+    sql`
+      WITH v AS (
+        SELECT * FROM app_visits
+        WHERE visit_date > ${to}::date - ${span}::int AND visit_date <= ${to}::date
+      ), ex AS (
+        SELECT player_id, COUNT(*)::int AS n FROM (
+          SELECT player_id FROM training_answers
+          WHERE local_date > ${to}::date - ${span}::int AND local_date <= ${to}::date
+          UNION ALL
+          SELECT player_id FROM truco_answers
+          WHERE local_date > ${to}::date - ${span}::int AND local_date <= ${to}::date
+        ) a GROUP BY player_id
+      )
+      SELECT p.id, p.name,
+        MAX(v.visit_date) AS last_date,
+        COUNT(DISTINCT v.visit_date)::int AS days,
+        COUNT(DISTINCT v.visit_date) FILTER (WHERE v.app = 'poker')::int AS poker_days,
+        COUNT(DISTINCT v.visit_date) FILTER (WHERE v.app = 'truco')::int AS truco_days,
+        SUM(v.visits)::int AS visits,
+        COALESCE(MAX(ex.n), 0)::int AS exercises
+      FROM v JOIN players p ON p.id = v.player_id
+      LEFT JOIN ex ON ex.player_id = v.player_id
+      GROUP BY p.id, p.name
+      ORDER BY MAX(v.last_at) DESC
+    `,
+    sql`
+      SELECT COUNT(DISTINCT player_id)::int AS total,
+        COUNT(DISTINCT player_id) FILTER (WHERE visit_date > ${to}::date - 7)::int AS last7
+      FROM app_visits
+      WHERE visit_date > ${to}::date - ${span}::int AND visit_date <= ${to}::date
+    `,
+  ])) as [UsageReport["days"], UsageReport["people"], { total: number; last7: number }[]]
+  const from = new Date(Date.parse(`${to}T00:00:00Z`) - (span - 1) * 86_400_000).toISOString().slice(0, 10)
+  return { from, to, days: dayRows, people: peopleRows, total: totals[0]?.total ?? 0, last7: totals[0]?.last7 ?? 0 }
 }
