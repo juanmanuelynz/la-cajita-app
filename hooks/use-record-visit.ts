@@ -9,6 +9,7 @@ import { useEffect } from "react"
 import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
 import type { CajitaAppName } from "@/lib/types"
+import { deviceInfo } from "@/lib/track"
 
 const AWAY_MS = 30 * 60_000
 
@@ -20,7 +21,7 @@ export function useRecordVisit(app: CajitaAppName, enabled = true) {
       const now = Date.now()
       if (now - last < AWAY_MS) return
       last = now
-      db.recordVisit(app, getTodayLocalDate()).catch(() => {})
+      db.recordVisit(app, getTodayLocalDate(), deviceInfo()).catch(() => {})
     }
     record()
     const onVisible = () => {

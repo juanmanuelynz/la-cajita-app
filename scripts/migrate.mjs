@@ -79,6 +79,20 @@ const MIGRATIONS = [
     PRIMARY KEY (player_id, visit_date, app)
   )`,
   "CREATE INDEX IF NOT EXISTS app_visits_date ON app_visits (visit_date)",
+  // 19-app-events.sql: qué hace cada uno adentro (pestañas, lecciones, mesa,
+  // truco, anotador), contado por día, y el celular de cada entrada.
+  `CREATE TABLE IF NOT EXISTS app_events (
+    player_id  UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    event_date DATE NOT NULL,
+    app        TEXT NOT NULL CHECK (app IN ('poker', 'truco')),
+    kind       TEXT NOT NULL,
+    detail     TEXT NOT NULL DEFAULT '',
+    count      INTEGER NOT NULL DEFAULT 1,
+    last_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (player_id, event_date, app, kind, detail)
+  )`,
+  "ALTER TABLE app_visits ADD COLUMN IF NOT EXISTS installed BOOLEAN",
+  "ALTER TABLE app_visits ADD COLUMN IF NOT EXISTS platform TEXT",
 ]
 
 const url = process.env.DATABASE_URL

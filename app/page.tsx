@@ -64,6 +64,7 @@ import { LogoType } from "@/components/logo-type"
 import { getLastApp, setLastApp } from "@/lib/last-app"
 import { DockNav, type DockTab } from "@/components/dock-nav"
 import { useRecordVisit } from "@/hooks/use-record-visit"
+import { track } from "@/lib/track"
 
 ChartJS.register(
   CategoryScale,
@@ -156,6 +157,11 @@ function LaCajitaPoker() {
   const [booted, setBooted] = useState(false)
   // Recién cuando arrancó Poker (si abría en Truco, la entrada la anota Truco).
   useRecordVisit("poker", booted)
+  // Qué pestañas mira cada uno (Configuración → Uso). Recién con el rol: antes
+  // la pestaña todavía puede cambiar sola (el invitado no tiene Ranking).
+  useEffect(() => {
+    if (booted && role && tabs.some((t) => t.id === activeTab)) track("poker", "tab", activeTab)
+  }, [booted, role, tabs, activeTab])
   const [splashLeaving, setSplashLeaving] = useState(false)
   const [splashDone, setSplashDone] = useState(false)
   const [error, setError] = useState<string | null>(null)

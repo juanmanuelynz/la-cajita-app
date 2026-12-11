@@ -15,6 +15,9 @@ import type {
   UserRow,
   CajitaAppName,
   UsageReport,
+  AppEventKind,
+  DeviceInfo,
+  UserDetail,
 } from "./types"
 import {
   CreateActiveMatchSchema,
@@ -914,15 +917,155 @@ const AppNameSchema = z.enum(["poker", "truco"])
  * quién es; sin jugador no se anota). La fecha es la del celular, como el
  * resto del progreso. Ver hooks/use-record-visit.ts.
  */
-export async function recordVisit(app: CajitaAppName, localDate: string): Promise<void> {
+const DeviceSchema = z
+  .object({ installed: z.boolean(), platform: z.enum(["ios", "android", "desktop"]) })
+  .nullable()
+  .optional()
+
+export async function recordVisit(app: CajitaAppName, localDate: string, device?: DeviceInfo | null): Promise<void> {
   const session = await getSession()
   if (!session.playerId) return
   const parsedApp = AppNameSchema.parse(app)
   const day = DateSchema.parse(localDate)
+  // Sin `device` (versión vieja de la app en caché) queda lo que había.
+  const d = DeviceSchema.parse(device) ?? null
   await sql`
-    INSERT INTO app_visits (player_id, visit_date, app) VALUES (${session.playerId}, ${day}, ${parsedApp})
-    ON CONFLICT (player_id, visit_date, app) DO UPDATE SET visits = app_visits.visits + 1, last_at = NOW()
+    INSERT INTO app_visits (player_id, visit_date, app, installed, platform)
+    VALUES (${session.playerId}, ${day}, ${parsedApp}, ${d?.installed ?? null}, ${d?.platform ?? null})
+    ON CONFLICT (player_id, visit_date, app) DO UPDATE SET
+      visits = app_visits.visits + 1,
+      last_at = NOW(),
+      installed = COALESCE(EXCLUDED.installed, app_visits.installed),
+      platform = COALESCE(EXCLUDED.platform, app_visits.platform)
   `
+}
+
+const EventKindSchema = z.enum(["tab", "lesson", "bot_table", "bot_hand", "truco_game", "anotador"])
+const EventDetailSchema = z.string().regex(/^[a-z0-9_-]{0,40}$/)
+
+/**
+ * Suma uno a lo que hizo hoy quien llama (pestaña que abrió, lección, mano en
+ * la Mesa…), contado por día. Ver lib/track.ts y scripts/19-app-events.sql.
+ */
+export async function recordEvent(
+  app: CajitaAppName,
+  kind: AppEventKind,
+  detail: string,
+  localDate: string,
+): Promise<void> {
+  const session = await getSession()
+  if (!session.playerId) return
+  const a = AppNameSchema.parse(app)
+  const k = EventKindSchema.parse(kind)
+  const d = EventDetailSchema.parse(detail)
+  const day = DateSchema.parse(localDate)
+  await sql`
+    INSERT INTO app_events (player_id, event_date, app, kind, detail) VALUES (${session.playerId}, ${day}, ${a}, ${k}, ${d})
+    ON CONFLICT (player_id, event_date, app, kind, detail) DO UPDATE SET count = app_events.count + 1, last_at = NOW()
+  `
+}
+
+/** Ficha de una persona: uso, celular, qué hace adentro, Poker, Entrenar y Truco. */
+export async function getUserDetail(playerId: string, today: string): Promise<UserDetail> {
+  await requireAdmin()
+  const id = UuidSchema.parse(playerId)
+  const to = DateSchema.parse(today)
+  // Mismas cuentas en las dos tablas (el nombre de tabla no puede ir como parámetro).
+  const tally = (table: "training_answers" | "truco_answers") =>
+    table === "training_answers"
+      ? sql`
+          SELECT
+            COUNT(*) FILTER (WHERE local_date = ${to}::date)::int AS today_total,
+            COUNT(*) FILTER (WHERE local_date = ${to}::date AND correct)::int AS today_right,
+            COUNT(*) FILTER (WHERE local_date > ${to}::date - 30)::int AS d30_total,
+            COUNT(*) FILTER (WHERE local_date > ${to}::date - 30 AND correct)::int AS d30_right,
+            COUNT(*)::int AS all_total,
+            COUNT(*) FILTER (WHERE correct)::int AS all_right
+          FROM training_answers WHERE player_id = ${id}
+        `
+      : sql`
+          SELECT
+            COUNT(*) FILTER (WHERE local_date = ${to}::date)::int AS today_total,
+            COUNT(*) FILTER (WHERE local_date = ${to}::date AND correct)::int AS today_right,
+            COUNT(*) FILTER (WHERE local_date > ${to}::date - 30)::int AS d30_total,
+            COUNT(*) FILTER (WHERE local_date > ${to}::date - 30 AND correct)::int AS d30_right,
+            COUNT(*)::int AS all_total,
+            COUNT(*) FILTER (WHERE correct)::int AS all_right
+          FROM truco_answers WHERE player_id = ${id}
+        `
+  const [players, visits, device, events, poker, training, daily, drills, variants, truco] = (await sql.transaction([
+    sql`SELECT id, name, access, created_at FROM players WHERE id = ${id}`,
+    sql`
+      SELECT visit_date, app, visits, first_at, last_at FROM app_visits
+      WHERE player_id = ${id} ORDER BY visit_date DESC, app LIMIT 800
+    `,
+    sql`
+      SELECT installed, platform, visit_date FROM app_visits
+      WHERE player_id = ${id} AND platform IS NOT NULL ORDER BY last_at DESC LIMIT 1
+    `,
+    sql`
+      SELECT app, kind, detail,
+        COALESCE(SUM(count) FILTER (WHERE event_date > ${to}::date - 30), 0)::int AS last30,
+        SUM(count)::int AS total
+      FROM app_events WHERE player_id = ${id}
+      GROUP BY app, kind, detail ORDER BY total DESC
+    `,
+    sql`
+      SELECT
+        COUNT(*) FILTER (WHERE NOT m.is_casual)::int AS tournament,
+        COUNT(*) FILTER (WHERE m.is_casual)::int AS casual,
+        COUNT(*) FILTER (WHERE NOT m.is_casual AND m.tournament_id = (
+          SELECT t.id FROM tournaments t WHERE t.closed_at IS NULL ORDER BY t.created_at DESC LIMIT 1
+        ))::int AS current_tournament,
+        COUNT(*) FILTER (WHERE m.date > ${to}::date - 30)::int AS last30,
+        MAX(m.date) AS last_date
+      FROM match_players mp JOIN matches m ON m.id = mp.match_id
+      WHERE mp.player_id = ${id}
+    `,
+    tally("training_answers"),
+    sql`
+      SELECT COUNT(*)::int AS count, COALESCE(AVG(score::float / NULLIF(total, 0)), 0)::float AS avg
+      FROM training_daily WHERE player_id = ${id}
+    `,
+    sql`
+      SELECT drill, COUNT(*)::int AS total FROM training_answers WHERE player_id = ${id}
+      GROUP BY drill ORDER BY total DESC LIMIT 3
+    `,
+    sql`
+      SELECT game || ':' || deck AS variant, COUNT(*)::int AS total FROM training_answers WHERE player_id = ${id}
+      GROUP BY game, deck ORDER BY total DESC LIMIT 3
+    `,
+    tally("truco_answers"),
+  ])) as Record<string, unknown>[][]
+  const player = players[0] as UserDetail["player"] | undefined
+  if (!player) throw new Error("No existe ese jugador")
+  const windows = (r: Record<string, number>) => ({
+    today: { total: r.today_total, right: r.today_right },
+    last30: { total: r.d30_total, right: r.d30_right },
+    all: { total: r.all_total, right: r.all_right },
+  })
+  const p = poker[0] as Record<string, number | string | null>
+  const dl = daily[0] as { count: number; avg: number }
+  return {
+    player,
+    visits: visits as UserDetail["visits"],
+    device: (device[0] as unknown as UserDetail["device"]) ?? null,
+    events: events as UserDetail["events"],
+    poker: {
+      tournament: Number(p.tournament),
+      casual: Number(p.casual),
+      currentTournament: Number(p.current_tournament),
+      last30: Number(p.last30),
+      lastDate: (p.last_date as string | null) ?? null,
+    },
+    training: {
+      ...windows(training[0] as Record<string, number>),
+      daily: { count: dl.count, avg: dl.avg },
+      topDrills: drills as { drill: string; total: number }[],
+      topVariants: variants as { variant: string; total: number }[],
+    },
+    truco: windows(truco[0] as Record<string, number>),
+  }
 }
 
 /** Uso de los últimos `days` días hasta `today` (incluido). */

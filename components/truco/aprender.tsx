@@ -9,6 +9,7 @@ export function Aprender({ onPractice }: { onPractice: () => void }) {
   return (
     <LessonsMenu
       lessons={LESSONS}
+      app="truco"
       storageKey="la-cajita:truco:lecciones-leidas"
       backKey="truco-leccion"
       title="Aprender a jugar"

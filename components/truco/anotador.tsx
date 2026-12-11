@@ -38,6 +38,7 @@ import {
 import { canSpeak, speakSoon, stopSpeaking } from "@/lib/truco/speech"
 import { playSound, preloadSounds, type SoundName } from "@/lib/sounds"
 import { cn } from "@/lib/utils"
+import { track } from "@/lib/track"
 import { Fosforos } from "./fosforos"
 
 const KEY = "la-cajita:truco:anotador"
@@ -220,6 +221,8 @@ function TeamColumn({
 export function Anotador({ active }: { active: boolean }) {
   const [s, setS] = useState<ScorerState>(() => freshScorer())
   const loaded = useRef(false)
+  /** Cuándo se contó el último uso del anotador (Configuración → Uso). */
+  const lastUse = useRef(0)
   const [confirm, setConfirm] = useState<null | { kind: "reset" } | { kind: "target"; target: 15 | 30 }>(null)
 
   useEffect(() => {
@@ -266,7 +269,15 @@ export function Anotador({ active }: { active: boolean }) {
     if (next === s) return
     setS(next)
     playSound(sound)
-    if (scorerWinner(next) !== null && scorerWinner(s) === null) playSound("jingleMatch", { delay: 150 })
+    if (scorerWinner(next) !== null && scorerWinner(s) === null) {
+      playSound("jingleMatch", { delay: 150 })
+      track("truco", "anotador", "partida")
+    }
+    // Uso del anotador: una vez al empezar a anotar y otra si vuelve después de media hora.
+    if (Date.now() - lastUse.current > 30 * 60_000) {
+      lastUse.current = Date.now()
+      track("truco", "anotador", "uso")
+    }
     if (voice) speakSoon(scoreSpeech(next))
   }
 

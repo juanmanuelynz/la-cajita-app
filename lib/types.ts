@@ -171,3 +171,37 @@ export interface UsageReport {
   total: number
   last7: number
 }
+
+/** Lo que se cuenta adentro de la app (tabla app_events, ver scripts/19-app-events.sql). */
+export type AppEventKind = "tab" | "lesson" | "bot_table" | "bot_hand" | "truco_game" | "anotador"
+
+/** Celular desde el que entra (se manda con cada entrada). */
+export interface DeviceInfo {
+  installed: boolean
+  platform: "ios" | "android" | "desktop"
+}
+
+/** Aciertos en tres ventanas: hoy, últimos 30 días e histórico. */
+export interface TallyWindows {
+  today: TrainingTally
+  last30: TrainingTally
+  all: TrainingTally
+}
+
+/** Ficha de una persona (Configuración → Uso, solo admin). */
+export interface UserDetail {
+  player: { id: string; name: string; access: UserAccess | null; created_at: string }
+  /** Entradas por día y app, de la más nueva a la más vieja (hasta ~1 año). */
+  visits: { visit_date: string; app: CajitaAppName; visits: number; first_at: string; last_at: string }[]
+  /** Último celular conocido. */
+  device: (DeviceInfo & { visit_date: string }) | null
+  /** Eventos por tipo y detalle: últimos 30 días y total. */
+  events: { app: CajitaAppName; kind: AppEventKind; detail: string; last30: number; total: number }[]
+  poker: { tournament: number; casual: number; currentTournament: number; last30: number; lastDate: string | null }
+  training: TallyWindows & {
+    daily: { count: number; avg: number }
+    topDrills: { drill: string; total: number }[]
+    topVariants: { variant: string; total: number }[]
+  }
+  truco: TallyWindows
+}

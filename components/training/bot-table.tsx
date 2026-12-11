@@ -19,6 +19,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { cn } from "@/lib/utils"
+import { track } from "@/lib/track"
 import { addHandToReads, botAct, botLevelOf, botWantsCajita, EMPTY_READS, makeBots, NANO_NAME, type BotDecision, type PlayerReads } from "@/lib/poker/bot"
 import { DIFFICULTY_NAMES, type Difficulty } from "@/lib/poker/difficulty"
 import { reviewHand, reviewSpots, type ReviewedSpot } from "@/lib/poker/review"
@@ -647,11 +648,15 @@ export function BotTable({
   const [showReview, setShowReview] = useState(false)
   /** Cómo venís jugando en esta mesa (Nano lo usa para adaptarse). */
   const [reads, setReads] = useState<PlayerReads>(EMPTY_READS)
+  /** Última mano ya contada en Uso (para no contarla dos veces). */
+  const countedHand = useRef<unknown>(null)
 
   // Retomar la mesa guardada (en useEffect: el reparto es al azar y no puede salir en el servidor).
   useEffect(() => {
     const saved = load<TableState>(STORAGE_KEY)
     if (saved?.hand) setTable(saved)
+    // Una mano que ya había terminado antes de cerrar no se cuenta de nuevo.
+    if (saved?.hand?.result) countedHand.current = saved.hand
     const s = load<Setup>(SETUP_KEY)
     if (s) setSetup({ ...DEFAULT_SETUP, ...s })
     const r = load<PlayerReads>(READS_KEY)
@@ -669,6 +674,12 @@ export function BotTable({
   useEffect(() => {
     if (finished && table) setReads((prev) => addHandToReads(prev, finished, HERO, table.config.structure))
   }, [finished, table])
+  // Contar cada mano terminada (Configuración → Uso).
+  useEffect(() => {
+    if (!finished || !table || countedHand.current === finished) return
+    countedHand.current = finished
+    track("poker", "bot_hand", table.config.structure)
+  }, [finished, table])
 
   const start = (s: Setup) => {
     save(SETUP_KEY, s)
@@ -682,6 +693,7 @@ export function BotTable({
       variants: variantsOf(s),
     }
     const botLevel = s.botLevel === "auto" ? difficulty : s.botLevel
+    track("poker", "bot_table", s.nano && nanoUnlocked ? "nano" : botLevel)
     const players = [{ id: "vos", name: heroName }, ...makeBots(botLevel, s.bots, s.nano && nanoUnlocked)]
     setReads(EMPTY_READS)
     setEnded(false)

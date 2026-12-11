@@ -43,6 +43,7 @@ import { EMPTY_STATS, parseStats, ratio, updateStats, type PlayStats } from "@/l
 import { halves } from "@/lib/truco/scorer"
 import { playSound, preloadSounds } from "@/lib/sounds"
 import { cn } from "@/lib/utils"
+import { track } from "@/lib/track"
 import { Fosforos } from "./fosforos"
 import { SpanishCard, SpanishCardBack } from "./spanish-card"
 
@@ -471,6 +472,7 @@ export function Jugar({ active }: { active: boolean }) {
     if (next.score[0] > prev.score[0]) playSound("fosforoA", { delay: 250 })
     if (next.score[1] > prev.score[1]) playSound("fosforoB", { delay: 400 })
     if (next.over && !prev.over && next.winner === 0) playSound("jingleMatch", { delay: 600 })
+    if (next.over && !prev.over) track("truco", "truco_game", next.winner === 0 ? "gano" : "perdio")
   }, [])
 
   // La máquina juega sola cuando le toca (y la pestaña está a la vista).

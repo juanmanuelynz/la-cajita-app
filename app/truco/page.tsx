@@ -16,6 +16,7 @@ import { Practicar } from "@/components/truco/practicar"
 import { useTrucoTheme } from "@/hooks/use-truco-theme"
 import { setLastApp } from "@/lib/last-app"
 import { useRecordVisit } from "@/hooks/use-record-visit"
+import { track } from "@/lib/track"
 import { TrucoSplash } from "@/components/splash-screen"
 import { AjustesCard } from "@/components/ajustes-card"
 import { PokerPromo } from "@/components/poker-promo"
@@ -58,13 +59,18 @@ export default function TrucoPage() {
 
   // Vuelve a la última pestaña usada en este celular.
   useEffect(() => {
+    let first: TrucoTab = "anotar"
     try {
       const saved = localStorage.getItem(TAB_KEY) as TrucoTab | null
-      if (saved && TABS.some((t) => t.id === saved)) setTab(saved)
+      if (saved && TABS.some((t) => t.id === saved)) first = saved
     } catch {}
+    setTab(first)
+    // Qué pestañas mira cada uno (Configuración → Uso).
+    track("truco", "tab", first)
   }, [])
 
   const select = (id: TrucoTab) => {
+    if (id !== tab) track("truco", "tab", id)
     setTab(id)
     try {
       localStorage.setItem(TAB_KEY, id)

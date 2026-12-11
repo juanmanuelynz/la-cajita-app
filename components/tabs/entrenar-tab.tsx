@@ -485,6 +485,7 @@ export function EntrenarTab({
         <TabsContent value="aprender" className="pt-1 pb-8 mt-0">
           <LessonsMenu
             lessons={lessons}
+            app="poker"
             storageKey="la-cajita:poker:lecciones-leidas"
             backKey="poker-leccion"
             title="Aprender a jugar"

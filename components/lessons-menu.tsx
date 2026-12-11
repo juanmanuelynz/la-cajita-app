@@ -9,6 +9,8 @@ import { Check, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useBackToClose } from "@/hooks/use-back-to-close"
+import { track } from "@/lib/track"
+import type { CajitaAppName } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 export interface Lesson {
@@ -27,8 +29,11 @@ export function LessonsMenu({
   finish,
   practice,
   onOpenChange,
+  app,
 }: {
   lessons: Lesson[]
+  /** Para contar las lecciones abiertas (Configuración → Uso). */
+  app: CajitaAppName
   /** Dónde se guardan las leídas (índices). */
   storageKey: string
   /** Clave para useBackToClose. */
@@ -58,6 +63,7 @@ export function LessonsMenu({
     onOpenChange?.(open !== null)
     if (open === null) return
     topRef.current?.scrollIntoView({ block: "start" })
+    track(app, "lesson", String(open))
     setRead((prev) => {
       if (prev.includes(open)) return prev
       const next = [...prev, open]

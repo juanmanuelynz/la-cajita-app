@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChipSpinner } from "@/components/poker-chip";
+import { UserDetailDialog } from "@/components/user-detail";
 import * as db from "@/lib/database";
 import { getTodayLocalDate } from "@/lib/formatters";
 import { fillDays, lastSeenLabel } from "@/lib/usage";
@@ -27,6 +28,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 export function UsageCard() {
   const [report, setReport] = useState<UsageReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     db.getUsage(getTodayLocalDate(), WINDOW_DAYS).then(setReport, (err) =>
@@ -40,11 +42,12 @@ export function UsageCard() {
 
   return (
     <Card>
+      <UserDetailDialog player={selected} onClose={() => setSelected(null)} />
       <CardHeader>
         <CardTitle className="text-xl">Uso</CardTitle>
         <p className="text-xs text-muted-foreground">
           Quién entró a Poker o Truco en los últimos {WINDOW_DAYS} días. Cuenta una entrada al abrir la app y otra al
-          volver después de media hora. Se registra desde el 11/12/2026.
+          volver después de media hora. Se registra desde el 11/12/2026. Tocá a alguien para ver su ficha.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -89,13 +92,21 @@ export function UsageCard() {
                       <th className="px-2 py-1 text-left font-normal">Última</th>
                       <th className="px-2 py-1 text-right font-normal" title="Días que entró">Días</th>
                       <th className="px-2 py-1 text-right font-normal" title="Días en Poker / en Truco">P / T</th>
-                      <th className="px-2 py-1 text-right font-normal" title="Ejercicios en Entrenar y Practicar">Ejerc.</th>
+                      <th className="px-2 py-1 text-right font-normal" title="Ejercicios en Entrenar y Practicar, últimos 30 días">Ejerc.</th>
                     </tr>
                   </thead>
                   <tbody>
                     {report.people.map((p) => (
-                      <tr key={p.id} className="border-t">
-                        <td className="max-w-[7rem] truncate px-2 py-1.5 font-medium">{p.name}</td>
+                      <tr
+                        key={p.id}
+                        className="cursor-pointer border-t hover:bg-muted/50"
+                        onClick={() => setSelected({ id: p.id, name: p.name })}
+                      >
+                        <td className="max-w-[7rem] truncate px-2 py-1.5 font-medium">
+                          <button type="button" className="underline decoration-dotted underline-offset-4">
+                            {p.name}
+                          </button>
+                        </td>
                         <td className="whitespace-nowrap px-2 py-1.5 text-muted-foreground">
                           {lastSeenLabel(p.last_date, report.to)}
                         </td>
