@@ -23,7 +23,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { IconTabsList } from "@/components/icon-tabs";
-import { Activity, Flag, ScrollText, SlidersHorizontal } from "lucide-react";
+import { Activity, ChevronDown, Flag, SlidersHorizontal } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Plus, Trophy } from "lucide-react";
 import { ChipSpinner } from "@/components/poker-chip";
 import { useEffect, useState } from "react";
@@ -41,7 +42,7 @@ import { TournamentClosingPodium } from "@/components/tournament-closing-podium"
 import { UsersCard } from "@/components/users-card";
 import { UsageCard } from "@/components/usage-card";
 
-type ReglasSubtab = "torneo" | "reglas" | "ajustes" | "uso";
+type ReglasSubtab = "torneo" | "ajustes" | "uso";
 
 interface ReglasTabProps {
   tournaments: Tournament[];
@@ -184,7 +185,7 @@ export function ReglasTab({
 
   return (
     <>
-      {/* Pasar a Truco: siempre a la vista en Configuración, arriba de Ajustes / Torneo / Reglas. */}
+      {/* Pasar a Truco: siempre a la vista en Configuración, arriba de Ajustes / Torneo. */}
       {/* Bien separada de las pestañas, para que no parezcan parte de la caja. */}
       <div className="pt-3 pb-5">
         <TrucoPromo />
@@ -199,7 +200,6 @@ export function ReglasTab({
             tabs={[
               { value: "ajustes", label: "Ajustes", icon: SlidersHorizontal },
               { value: "torneo", label: "Torneo", icon: Flag },
-              { value: "reglas", label: "Reglas", icon: ScrollText },
               // Cuánto se usa la app: solo el admin.
               ...(isAdmin ? [{ value: "uso", label: "Uso", icon: Activity }] : []),
             ]}
@@ -272,6 +272,27 @@ export function ReglasTab({
                     Ver Podio
                   </Button>
                 )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Puntos por posición</CardTitle>
+              {selectedTournament && (
+                <p className="text-xs text-muted-foreground">
+                  Torneo <span className="font-medium">{selectedTournament.name}</span>
+                </p>
+              )}
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-8 gap-1 text-center">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((position) => (
+                  <div key={position} className="rounded-md bg-muted py-1.5">
+                    <div className="text-[10px] text-muted-foreground">{position}°</div>
+                    <div className="font-bold tabular-nums">{activePoints[position - 1] ?? 0}</div>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
@@ -402,221 +423,149 @@ export function ReglasTab({
               </CardContent>
             </Card>
           )}
-        </TabsContent>
 
-        <TabsContent value="reglas" className="pt-4 pb-8 space-y-6 mt-0">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Reglas</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="space-y-2">
-                <li>
-                  • <strong>La Cajita no se hace responsable</strong> si sos un
-                  fumón colgado y no llevás bien las cuentas de la partida. Al
-                  final de la noche, toda diferencia de dinero es
-                  responsabilidad del cajero
-                </li>
-                <li>
-                  •{" "}
-                  <strong>
-                    El ranking anual se ordena por dinero ganado neto acumulado
-                    (de mayor a menor)
-                  </strong>
-                </li>
-                <li>
-                  • En caso de empate en dinero ganado total, gana quien tenga
-                  más puntos acumulados
-                </li>
-                <li>
-                  • Los puntos son una métrica secundaria que premia las buenas
-                  posiciones
-                </li>
-                <li>
-                  • Dentro de cada partida, las posiciones se determinan por
-                  dinero ganado neto
-                </li>
-                <li>
-                  • En caso de empate en dinero ganado dentro de una partida,
-                  gana quien pidió menos cajitas
-                </li>
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Sistema de Puntos</CardTitle>
-              {selectedTournament && (
-                <p className="text-xs text-muted-foreground">
-                  Configuración del torneo{" "}
-                  <span className="font-medium">{selectedTournament.name}</span>
-                </p>
-              )}
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <table className="w-full text-center">
-                  <thead>
-                    <tr className="border-b">
-                      <th className="py-3 px-4">Posición</th>
-                      <th className="py-3 px-4">Puntos</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((position) => (
-                      <tr key={position} className="border-b">
-                        <td className="py-3 px-4 font-semibold">{position}°</td>
-                        <td className="py-3 px-4 font-bold text-lg">
-                          {activePoints[position - 1] ?? 0}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">
-                Glosario de Estadísticas
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <dl className="divide-y divide-border">
-                <div className="py-3 first:pt-0">
-                  <dt className="text-sm font-semibold mb-1">
-                    🔥 Racha actual
-                  </dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed">
-                    Cantidad de partidas consecutivas con el mismo resultado
-                    (ganadas o perdidas, según la última). Se corta cuando
-                    cambia el signo del dinero ganado.
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt className="text-sm font-semibold mb-1">🏅 Mejor racha</dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed">
-                    La cadena más larga de partidas ganadas consecutivas en toda
-                    la historia del jugador.
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt className="text-sm font-semibold mb-1">⚔️ Némesis</dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed">
-                    El oponente al que más le fue mejor que a vos en partidas
-                    compartidas. Por cada partida en común se calcula el
-                    diferencial{" "}
-                    <em>(dinero ganado del oponente − dinero ganado tuyo)</em> y
-                    se acumula. Gana el que tiene el diferencial positivo más
-                    alto contra vos (mínimo 3 partidas compartidas).
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt className="text-sm font-semibold mb-1">
-                    📊 Mejor / Peor partida
-                  </dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed">
-                    La partida con mayor ganancia y la de mayor pérdida del
-                    jugador, con la posición y el monto.
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt className="text-sm font-semibold mb-1">
-                    📅 Día favorito
-                  </dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed">
-                    El día de la semana donde el jugador acumula más ganancia
-                    neta (mínimo 2 partidas en ese día, neto positivo).
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt className="text-sm font-semibold mb-1">🚀 Killer move</dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed">
-                    La partida con mejor ROI relativo del jugador: donde menos
-                    invirtió en proporción a lo que ganó. Premia la eficiencia,
-                    no el monto absoluto.
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt className="text-sm font-semibold mb-1">
-                    🎢 ROI por partida
-                  </dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed">
-                    Curva del retorno (ganancia ÷ inversión) de cada partida
-                    individual a lo largo del tiempo. Una línea por jugador.
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt className="text-sm font-semibold mb-1">
-                    🏆 Top 3 Ganadores
-                  </dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed">
-                    Los tres jugadores con más victorias (1° puesto). Se muestra
-                    también el pozo más alto que ganaron alguna vez.
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt className="text-sm font-semibold mb-1">
-                    📈 Evolución de Posiciones
-                  </dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed">
-                    La trayectoria del ranking de cada jugador fecha tras fecha,
-                    ordenable por dinero o por puntos.
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt className="text-sm font-semibold mb-1">
-                    💰 Mejores Partidas / 💸 Peores Partidas
-                  </dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed">
-                    Las 3 partidas individuales (jugador-fecha) con mayor
-                    ganancia y mayor pérdida en toda la historia.
-                  </dd>
-                </div>
-                <div className="py-3 last:pb-0">
-                  <dt className="text-sm font-semibold mb-1">
-                    🎯 Eficiencia vs Inversión
-                  </dt>
-                  <dd className="text-sm text-muted-foreground leading-relaxed space-y-2">
-                    <p>
-                      Cuadrantes que cruzan el ROI lifetime (dinero ganado ÷
-                      dinero invertido en cajitas) con el promedio de cajitas
-                      por partida.
-                    </p>
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 pl-0">
-                      <li>
-                        <span className="font-medium text-foreground">
-                          Genio
-                        </span>{" "}
-                        — ROI ≥ 0, pocas cajitas
-                      </li>
-                      <li>
-                        <span className="font-medium text-foreground">
-                          Apostador
-                        </span>{" "}
-                        — ROI ≥ 0, muchas cajitas
-                      </li>
-                      <li>
-                        <span className="font-medium text-foreground">
-                          Conservador
-                        </span>{" "}
-                        — ROI {"<"} 0, pocas cajitas
-                      </li>
-                      <li>
-                        <span className="font-medium text-foreground">
-                          Temerario
-                        </span>{" "}
-                        — ROI {"<"} 0, muchas cajitas
-                      </li>
-                    </ul>
-                  </dd>
-                </div>
-              </dl>
-            </CardContent>
-          </Card>
+          <Collapsible asChild>
+            <Card>
+              <CollapsibleTrigger className="group flex w-full items-center justify-between p-6 text-left">
+                <span className="text-base font-semibold">Glosario de estadísticas</span>
+                <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <CardContent className="pt-0">
+                  <dl className="divide-y divide-border">
+                    <div className="py-3 first:pt-0">
+                      <dt className="text-sm font-semibold mb-1">
+                        🔥 Racha actual
+                      </dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed">
+                        Cantidad de partidas consecutivas con el mismo resultado
+                        (ganadas o perdidas, según la última). Se corta cuando
+                        cambia el signo del dinero ganado.
+                      </dd>
+                    </div>
+                    <div className="py-3">
+                      <dt className="text-sm font-semibold mb-1">🏅 Mejor racha</dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed">
+                        La cadena más larga de partidas ganadas consecutivas en toda
+                        la historia del jugador.
+                      </dd>
+                    </div>
+                    <div className="py-3">
+                      <dt className="text-sm font-semibold mb-1">⚔️ Némesis</dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed">
+                        El oponente al que más le fue mejor que a vos en partidas
+                        compartidas. Por cada partida en común se calcula el
+                        diferencial{" "}
+                        <em>(dinero ganado del oponente − dinero ganado tuyo)</em> y
+                        se acumula. Gana el que tiene el diferencial positivo más
+                        alto contra vos (mínimo 3 partidas compartidas).
+                      </dd>
+                    </div>
+                    <div className="py-3">
+                      <dt className="text-sm font-semibold mb-1">
+                        📊 Mejor / Peor partida
+                      </dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed">
+                        La partida con mayor ganancia y la de mayor pérdida del
+                        jugador, con la posición y el monto.
+                      </dd>
+                    </div>
+                    <div className="py-3">
+                      <dt className="text-sm font-semibold mb-1">
+                        📅 Día favorito
+                      </dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed">
+                        El día de la semana donde el jugador acumula más ganancia
+                        neta (mínimo 2 partidas en ese día, neto positivo).
+                      </dd>
+                    </div>
+                    <div className="py-3">
+                      <dt className="text-sm font-semibold mb-1">🚀 Killer move</dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed">
+                        La partida con mejor ROI relativo del jugador: donde menos
+                        invirtió en proporción a lo que ganó. Premia la eficiencia,
+                        no el monto absoluto.
+                      </dd>
+                    </div>
+                    <div className="py-3">
+                      <dt className="text-sm font-semibold mb-1">
+                        🎢 ROI por partida
+                      </dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed">
+                        Curva del retorno (ganancia ÷ inversión) de cada partida
+                        individual a lo largo del tiempo. Una línea por jugador.
+                      </dd>
+                    </div>
+                    <div className="py-3">
+                      <dt className="text-sm font-semibold mb-1">
+                        🏆 Top 3 Ganadores
+                      </dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed">
+                        Los tres jugadores con más victorias (1° puesto). Se muestra
+                        también el pozo más alto que ganaron alguna vez.
+                      </dd>
+                    </div>
+                    <div className="py-3">
+                      <dt className="text-sm font-semibold mb-1">
+                        📈 Evolución de Posiciones
+                      </dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed">
+                        La trayectoria del ranking de cada jugador fecha tras fecha,
+                        ordenable por dinero o por puntos.
+                      </dd>
+                    </div>
+                    <div className="py-3">
+                      <dt className="text-sm font-semibold mb-1">
+                        💰 Mejores Partidas / 💸 Peores Partidas
+                      </dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed">
+                        Las 3 partidas individuales (jugador-fecha) con mayor
+                        ganancia y mayor pérdida en toda la historia.
+                      </dd>
+                    </div>
+                    <div className="py-3 last:pb-0">
+                      <dt className="text-sm font-semibold mb-1">
+                        🎯 Eficiencia vs Inversión
+                      </dt>
+                      <dd className="text-sm text-muted-foreground leading-relaxed space-y-2">
+                        <p>
+                          Cuadrantes que cruzan el ROI lifetime (dinero ganado ÷
+                          dinero invertido en cajitas) con el promedio de cajitas
+                          por partida.
+                        </p>
+                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 pl-0">
+                          <li>
+                            <span className="font-medium text-foreground">
+                              Genio
+                            </span>{" "}
+                            — ROI ≥ 0, pocas cajitas
+                          </li>
+                          <li>
+                            <span className="font-medium text-foreground">
+                              Apostador
+                            </span>{" "}
+                            — ROI ≥ 0, muchas cajitas
+                          </li>
+                          <li>
+                            <span className="font-medium text-foreground">
+                              Conservador
+                            </span>{" "}
+                            — ROI {"<"} 0, pocas cajitas
+                          </li>
+                          <li>
+                            <span className="font-medium text-foreground">
+                              Temerario
+                            </span>{" "}
+                            — ROI {"<"} 0, muchas cajitas
+                          </li>
+                        </ul>
+                      </dd>
+                    </div>
+                  </dl>
+                </CardContent>
+              </CollapsibleContent>
+            </Card>
+          </Collapsible>
         </TabsContent>
 
         <TabsContent value="ajustes" className="pt-4 pb-8 space-y-6 mt-0">
