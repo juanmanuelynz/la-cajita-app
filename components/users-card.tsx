@@ -114,7 +114,10 @@ function HomeAppToggle({
   disabled?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label="Entra a" className="flex shrink-0 rounded-md border p-0.5 text-xs">
+    // Misma altura y radio que el selector de al lado (h-10, rounded-md); el
+    // seleccionado lleva el radio de afuera menos el aire (p-1), así las curvas
+    // quedan parejas.
+    <div role="radiogroup" aria-label="Entra a" className="flex h-10 shrink-0 items-stretch rounded-md border border-input p-1 text-sm">
       {(["poker", "truco"] as const).map((a) => (
         <button
           key={a}
@@ -124,7 +127,7 @@ function HomeAppToggle({
           disabled={disabled}
           onClick={() => value !== a && onChange(a)}
           className={cn(
-            "rounded px-2.5 py-1.5 font-medium transition-colors disabled:opacity-50",
+            "flex items-center rounded-[calc(var(--radius-md)-4px)] px-3 font-medium transition-colors disabled:opacity-50",
             value === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
