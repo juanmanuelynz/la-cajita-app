@@ -5,7 +5,17 @@
 // en el centro y cada jugador con su cartelito apoyado sobre el borde. Vos
 // siempre abajo (resaltado); el rival arriba.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react"
 import { Check } from "lucide-react"
 import { CHIP_COLORS, PokerChip } from "@/components/poker-chip"
 import type { Card } from "@/lib/poker/cards"
@@ -86,6 +96,29 @@ function SeatView({ seat, side, compact }: { seat: TableSeat; side: "top" | "bot
 }
 
 /**
+ * Juego y mazo escritos en el paño ("Omaha · Short"). Lo pone el Desafío (y la
+ * práctica de lo que más fallás), que mezclan juegos: así se ve mirando la
+ * mesa, sin tener que subir hasta el cartel de arriba. En los ejercicios
+ * sueltos no hace falta (el selector está justo arriba) y queda en null.
+ */
+export const TableVariantContext = createContext<{ label: string; accent: "amber" | "primary" } | null>(null)
+
+function VariantBadge() {
+  const v = useContext(TableVariantContext)
+  if (!v) return null
+  return (
+    <span
+      className={cn(
+        "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold",
+        v.accent === "amber" ? "bg-amber-500/15 text-amber-500" : "bg-primary/15 text-primary",
+      )}
+    >
+      {v.label}
+    </span>
+  )
+}
+
+/**
  * La mesa. `top` y `bottom` son los lugares de arriba y de abajo (hasta 2 de
  * cada lado), con el cartelito sobre el borde; `board` va en el centro y
  * `center` (pozo, aviso) arriba de las cartas.
@@ -131,6 +164,7 @@ export function PokerTable({
       >
         {row(top, "top")}
         <div className="flex flex-col items-center gap-2 py-3">
+          <VariantBadge />
           {(boardLabel || center) && (
             <div className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
               {boardLabel}
@@ -225,6 +259,7 @@ export function RingTable({
   const rootRef = useRef<HTMLDivElement>(null)
   const seatRefs = useRef<(HTMLDivElement | null)[]>([])
   const centerRef = useRef<HTMLDivElement>(null)
+  const variant = useContext(TableVariantContext)
   const [layout, setLayout] = useState<Layout | null>(null)
   // Si alguno tiene ficha, todos le guardan el lugar: así no se mueven al apostar.
   const anyChip = seats.some((s) => s.chip)
@@ -279,7 +314,7 @@ export function RingTable({
           }}
         />
       )}
-      {center && (
+      {(center || variant) && (
         <div
           ref={centerRef}
           className="absolute z-10 flex flex-col items-center gap-2"
@@ -289,6 +324,7 @@ export function RingTable({
               : { left: 0, top: 0, visibility: "hidden" }
           }
         >
+          <VariantBadge />
           {center}
         </div>
       )}

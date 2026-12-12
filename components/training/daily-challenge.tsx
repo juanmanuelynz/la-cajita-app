@@ -23,6 +23,7 @@ import { ChallengeResult } from "./challenge-result"
 import { LuzDrill } from "./luz-drill"
 import { GtoDrill } from "./gto-drill"
 import { PreflopVsDrill } from "./preflop-vs-drill"
+import { TableVariantContext } from "./table-view"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "./ev-drills"
 
 const storageKey = (playerId: string, date: string) => `la-cajita:desafio:${playerId}:${date}`
@@ -424,9 +425,18 @@ export function QuestionSession({
       </div>
 
       <TrainingContext.Provider value={ctx}>
-        <div key={current} className="animate-fade-in">
-          <Question q={q} last={last} onNext={() => (last ? onFinish() : setCurrent((c) => c + 1))} />
-        </div>
+        {/* El juego también en el paño: mirando la mesa no se ve el cartel de arriba. */}
+        <TableVariantContext.Provider
+          value={
+            isGameFree(q.drill)
+              ? null
+              : { label: `${GAMES[q.variant.game].name} · ${q.variant.deck === "short" ? "Short" : "Long"}`, accent }
+          }
+        >
+          <div key={current} className="animate-fade-in">
+            <Question q={q} last={last} onNext={() => (last ? onFinish() : setCurrent((c) => c + 1))} />
+          </div>
+        </TableVariantContext.Provider>
       </TrainingContext.Provider>
     </div>
   )
