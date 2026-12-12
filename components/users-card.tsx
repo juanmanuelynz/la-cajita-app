@@ -19,7 +19,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ChipSpinner } from "@/components/poker-chip";
 import * as db from "@/lib/database";
-import type { UserAccess, UserRow } from "@/lib/types";
+import type { CajitaAppName, UserAccess, UserRow } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type AccessChoice = UserAccess | "none";
 
@@ -81,7 +82,7 @@ function AccessSelect({
 }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as AccessChoice)} disabled={disabled}>
-      <SelectTrigger className="w-[11rem] shrink-0">
+      <SelectTrigger className="min-w-0 flex-1">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -92,6 +93,38 @@ function AccessSelect({
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/** Con qué app entra al poner el PIN: Poker o Truco. */
+function HomeAppToggle({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: CajitaAppName;
+  onChange: (v: CajitaAppName) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div role="radiogroup" aria-label="Entra a" className="flex shrink-0 rounded-md border p-0.5 text-xs">
+      {(["poker", "truco"] as const).map((a) => (
+        <button
+          key={a}
+          type="button"
+          role="radio"
+          aria-checked={value === a}
+          disabled={disabled}
+          onClick={() => value !== a && onChange(a)}
+          className={cn(
+            "rounded px-2.5 py-1.5 font-medium transition-colors disabled:opacity-50",
+            value === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {a === "poker" ? "Poker" : "Truco"}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -107,6 +140,7 @@ export function UsersCard() {
   const [shown, setShown] = useState<{ name: string; pin: string } | null>(null);
   const [newName, setNewName] = useState("");
   const [newAccess, setNewAccess] = useState<UserAccess>("player");
+  const [newHome, setNewHome] = useState<CajitaAppName>("poker");
   const [showOthers, setShowOthers] = useState(false);
   /**
    * Lo que deja a alguien afuera (PIN nuevo o sacarle el acceso) se confirma
@@ -155,8 +189,9 @@ export function UsersCard() {
     const name = newName.trim();
     if (!name) return;
     void run("new", async () => {
-      const { user, pin } = await db.createUser(name, newAccess);
+      const { user, pin } = await db.createUser(name, newAccess, newHome);
       setNewName("");
+      setNewHome("poker");
       setShown({ name: user.name, pin });
     });
   };
@@ -165,26 +200,38 @@ export function UsersCard() {
   const others = (users ?? []).filter((u) => !u.access);
 
   const row = (u: UserRow) => (
-    <div key={u.id} className="flex items-center gap-2 rounded-lg border py-2 pl-3 pr-2">
-      <span className="min-w-0 flex-1 truncate font-medium">{u.name}</span>
-      {busyId === u.id && <ChipSpinner className="w-4 h-4 shrink-0" />}
-      <AccessSelect
-        value={u.access ?? "none"}
-        onChange={(v) => (v === "none" && u.access ? setConfirm({ user: u, kind: "remove" }) : changeAccess(u, v))}
-        disabled={busyId !== null}
-      />
-      {u.access && (
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setConfirm({ user: u, kind: "reset" })}
+    <div key={u.id} className="space-y-2 rounded-lg border py-2 pl-3 pr-2">
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate font-medium">{u.name}</span>
+        {busyId === u.id && <ChipSpinner className="w-4 h-4 shrink-0" />}
+        {u.access && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => setConfirm({ user: u, kind: "reset" })}
+            disabled={busyId !== null}
+            aria-label={`PIN nuevo para ${u.name}`}
+            title="PIN nuevo"
+          >
+            <KeyRound className="w-4 h-4" />
+          </Button>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <AccessSelect
+          value={u.access ?? "none"}
+          onChange={(v) => (v === "none" && u.access ? setConfirm({ user: u, kind: "remove" }) : changeAccess(u, v))}
           disabled={busyId !== null}
-          aria-label={`PIN nuevo para ${u.name}`}
-          title="PIN nuevo"
-        >
-          <KeyRound className="w-4 h-4" />
-        </Button>
-      )}
+        />
+        {u.access && (
+          <HomeAppToggle
+            value={u.home_app ?? "poker"}
+            onChange={(app) => run(u.id, () => db.setUserHomeApp(u.id, app))}
+            disabled={busyId !== null}
+          />
+        )}
+      </div>
     </div>
   );
 
@@ -222,7 +269,8 @@ export function UsersCard() {
         <CardTitle className="text-xl">Usuarios</CardTitle>
         <p className="text-xs text-muted-foreground">
           Cada uno entra con su propio PIN. Jugador de torneo: ve todo y carga partidas. Invitado: sueltas y Entrenar.
-          Todos usan Truco. La llave genera un PIN nuevo y cierra sus sesiones abiertas.
+          Todos usan Truco. Poker | Truco: con qué app entra al poner el PIN. La llave genera un PIN nuevo y cierra sus
+          sesiones abiertas.
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -253,11 +301,14 @@ export function UsersCard() {
                   maxLength={50}
                   aria-label="Nombre del nuevo usuario"
                 />
+              </div>
+              <div className="flex items-center gap-2">
                 <AccessSelect
                   value={newAccess}
                   onChange={(v) => v !== "none" && setNewAccess(v)}
                   withNone={false}
                 />
+                <HomeAppToggle value={newHome} onChange={setNewHome} />
               </div>
               <Button type="submit" variant="outline" className="w-full" disabled={!newName.trim() || busyId !== null}>
                 {busyId === "new" ? <ChipSpinner className="w-4 h-4 mr-2" /> : <Plus className="w-4 h-4 mr-2" />}

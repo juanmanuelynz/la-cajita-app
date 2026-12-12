@@ -93,6 +93,8 @@ const MIGRATIONS = [
   )`,
   "ALTER TABLE app_visits ADD COLUMN IF NOT EXISTS installed BOOLEAN",
   "ALTER TABLE app_visits ADD COLUMN IF NOT EXISTS platform TEXT",
+  // 20-home-app.sql: con qué app entra cada usuario al poner su PIN.
+  "ALTER TABLE players ADD COLUMN IF NOT EXISTS home_app TEXT CHECK (home_app IN ('poker', 'truco'))",
 ]
 
 const url = process.env.DATABASE_URL

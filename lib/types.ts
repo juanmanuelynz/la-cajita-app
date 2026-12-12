@@ -129,6 +129,8 @@ export interface UserRow {
   /** Está o estuvo en el roster de algún torneo. */
   fixed: boolean
   truco_only: boolean
+  /** Con qué app entra al poner el PIN (null = la que muestre la pantalla; Usuarios lo muestra como Poker). */
+  home_app: CajitaAppName | null
 }
 
 /** Una de las dos apps de La Cajita. */

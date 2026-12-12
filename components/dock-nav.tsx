@@ -32,6 +32,55 @@ export function DockNav<T extends string>({
   centerId: T
   onSelect: (id: T) => void
 }) {
+  const renderTab = (tab: DockTab<T>, extraClass?: string) => {
+    const isActive = active === tab.id
+    const Icon = tab.icon
+    const center = tab.id === centerId
+    return (
+      <button
+        key={tab.id}
+        onClick={() => onSelect(tab.id)}
+        aria-label={tab.label}
+        aria-current={isActive ? "page" : undefined}
+        className={cn(
+          "relative flex flex-1 flex-col items-center justify-center gap-1 transition-colors duration-200",
+          extraClass,
+          center && "justify-end pb-2",
+          isActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
+        )}
+      >
+        {center ? (
+          <span
+            className={cn(
+              "absolute -top-9 left-1/2 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full",
+              "bg-primary text-primary-foreground ring-1 ring-white/25",
+              "shadow-[0_8px_20px_-4px_color-mix(in_oklch,var(--primary)_60%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)]",
+              "transition-transform duration-200 active:scale-95",
+              isActive && "scale-105",
+            )}
+          >
+            <Icon className="h-8 w-8" />
+          </span>
+        ) : (
+          <span
+            className={cn(
+              "flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-200",
+              isActive && "bg-primary/15",
+            )}
+          >
+            <Icon className="h-6 w-6" />
+          </span>
+        )}
+        <span className={cn("text-[11px] leading-none", isActive && "font-semibold")}>{tab.short}</span>
+      </button>
+    )
+  }
+
+  const centerIndex = tabs.findIndex((t) => t.id === centerId)
+  const left = centerIndex >= 0 ? tabs.slice(0, centerIndex) : []
+  const right = centerIndex >= 0 ? tabs.slice(centerIndex + 1) : []
+  const asymmetric = centerIndex >= 0 && left.length !== right.length
+
   return (
     <nav className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
       <div className="pointer-events-auto relative isolate mx-auto flex h-16 max-w-md items-stretch justify-around px-1">
@@ -57,48 +106,17 @@ export function DockNav<T extends string>({
             "shadow-[inset_0_1px_0_rgb(255_255_255/0.5),inset_0_-1px_0_rgb(0_0_0/0.06)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.18),inset_0_-1px_0_rgb(0_0_0/0.25)]",
           )}
         />
-        {tabs.map((tab) => {
-          const isActive = active === tab.id
-          const Icon = tab.icon
-          const center = tab.id === centerId
-          return (
-            <button
-              key={tab.id}
-              onClick={() => onSelect(tab.id)}
-              aria-label={tab.label}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "relative flex flex-1 flex-col items-center justify-center gap-1 transition-colors duration-200",
-                center && "justify-end pb-2",
-                isActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {center ? (
-                <span
-                  className={cn(
-                    "absolute -top-9 left-1/2 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full",
-                    "bg-primary text-primary-foreground ring-1 ring-white/25",
-                    "shadow-[0_8px_20px_-4px_color-mix(in_oklch,var(--primary)_60%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)]",
-                    "transition-transform duration-200 active:scale-95",
-                    isActive && "scale-105",
-                  )}
-                >
-                  <Icon className="h-8 w-8" />
-                </span>
-              ) : (
-                <span
-                  className={cn(
-                    "flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-200",
-                    isActive && "bg-primary/15",
-                  )}
-                >
-                  <Icon className="h-6 w-6" />
-                </span>
-              )}
-              <span className={cn("text-[11px] leading-none", isActive && "font-semibold")}>{tab.short}</span>
-            </button>
-          )
-        })}
+        {asymmetric ? (
+          // Distinta cantidad de botones a cada lado (el invitado en Poker): cada
+          // lado ocupa la mitad, así el botón del centro queda justo en el hueco.
+          <>
+            <div className="flex flex-1">{left.map((t) => renderTab(t))}</div>
+            {renderTab(tabs[centerIndex], "w-18 flex-none")}
+            <div className="flex flex-1">{right.map((t) => renderTab(t))}</div>
+          </>
+        ) : (
+          tabs.map((t) => renderTab(t))
+        )}
       </div>
     </nav>
   )

@@ -9,6 +9,8 @@ import { ADMIN_PLAYER, sql } from "@/lib/sql"
 export interface LoginState {
   error: string | null
   ok?: boolean
+  /** Con qué app entra esta persona (la elige el admin en Usuarios). */
+  homeApp?: "poker" | "truco"
 }
 
 // Pequeño delay anti-fuerza-bruta. No es protección real pero ralentiza
@@ -19,19 +21,31 @@ const slowDown = () => new Promise((r) => setTimeout(r, 500))
  * Quién es este PIN: APP_PIN es el admin (el jugador ADMIN_PLAYER); si no, el
  * jugador con acceso cuyo PIN coincide.
  */
-async function sessionForPin(pin: string, secret: string, adminPin: string): Promise<Session | null> {
+async function sessionForPin(
+  pin: string,
+  secret: string,
+  adminPin: string,
+): Promise<{ session: Session; homeApp?: "poker" | "truco" } | null> {
   if (verifyPin(pin, adminPin)) {
+    // El admin no tiene app fija: entra a la que muestre la pantalla.
     const rows = await sql`SELECT id FROM players WHERE lower(name) = lower(${ADMIN_PLAYER}) LIMIT 1`
-    return { role: "admin", playerId: rows[0] ? String(rows[0].id) : null, pinVersion: 0 }
+    return { session: { role: "admin", playerId: rows[0] ? String(rows[0].id) : null, pinVersion: 0 } }
   }
   if (!PIN_PATTERN.test(pin)) return null
   const rows = await sql`
-    SELECT id, access, pin_version FROM players
+    SELECT id, access, pin_version, home_app FROM players
     WHERE pin_hash = ${await hashPin(pin, secret)} AND access IS NOT NULL
     LIMIT 1
   `
-  const row = rows[0] as { id: string; access: "player" | "guest"; pin_version: number } | undefined
-  return row ? { role: row.access, playerId: row.id, pinVersion: row.pin_version } : null
+  const row = rows[0] as
+    | { id: string; access: "player" | "guest"; pin_version: number; home_app: string | null }
+    | undefined
+  if (!row) return null
+  return {
+    session: { role: row.access, playerId: row.id, pinVersion: row.pin_version },
+    // Sin app elegida por el admin (null), entra a la que muestre la pantalla, como siempre.
+    homeApp: row.home_app === "truco" || row.home_app === "poker" ? row.home_app : undefined,
+  }
 }
 
 // En éxito no redirige desde el server: devuelve ok y el cliente recarga la
@@ -43,13 +57,13 @@ export async function login(_prevState: LoginState | null, formData: FormData): 
   if (!adminPin || !secret) {
     return { error: "Auth no configurada en el servidor" }
   }
-  const session = await sessionForPin(pin, secret, adminPin)
-  if (!session) {
+  const found = await sessionForPin(pin, secret, adminPin)
+  if (!found) {
     await slowDown()
     return { error: "PIN incorrecto" }
   }
-  await setSessionCookie(session)
-  return { error: null, ok: true }
+  await setSessionCookie(found.session)
+  return { error: null, ok: true, homeApp: found.homeApp }
 }
 
 /**

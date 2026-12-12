@@ -820,6 +820,7 @@ export async function getTrucoProgress(playerId: string, today: string): Promise
 // ────────────────────────────────────────────────────────────────────────────
 
 const AccessSchema = z.enum(["player", "guest"]).nullable()
+const AppNameSchema = z.enum(["poker", "truco"])
 
 function newPin(): string {
   return String(randomInt(0, 1_000_000)).padStart(6, "0")
@@ -853,7 +854,7 @@ async function assignRandomPin(playerId: string): Promise<string> {
 export async function getUsers(): Promise<UserRow[]> {
   await requireAdmin()
   const rows = await sql`
-    SELECT p.id, p.name, p.access, p.pin_hash IS NOT NULL AS has_pin, p.truco_only,
+    SELECT p.id, p.name, p.access, p.pin_hash IS NOT NULL AS has_pin, p.truco_only, p.home_app,
       EXISTS (SELECT 1 FROM tournament_players tp WHERE tp.player_id = p.id) AS fixed
     FROM players p
     WHERE lower(trim(p.name)) <> ALL(${NOT_IN_USERS})
@@ -867,15 +868,20 @@ export async function getUsers(): Promise<UserRow[]> {
  * Si se anotó desde Truco pasa a verse también en Poker (los invitados juegan
  * sueltas y entrenan). Devuelve el PIN para pasárselo.
  */
-export async function createUser(name: string, access: UserAccess): Promise<{ user: UserRow; pin: string }> {
+export async function createUser(
+  name: string,
+  access: UserAccess,
+  homeApp: CajitaAppName = "poker",
+): Promise<{ user: UserRow; pin: string }> {
   await requireAdmin()
   const parsed = PlayerNameSchema.parse(name)
   const parsedAccess = AccessSchema.parse(access)
+  const parsedHome = AppNameSchema.parse(homeApp)
   if (!parsedAccess) throw new Error("Elegí el tipo de usuario")
   if (NOT_IN_USERS.includes(parsed.trim().toLowerCase())) throw new Error("Ese nombre no se puede usar")
   const rows = await sql`
-    INSERT INTO players (name, access) VALUES (${parsed}, ${parsedAccess})
-    ON CONFLICT (name) DO UPDATE SET access = EXCLUDED.access, truco_only = false
+    INSERT INTO players (name, access, home_app) VALUES (${parsed}, ${parsedAccess}, ${parsedHome})
+    ON CONFLICT (name) DO UPDATE SET access = EXCLUDED.access, truco_only = false, home_app = EXCLUDED.home_app
     RETURNING id
   `
   const id = String(rows[0].id)
@@ -897,6 +903,14 @@ export async function setUserAccess(playerId: string, access: UserAccess | null)
   `
 }
 
+/** Con qué app entra al poner su PIN (Poker o Truco). No cierra sus sesiones. */
+export async function setUserHomeApp(playerId: string, app: CajitaAppName): Promise<void> {
+  await requireAdmin()
+  const id = UuidSchema.parse(playerId)
+  const parsed = AppNameSchema.parse(app)
+  await sql`UPDATE players SET home_app = ${parsed} WHERE id = ${id}`
+}
+
 /** PIN nuevo para un usuario (lo perdió o hay que cambiarlo). Cierra sus sesiones. */
 export async function resetUserPin(playerId: string): Promise<string> {
   await requireAdmin()
@@ -909,8 +923,6 @@ export async function resetUserPin(playerId: string): Promise<string> {
 // ────────────────────────────────────────────────────────────────────────────
 // Uso de la app: quién entra y cuánto (solo admin lo ve)
 // ────────────────────────────────────────────────────────────────────────────
-
-const AppNameSchema = z.enum(["poker", "truco"])
 
 /**
  * Anota una entrada a Poker o Truco a nombre de quien llama (la sesión dice

@@ -63,6 +63,7 @@ import { SplashScreen } from "@/components/splash-screen"
 import { LogoType } from "@/components/logo-type"
 import { getLastApp, setLastApp } from "@/lib/last-app"
 import { DockNav, type DockTab } from "@/components/dock-nav"
+import { SuitGlyph } from "@/components/truco/suit-glyph"
 import { useRecordVisit } from "@/hooks/use-record-visit"
 import { track } from "@/lib/track"
 
@@ -98,6 +99,16 @@ const GUEST_TABS: typeof TABS = [
   { id: "entrenar", label: "Entrenar", short: "Entrenar", icon: Brain },
   { id: "partidas", label: "Partidas", short: "Partidas", icon: CENTER_ICON },
   { id: "reglas", label: "Configuración", short: "Ajustes", icon: Settings },
+]
+
+// En la barra del invitado (que tiene menos pestañas) va también un acceso
+// directo a Truco: no es una pantalla de Poker, abre la otra app.
+const TrucoIcon = ({ className }: { className?: string }) => <SuitGlyph suit="espada" className={className} />
+const GUEST_DOCK: DockTab<TabId | "truco">[] = [
+  GUEST_TABS[0],
+  GUEST_TABS[1],
+  { id: "truco", label: "Ir a La Cajita Truco", short: "Truco", icon: TrucoIcon },
+  GUEST_TABS[2],
 ]
 
 function LaCajitaPoker() {
@@ -784,7 +795,16 @@ function LaCajitaPoker() {
       </div>
 
       {/* Barra flotante de vidrio: íconos + nombre; Partidas al centro, como botón grande que sobresale. */}
-      <DockNav tabs={tabs} active={activeTab} centerId="partidas" onSelect={setActiveTab} />
+      <DockNav<TabId | "truco">
+        tabs={isGuest ? GUEST_DOCK : tabs}
+        active={activeTab}
+        centerId="partidas"
+        onSelect={(id) => {
+          if (id !== "truco") return setActiveTab(id)
+          setLastApp("truco")
+          router.push("/truco")
+        }}
+      />
 
       <AlertDialog
         open={!!activeMatchToDelete}

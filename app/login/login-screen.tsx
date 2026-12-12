@@ -46,6 +46,8 @@ export function LoginScreen({ initialApp }: { initialApp: CajitaApp }) {
   // dirección (al entrar se recarga la dirección actual) y la última app.
   // Desde una dirección de Poker (por ejemplo /partidas/5) se vuelve a ella.
   const pokerPath = useRef<string | null>(null);
+  /** Si eligió Poker o Truco a mano, se respeta; si no, entra a la app que le puso el admin. */
+  const chosenByHand = useRef(false);
   function chooseApp(next: CajitaApp) {
     if (next === app) return;
     const here = window.location.pathname;
@@ -86,7 +88,15 @@ export function LoginScreen({ initialApp }: { initialApp: CajitaApp }) {
 
   useEffect(() => {
     if (!state?.ok) return;
-    const toTruco = truco;
+    // Entra a su app (la que le eligió el admin en Usuarios), salvo que haya
+    // elegido otra a mano o venga de un link a algo puntual de Poker.
+    const path = window.location.pathname;
+    const atAppRoot = path === "/" || path === "/truco" || path === "/login";
+    let toTruco = truco;
+    if (!chosenByHand.current && atAppRoot && state.homeApp && (state.homeApp === "truco") !== truco) {
+      toTruco = state.homeApp === "truco";
+      chooseApp(state.homeApp);
+    }
     // Se cierra el teclado, así la escena queda centrada igual que el splash.
     inputRef.current?.blur();
     playSequence(
@@ -184,7 +194,10 @@ export function LoginScreen({ initialApp }: { initialApp: CajitaApp }) {
                   role="radio"
                   aria-checked={app === a}
                   disabled={opened}
-                  onClick={() => chooseApp(a)}
+                  onClick={() => {
+                    chosenByHand.current = true;
+                    chooseApp(a);
+                  }}
                   className={cn(
                     "rounded-full py-1.5 text-sm font-semibold transition-colors",
                     app === a ? "bg-[#e2ab3c] text-[#1b1718] shadow" : "text-white/70 hover:text-white",
