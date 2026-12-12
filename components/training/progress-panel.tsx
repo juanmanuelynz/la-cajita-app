@@ -389,7 +389,8 @@ export function NoPlayerCard() {
 
 /**
  * Tarjeta de quien entrena (el que entró con su PIN): avatar y nombre, nivel
- * con su barra, racha de días y el anillo de la meta de hoy (tocando, el detalle).
+ * con su barra, racha de días y el anillo de la meta de hoy (tocando cualquier
+ * parte, el detalle).
  */
 export function TrainerCard({
   player,
@@ -419,7 +420,13 @@ export function TrainerCard({
         streak={streak}
         onPractice={onPractice}
       />
-      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/20 via-card to-card px-3 py-2">
+      {/* Toda la tarjeta abre el progreso (antes solo la racha y el anillo). */}
+      <button
+        type="button"
+        onClick={() => setStatsOpen(true)}
+        aria-label="Ver tu progreso"
+        className="relative block w-full overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/20 via-card to-card px-3 py-2 text-left transition-transform active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         <div className="flex items-center gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3 text-left">
             <Avatar name={player.name} className="h-10 w-10" />
@@ -441,12 +448,7 @@ export function TrainerCard({
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setStatsOpen(true)}
-            className="flex shrink-0 items-center gap-2 rounded-xl px-1 py-0.5 active:bg-muted/50"
-            aria-label="Ver progreso"
-          >
+          <div className="flex shrink-0 items-center gap-2 px-1 py-0.5">
             <div className="flex items-center gap-0.5 leading-none">
               <Flame
                 className={cn("h-5 w-5", streak > 0 ? "fill-amber-500/30 text-amber-500" : "text-muted-foreground")}
@@ -458,9 +460,9 @@ export function TrainerCard({
               </span>
             </div>
             <GoalRing done={today} goal={DAILY_GOAL} />
-          </button>
+          </div>
         </div>
-      </div>
+      </button>
     </>
   )
 }
