@@ -22,12 +22,13 @@ import { OutsDrill } from "@/components/training/outs-drill"
 import { PotOddsDrill } from "@/components/training/pot-odds-drill"
 import { EquityCalculator } from "@/components/training/equity-calculator"
 import { pokerLessons } from "@/components/training/poker-lessons"
+import { GameDeckPicker } from "@/components/training/game-picker"
 import { LessonsMenu } from "@/components/lessons-menu"
 import { GtoDrill } from "@/components/training/gto-drill"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "@/components/training/ev-drills"
 import { BotTable, savedTableInfo } from "@/components/training/bot-table"
 import type { DeckType } from "@/lib/poker/cards"
-import { GAMES, GAME_IDS, type GameId, type Variant } from "@/lib/poker/variants"
+import { GAMES, type GameId, type Variant } from "@/lib/poker/variants"
 import type { TrainingProgress } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { useBackToClose } from "@/hooks/use-back-to-close"
@@ -111,34 +112,6 @@ const ENTRIES = GROUPS.flatMap((g) => g.drills)
 const toDrillId = (id: DrillChoice): DrillId => (id === "vsOpen" || id === "vs3bet" ? "preflopVs" : id)
 
 const STORAGE_KEY = "la-cajita:entrenar"
-
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T
-  options: { id: T; label: string }[]
-  onChange: (v: T) => void
-}) {
-  return (
-    <div className="flex rounded-full bg-muted/70 p-1 text-sm">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          onClick={() => onChange(o.id)}
-          className={cn(
-            "flex-1 rounded-full px-2 py-1.5 transition-all whitespace-nowrap",
-            value === o.id ? "bg-background shadow font-semibold text-foreground" : "text-muted-foreground",
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 /** Aciertos de un ejercicio (Te suben y Te resuben se guardan juntos). */
 function drillTally(p: TrainingProgress | null, id: DrillChoice) {
@@ -365,25 +338,8 @@ export function EntrenarTab({
   const heroName = me?.name ?? "Vos"
   const vsSituation = drill === "vsOpen" || drill === "vs3bet" ? drill : null
 
-  /** Juego y mazo en una sola fila; el mazo es una pastilla que alterna. */
-  const picker = (
-    <div className="flex items-center gap-2">
-      <div className="min-w-0 flex-1">
-        <Segmented value={game} onChange={setGame} options={GAME_IDS.map((id) => ({ id, label: GAMES[id].name }))} />
-      </div>
-      <button
-        type="button"
-        onClick={() => setDeck((d) => (d === "long" ? "short" : "long"))}
-        aria-label={`Mazo ${deck === "long" ? "Long" : "Short"}: tocá para cambiar`}
-        className={cn(
-          "flex shrink-0 flex-col items-center rounded-2xl border bg-muted/70 px-2.5 py-1 leading-tight transition-colors active:scale-95",
-        )}
-      >
-        <span className="text-sm font-bold">{deck === "long" ? "Long" : "Short"}</span>
-        <span className="text-[10px] opacity-80">{deck === "long" ? "52 cartas" : "sin 2 a 5"}</span>
-      </button>
-    </div>
-  )
+  /** Juego en una fila y mazo en otra (ver game-picker.tsx). */
+  const picker = <GameDeckPicker game={game} deck={deck} onGame={setGame} onDeck={setDeck} />
 
   const lessons = pokerLessons({ picker, variant })
   const openPractice = (id: DrillChoice) => {
@@ -432,7 +388,7 @@ export function EntrenarTab({
                       Volver
                     </Button>
                     <div className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
-                      {GROUPS.find((g) => g.drills.includes(entry))!.title} · {entry.label}
+                      {GROUPS.find((g) => g.drills.includes(entry))!.title}
                     </div>
                   </div>
                   {!isGameFree(toDrillId(drill)) && picker}

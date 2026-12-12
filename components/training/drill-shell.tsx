@@ -175,7 +175,7 @@ export function DrillShell({
         </div>
       )}
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">{title}</h3>
+        <h3 className="text-xl font-bold leading-tight">{title}</h3>
         {score && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
             <span>
