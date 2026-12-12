@@ -107,8 +107,8 @@ const TrucoIcon = ({ className }: { className?: string }) => <SuitGlyph suit="es
 const GUEST_DOCK: DockTab<TabId | "truco">[] = [
   GUEST_TABS[0],
   GUEST_TABS[1],
-  { id: "truco", label: "Ir a La Cajita Truco", short: "Truco", icon: TrucoIcon },
   GUEST_TABS[2],
+  { id: "truco", label: "Ir a La Cajita Truco", short: "Truco", icon: TrucoIcon },
 ]
 
 function LaCajitaPoker() {

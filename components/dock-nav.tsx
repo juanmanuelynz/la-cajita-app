@@ -6,8 +6,12 @@ import { cn } from "@/lib/utils"
 // Hueco de la barra para el botón del centro: el botón (56px) asoma 36px por
 // encima, así que su centro queda 8px arriba del borde de la barra. El hueco
 // deja 4px de aire alrededor del botón y apenas muerde la barra.
-const NOTCH = "radial-gradient(circle at 50% -8px, transparent 32px, #000 32.5px)"
-const NOTCH_MASK = { maskImage: NOTCH, WebkitMaskImage: NOTCH } as const
+// `x`: dónde cae el centro del botón (en el medio con 5 botones; más a la
+// izquierda si el botón grande es el 2° de 4, como en la barra del invitado).
+function notchMask(x: string) {
+  const notch = `radial-gradient(circle at ${x} -8px, transparent 32px, #000 32.5px)`
+  return { maskImage: notch, WebkitMaskImage: notch } as const
+}
 
 export interface DockTab<T extends string> {
   id: T
@@ -32,7 +36,7 @@ export function DockNav<T extends string>({
   centerId: T
   onSelect: (id: T) => void
 }) {
-  const renderTab = (tab: DockTab<T>, extraClass?: string) => {
+  const renderTab = (tab: DockTab<T>) => {
     const isActive = active === tab.id
     const Icon = tab.icon
     const center = tab.id === centerId
@@ -44,7 +48,6 @@ export function DockNav<T extends string>({
         aria-current={isActive ? "page" : undefined}
         className={cn(
           "relative flex flex-1 flex-col items-center justify-center gap-1 transition-colors duration-200",
-          extraClass,
           center && "justify-end pb-2",
           isActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
         )}
@@ -76,10 +79,12 @@ export function DockNav<T extends string>({
     )
   }
 
-  const centerIndex = tabs.findIndex((t) => t.id === centerId)
-  const left = centerIndex >= 0 ? tabs.slice(0, centerIndex) : []
-  const right = centerIndex >= 0 ? tabs.slice(centerIndex + 1) : []
-  const asymmetric = centerIndex >= 0 && left.length !== right.length
+  // Todos los botones tienen el mismo ancho: el hueco va donde cae el del centro.
+  const centerIndex = Math.max(0, tabs.findIndex((t) => t.id === centerId))
+  const at = ((centerIndex + 0.5) / tabs.length) * 100
+  const glassMask = notchMask(`${at}%`)
+  // La sombra está 20px más adentro de cada lado (inset-x-5): mismo punto en su propio ancho.
+  const shadowMask = notchMask(`calc(${at}% + ${(at * 40) / 100 - 20}px)`)
 
   return (
     <nav className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
@@ -88,12 +93,12 @@ export function DockNav<T extends string>({
             alrededor del botón del centro: queda aire entre la barra y el botón. */}
         <div
           aria-hidden
-          style={NOTCH_MASK}
+          style={shadowMask}
           className="absolute inset-x-5 top-6 -bottom-2 -z-10 rounded-[2rem] bg-black/12 blur-xl dark:bg-black/70"
         />
         <div
           aria-hidden
-          style={NOTCH_MASK}
+          style={glassMask}
           className={cn(
             "absolute inset-0 -z-10 rounded-[2rem]",
             // Vidrio: tinte translúcido + desenfoque de lo que pasa por abajo +
@@ -106,17 +111,7 @@ export function DockNav<T extends string>({
             "shadow-[inset_0_1px_0_rgb(255_255_255/0.5),inset_0_-1px_0_rgb(0_0_0/0.06)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.18),inset_0_-1px_0_rgb(0_0_0/0.25)]",
           )}
         />
-        {asymmetric ? (
-          // Distinta cantidad de botones a cada lado (el invitado en Poker): cada
-          // lado ocupa la mitad, así el botón del centro queda justo en el hueco.
-          <>
-            <div className="flex flex-1">{left.map((t) => renderTab(t))}</div>
-            {renderTab(tabs[centerIndex], "w-18 flex-none")}
-            <div className="flex flex-1">{right.map((t) => renderTab(t))}</div>
-          </>
-        ) : (
-          tabs.map((t) => renderTab(t))
-        )}
+        {tabs.map((t) => renderTab(t))}
       </div>
     </nav>
   )
