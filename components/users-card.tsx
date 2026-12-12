@@ -30,6 +30,13 @@ const ACCESS_LABEL: Record<AccessChoice, string> = {
   none: "Sin acceso",
 };
 
+/** En la fila cerrada no entra "Jugador de torneo" al lado de Poker | Truco. */
+const ACCESS_SHORT: Record<AccessChoice, string> = {
+  player: "Jugador",
+  guest: "Invitado",
+  none: "Sin acceso",
+};
+
 /** El PIN recién generado: se muestra una sola vez (en la base queda cifrado). */
 function PinReveal({ shown, onClose }: { shown: { name: string; pin: string } | null; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
@@ -83,7 +90,7 @@ function AccessSelect({
   return (
     <Select value={value} onValueChange={(v) => onChange(v as AccessChoice)} disabled={disabled}>
       <SelectTrigger className="min-w-0 flex-1">
-        <SelectValue />
+        <SelectValue>{ACCESS_SHORT[value]}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {(withNone ? (["player", "guest", "none"] as const) : (["player", "guest"] as const)).map((a) => (
