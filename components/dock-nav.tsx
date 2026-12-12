@@ -80,11 +80,13 @@ export function DockNav<T extends string>({
   }
 
   // Todos los botones tienen el mismo ancho: el hueco va donde cae el del centro.
+  // Los botones arrancan después del px-1 (4px por lado), así que el centro del
+  // botón está en 4 + (ancho − 8)·p; la sombra además empieza 20px más adentro
+  // (inset-x-5). Con p = ½ los dos quedan en 50%, como siempre.
   const centerIndex = Math.max(0, tabs.findIndex((t) => t.id === centerId))
-  const at = ((centerIndex + 0.5) / tabs.length) * 100
-  const glassMask = notchMask(`${at}%`)
-  // La sombra está 20px más adentro de cada lado (inset-x-5): mismo punto en su propio ancho.
-  const shadowMask = notchMask(`calc(${at}% + ${(at * 40) / 100 - 20}px)`)
+  const p = (centerIndex + 0.5) / tabs.length
+  const glassMask = notchMask(`calc(${p * 100}% + ${4 - 8 * p}px)`)
+  const shadowMask = notchMask(`calc(${p * 100}% + ${32 * p - 16}px)`)
 
   return (
     <nav className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
