@@ -789,17 +789,18 @@ describe("Cuentas de valor esperado (ideas de Daily Dose of GTO)", () => {
 })
 
 describe("ejercicios escondidos del menú", () => {
-  it("salen del desafío desde el 14/12/2026 sin cambiar los días anteriores", async () => {
+  it("salen del desafío desde el 13/12/2026 sin cambiar los días anteriores", async () => {
     const { dailyChallenge, dailyDrills, HIDDEN_DRILLS } = await import("../lib/poker/training")
-    expect(dailyDrills("2026-12-13")).toContain("preflop")
-    expect(dailyDrills("2026-12-13")).toContain("gto")
-    for (const d of HIDDEN_DRILLS) expect(dailyDrills("2026-12-14")).not.toContain(d)
-    expect(dailyDrills("2026-12-14")).toEqual(["usable", "whoWins", "outs", "potOdds", "compare", "luz"])
+    expect(dailyDrills("2026-12-12")).toContain("preflop")
+    expect(dailyDrills("2026-12-12")).toContain("gto")
+    for (const d of HIDDEN_DRILLS) expect(dailyDrills("2026-12-13")).not.toContain(d)
+    expect(dailyDrills("2026-12-13")).toEqual(["usable", "whoWins", "outs", "potOdds", "compare", "luz"])
     // Mismas preguntas que antes de esconderlos.
     expect(dailyChallenge("2026-11-23").map((q) => q.drill)).toEqual([
       "usable", "preflop", "potOdds", "usable", "usable", "preflop", "preflop", "outs", "whoWins", "outs",
     ])
-    for (const q of dailyChallenge("2026-12-20")) expect(HIDDEN_DRILLS).not.toContain(q.drill)
+    for (const day of ["2026-12-13", "2026-12-20"])
+      for (const q of dailyChallenge(day)) expect(HIDDEN_DRILLS).not.toContain(q.drill)
   })
 
   it("no se proponen en Lo que más fallás", async () => {

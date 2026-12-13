@@ -7,7 +7,7 @@ import { ChipSpinner } from "@/components/poker-chip"
 import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
 import { playSound } from "@/lib/sounds"
-import { DAILY_LENGTH, DRILL_NAMES, dailyChallenge, isGameFree, type DailyQuestion } from "@/lib/poker/training"
+import { DAILY_LENGTH, DAILY_REDRAWN, DRILL_NAMES, dailyChallenge, isGameFree, type DailyQuestion } from "@/lib/poker/training"
 import { GAMES } from "@/lib/poker/variants"
 import type { DailyResult } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -26,7 +26,9 @@ import { PreflopVsDrill } from "./preflop-vs-drill"
 import { TableVariantContext } from "./table-view"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "./ev-drills"
 
-const storageKey = (playerId: string, date: string) => `la-cajita:desafio:${playerId}:${date}`
+// Si las preguntas de un día cambiaron (DAILY_REDRAWN), lo guardado con la clave vieja no sirve.
+const storageKey = (playerId: string, date: string) =>
+  `la-cajita:desafio:${playerId}:${date}${DAILY_REDRAWN.includes(date) ? ":v2" : ""}`
 
 function loadAnswers(playerId: string, date: string): boolean[] {
   try {

@@ -110,9 +110,16 @@ export const NOT_IN_DAILY: readonly DrillId[] = ["preflopVs", ...BETA_DRILLS]
 /**
  * Desde esta fecha los ejercicios escondidos del menú (HIDDEN_DRILLS: Abrir
  * con ciegas y GTO river) tampoco entran al desafío. Los días anteriores
- * siguen dando las mismas preguntas.
+ * siguen dando las mismas preguntas. El 13/12 ya había empezado con otras
+ * preguntas: ver DAILY_REDRAWN.
  */
-export const HIDDEN_OUT_OF_DAILY_FROM = "2026-12-14"
+export const HIDDEN_OUT_OF_DAILY_FROM = "2026-12-13"
+/**
+ * Días cuyas preguntas cambiaron después de empezado el día. Las respuestas a
+ * medias guardadas en el celular eran de las preguntas viejas: se guardan con
+ * otra clave para que no se mezclen (ver daily-challenge.tsx).
+ */
+export const DAILY_REDRAWN: readonly string[] = ["2026-12-13"]
 export function dailyDrills(date: string): readonly DrillId[] {
   const drills = DRILL_IDS.filter((d) => !NOT_IN_DAILY.includes(d))
   if (date >= HIDDEN_OUT_OF_DAILY_FROM) return drills.filter((d) => !HIDDEN_DRILLS.includes(d))
