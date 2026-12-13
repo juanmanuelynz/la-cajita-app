@@ -151,44 +151,52 @@ function DrillMenu({
     <div className="space-y-4 pt-1">
       <section className="space-y-2">
         <h3 className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Jugar</h3>
+        {/* Mesa de práctica: la tarjeta grande, con la mesa a lo ancho. */}
+        <button
+          type="button"
+          onClick={onPlay}
+          className="relative block w-full overflow-hidden rounded-2xl border-2 border-primary/60 bg-card text-left shadow-[0_4px_0_0] shadow-primary/30 transition-all active:translate-y-0.5 active:shadow-none"
+        >
+          <Felt className="h-[112px]">
+            <div className="scale-[1.35]">
+              <TableScene />
+            </div>
+            {openTable && (
+              <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase leading-4 text-primary-foreground">
+                Abierta
+              </span>
+            )}
+          </Felt>
+          <div className="flex items-center gap-3 px-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="text-lg font-black leading-tight">Mesa de práctica</div>
+              <div className="text-xs text-muted-foreground">
+                {openTable
+                  ? `Sigue abierta tu mesa${openTable.handsPlayed > 0 ? ` (${openTable.handsPlayed} ${openTable.handsPlayed === 1 ? "mano jugada" : "manos jugadas"})` : ""}. Tocá para seguir.`
+                  : "Manos completas contra bots, con luz o ciegas. No se anota."}
+              </div>
+            </div>
+            <span className="flex h-10 shrink-0 items-center rounded-full bg-primary px-5 text-base font-black text-primary-foreground shadow-[0_3px_0_0] shadow-primary/40">
+              {openTable ? "Seguir" : "Jugar"}
+            </span>
+          </div>
+        </button>
         {/* Entrenar ahora: sin elegir nada, una tanda mezclada. */}
         <button
           type="button"
           onClick={onQuick}
-          className="relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border-2 border-primary/60 bg-gradient-to-br from-primary/30 via-primary/10 to-card p-3 text-left shadow-[0_4px_0_0] shadow-primary/30 transition-all active:translate-y-0.5 active:shadow-none"
-        >
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-lg font-black leading-tight">
-              <Zap className="h-5 w-5 fill-primary/30 text-primary" />
-              Entrenar ahora
-            </div>
-            <div className="mt-0.5 text-xs text-muted-foreground">10 preguntas mezcladas de todo el menú, en todos los juegos.</div>
-          </div>
-          <div className="mr-1 shrink-0 rotate-3">
-            <QuickScene />
-          </div>
-        </button>
-        <button
-          type="button"
-          onClick={onPlay}
           className="flex w-full items-center gap-3 overflow-hidden rounded-2xl border-2 border-border bg-card py-2 pl-3 pr-2 text-left transition-all active:scale-[0.98] active:bg-muted"
         >
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 font-bold">
-              Mesa de práctica
-              {openTable && (
-                <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none text-primary-foreground">
-                  Abierta
-                </span>
-              )}
+              <Zap className="h-4 w-4 fill-primary/30 text-primary" />
+              Entrenar ahora
             </div>
-            <div className="text-xs text-muted-foreground">
-              {openTable
-                ? `Sigue abierta tu mesa${openTable.handsPlayed > 0 ? ` (${openTable.handsPlayed} ${openTable.handsPlayed === 1 ? "mano jugada" : "manos jugadas"})` : ""}. Tocá para seguir.`
-                : "Manos completas contra bots, con luz o ciegas. No se anota."}
-            </div>
+            <div className="text-xs text-muted-foreground">10 preguntas mezcladas de todo el menú, en todos los juegos.</div>
           </div>
-          <TableScene />
+          <div className="mr-1 shrink-0 scale-90">
+            <QuickScene />
+          </div>
         </button>
       </section>
       {VISIBLE_GROUPS.map((g) => (

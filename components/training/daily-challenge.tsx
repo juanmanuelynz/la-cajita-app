@@ -268,7 +268,7 @@ export function DailyChallenge({
     <Button
       size="sm"
       disabled={!playerId}
-      className="rounded-full bg-amber-400 px-4 min-[360px]:px-5 font-bold text-black shadow-[0_3px_0_0] shadow-amber-700 hover:bg-amber-300 active:translate-y-0.5 active:shadow-none"
+      className="rounded-full bg-amber-400 px-4 min-[360px]:px-5 h-10 text-base font-black text-black shadow-[0_3px_0_0] shadow-amber-700 hover:bg-amber-300 active:translate-y-0.5 active:shadow-none"
       onClick={() => setRunning(true)}
     >
       {answers.length > 0 ? "Seguir" : "Jugar"}
@@ -276,15 +276,16 @@ export function DailyChallenge({
   )
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-amber-500/40 bg-gradient-to-br from-amber-500/20 via-amber-500/5 to-card">
+    <div className="relative overflow-hidden rounded-2xl border-2 border-amber-400/60 bg-gradient-to-br from-amber-500/35 via-amber-500/10 to-card shadow-[0_4px_0_0] shadow-amber-700/40">
       {result}
-      {/* Una sola línea: el ejercicio tiene que quedar a la vista. */}
-      <div className="flex items-center gap-2.5 px-3 py-2 min-[360px]:gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-black shadow-[0_2px_0_0] shadow-amber-700">
-          <CalendarCheck className="h-5 w-5" />
+      {/* Brillo dorado de fondo: el Desafío es lo que más tiene que llamar la atención. */}
+      <div aria-hidden className="pointer-events-none absolute -right-6 -top-10 h-36 w-36 rounded-full bg-amber-400/25 blur-2xl" />
+      <div className="relative flex items-center gap-3 px-3 py-3">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-black shadow-[0_3px_0_0] shadow-amber-700">
+          <CalendarCheck className="h-6 w-6" />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-bold leading-tight min-[360px]:text-base">Desafío del día</div>
+          <div className="truncate text-lg font-black leading-tight">Desafío del día</div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="min-w-0 truncate">{status}</span>
             {/* Cuántos jugaron hoy; tocando, el ranking. */}
@@ -301,12 +302,12 @@ export function DailyChallenge({
           </div>
           {/* Cómo vas: solo con el desafío empezado. */}
           {answers.length > 0 && (
-            <div className="mt-1 flex gap-0.5" aria-hidden>
+            <div className="mt-1.5 flex gap-0.5" aria-hidden>
               {Array.from({ length: DAILY_LENGTH }, (_, i) => (
                 <div
                   key={i}
                   className={cn(
-                    "h-1 flex-1 rounded-full",
+                    "h-1.5 flex-1 rounded-full",
                     i < answers.length ? (answers[i] ? "bg-emerald-500" : "bg-rose-500") : "bg-amber-500/20",
                   )}
                 />
