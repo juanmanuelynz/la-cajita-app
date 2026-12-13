@@ -80,7 +80,7 @@ recuerda en `la-cajita:truco:tab`.
 | Pestaña | Qué tiene | Origen |
 |---|---|---|
 | Aprender | Las 8 lecciones (baraja, mano, jerarquía, envido, truco, partida, flor, señas) | artefacto, texto tal cual |
-| Practicar | ¿Qué carta gana?, ¿Cuántos tantos?, ¿Cuántos puntos son? — con progreso en la base | artefacto + DB |
+| Practicar | Arriba "Contra la máquina" (lleva a Jugar) y "Practicar ahora" (10 preguntas mezcladas); después ¿Qué carta gana?, ¿Cuántos tantos?, ¿Cuántos puntos son? con escenas de cartas y estrella de dominado (13/12/2026) — con progreso en la base | artefacto + DB |
 | Jugar | Mano a mano contra la máquina, a 15 o 30, sin flor, con el registro "Qué pasó en esta mano" | artefacto |
 | Anotar | Anotador con fósforos, malas/buenas, pantalla siempre prendida (ver abajo) | artefacto, cambiado |
 | Configuración | Ajustes (tema, sonidos — el mismo `AjustesCard`) + "Quiero jugar Poker" + salir | nuevo |

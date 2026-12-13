@@ -34,3 +34,19 @@ export function trucoLevelFor(right: number): TrucoLevelInfo {
   const title = LEVEL_TITLES.filter(([from]) => from <= level).at(-1)![1]
   return { level, title, into: right - start, span: levelStart(level + 1) - start }
 }
+
+/** Preguntas de "Practicar ahora" (una tanda, como en Entrenar de poker). */
+export const TRUCO_QUICK_LENGTH = 10
+
+/**
+ * El orden de los ejercicios en "Practicar ahora": al azar, sin repetir el
+ * mismo dos veces seguidas.
+ */
+export function trucoQuickOrder<T>(ids: readonly T[], rng: () => number = Math.random, n = TRUCO_QUICK_LENGTH): T[] {
+  const out: T[] = []
+  for (let i = 0; i < n; i++) {
+    const pool = ids.length > 1 ? ids.filter((id) => id !== out[i - 1]) : ids
+    out.push(pool[Math.floor(rng() * pool.length)])
+  }
+  return out
+}

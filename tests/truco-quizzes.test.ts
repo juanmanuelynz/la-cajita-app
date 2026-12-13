@@ -55,3 +55,19 @@ describe("ejercicios de Practicar", () => {
     expect(trucoLevelFor(900).level).toBe(11)
   })
 })
+
+describe("Practicar ahora (Truco)", () => {
+  it("10 preguntas de los tres ejercicios, sin repetir dos seguidas", async () => {
+    const { trucoQuickOrder } = await import("../lib/truco/training")
+    const { TRUCO_QUIZ_IDS } = await import("../lib/truco/quiz-ids")
+    const { seededRng } = await import("../lib/poker/cards")
+    for (let seed = 1; seed <= 20; seed++) {
+      const order = trucoQuickOrder(TRUCO_QUIZ_IDS, seededRng(seed))
+      expect(order).toHaveLength(10)
+      order.forEach((id, i) => {
+        expect(TRUCO_QUIZ_IDS).toContain(id)
+        if (i > 0) expect(id).not.toBe(order[i - 1])
+      })
+    }
+  })
+})

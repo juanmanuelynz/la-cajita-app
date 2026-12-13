@@ -79,7 +79,7 @@ export default function TrucoPage() {
 
   const screens: Record<TrucoTab, React.ReactNode> = {
     aprender: <Aprender onPractice={() => select("practicar")} />,
-    practicar: <Practicar />,
+    practicar: <Practicar onPlay={() => select("jugar")} />,
     jugar: <Jugar active={tab === "jugar"} />,
     anotar: <Anotador active={tab === "anotar"} />,
     config: (
