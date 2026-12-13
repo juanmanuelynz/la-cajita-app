@@ -257,7 +257,7 @@ export function DailyChallenge({
       <Button
         size="sm"
         variant="outline"
-        className="rounded-full border-amber-500/50"
+        className="h-10 rounded-full border-amber-400/70 bg-amber-400/15 px-5 text-base font-bold text-amber-300 hover:bg-amber-400/25 hover:text-amber-200"
         onClick={() => {
           setQuestions((q) => q ?? dailyChallenge(today))
           setShowResult(true)
@@ -280,8 +280,12 @@ export function DailyChallenge({
   return (
     <div className="relative overflow-hidden rounded-2xl border-2 border-amber-400/60 bg-gradient-to-br from-amber-500/35 via-amber-500/10 to-card shadow-[0_4px_0_0] shadow-amber-700/40">
       {result}
-      {/* Brillo dorado de fondo: el Desafío es lo que más tiene que llamar la atención. */}
-      <div aria-hidden className="pointer-events-none absolute -right-6 -top-10 h-36 w-36 rounded-full bg-amber-400/25 blur-2xl" />
+      {/* Brillo dorado de fondo: el Desafío es lo que más tiene que llamar la atención.
+          Degradé y no blur: en iPhone el blur dejaba un rectángulo negro detrás del botón "Ver". */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_0%,rgb(251_191_36/0.28),transparent_55%)]"
+      />
       <div className="relative flex items-center gap-3 px-3 py-3">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-black shadow-[0_3px_0_0] shadow-amber-700">
           <CalendarCheck className="h-6 w-6" />

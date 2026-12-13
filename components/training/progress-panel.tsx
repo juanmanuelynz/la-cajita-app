@@ -82,7 +82,7 @@ function GoalRing({ done, goal }: { done: number; goal: number }) {
   const ratio = Math.min(1, done / goal)
   const complete = done >= goal
   return (
-    <div className="relative h-10 w-10">
+    <div className="relative h-10 w-10" aria-label={`Meta del día: ${done} de ${goal} respuestas`} title={`Meta del día: ${done} de ${goal} respuestas`}>
       <svg viewBox="0 0 48 48" className="h-10 w-10 -rotate-90">
         <circle cx="24" cy="24" r={r} fill="none" strokeWidth="5" className="stroke-muted" />
         <circle
@@ -101,7 +101,11 @@ function GoalRing({ done, goal }: { done: number; goal: number }) {
         {complete ? (
           <Check className="h-5 w-5 text-amber-400" strokeWidth={3} />
         ) : (
-          <span className="text-xs font-bold tabular-nums">{done}</span>
+          // Respuestas de hoy sobre la meta: "10" solo no se entendía de dónde salía.
+          <span className="flex flex-col items-center leading-none tabular-nums">
+            <span className="text-[11px] font-bold">{done}</span>
+            <span className="text-[8px] text-muted-foreground">/{goal}</span>
+          </span>
         )}
       </div>
     </div>
