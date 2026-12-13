@@ -809,6 +809,30 @@ describe("ejercicios escondidos del menú", () => {
   })
 })
 
+describe("Entrenar ahora", () => {
+  it("10 preguntas de los ejercicios del menú, sin repetir dos seguidas", async () => {
+    const { quickSession, MENU_DRILLS, HIDDEN_DRILLS } = await import("../lib/poker/training")
+    const { seededRng } = await import("../lib/poker/cards")
+    expect(MENU_DRILLS).toEqual(["usable", "whoWins", "outs", "potOdds", "compare", "luz"])
+    for (let seed = 1; seed <= 5; seed++) {
+      const qs = quickSession(seededRng(seed))
+      expect(qs).toHaveLength(10)
+      qs.forEach((q, i) => {
+        expect(HIDDEN_DRILLS).not.toContain(q.drill)
+        if (i > 0) expect(q.drill).not.toBe(qs[i - 1].drill)
+      })
+    }
+  })
+
+  it("dominado: 50 respuestas o más con 80% o más", async () => {
+    const { isMastered } = await import("../lib/poker/training")
+    expect(isMastered({ right: 40, total: 50 })).toBe(true)
+    expect(isMastered({ right: 39, total: 50 })).toBe(false)
+    expect(isMastered({ right: 49, total: 49 })).toBe(false)
+    expect(isMastered(null)).toBe(false)
+  })
+})
+
 describe("¿Qué le queda? (tres apuestas seguidas)", () => {
   it("da los ejemplos del libro", async () => {
     const { callDownLeft } = await import("../lib/poker/ev")

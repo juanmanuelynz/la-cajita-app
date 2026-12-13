@@ -87,6 +87,14 @@ el 14/12 (`HIDDEN_OUT_OF_DAILY_FROM`); las lecciones que enlazan a Abrir
 mostrar uno: sacarlo de `HIDDEN_DRILLS` y, si tiene que volver al Desafío,
 hacerlo desde una fecha nueva (como `GTO_IN_DAILY_FROM`).
 
+**Menú** (`components/tabs/entrenar-tab.tsx`): arriba, en "Jugar", **Entrenar
+ahora** (`quickSession`: 10 preguntas al azar de `MENU_DRILLS`, juego y mazo
+mezclados, sin repetir ejercicio dos veces seguidas, con tu dificultad) y la
+Mesa de práctica. Cada tarjeta tiene una mini escena con cartas de verdad
+(`components/training/drill-scenes.tsx`; al agregar un ejercicio, sumarle su
+escena en `DrillScene`) y una estrella dorada cuando está **dominado**
+(`isMastered`: 50 respuestas o más con 80% o más de aciertos).
+
 Fuentes:
 
 - **PokerStrategy.com**, lecciones de 6-max: rangos de apertura y de pagar o

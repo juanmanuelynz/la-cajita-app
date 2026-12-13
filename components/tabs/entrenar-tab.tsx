@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
 import type { Player } from "@/lib/types"
-import { isGameFree, isHidden, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
+import { MASTERY, isGameFree, isHidden, isMastered, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
 import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
 import { TrainingContext } from "@/components/training/drill-shell"
 import { TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
-import { PracticeSession } from "@/components/training/practice-session"
+import { PracticeSession, QuickSession } from "@/components/training/practice-session"
+import { DrillScene, Felt, QuickScene, TableScene } from "@/components/training/drill-scenes"
 import { PreflopVsDrill } from "@/components/training/preflop-vs-drill"
 import { DailyChallenge } from "@/components/training/daily-challenge"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
@@ -35,7 +36,8 @@ import { useBackToClose } from "@/hooks/use-back-to-close"
 import { Button } from "@/components/ui/button"
 import {
   ArrowUp,
-  Bot,
+  Star,
+  Zap,
   GraduationCap,
   ChevronLeft,
   ChevronsUp,
@@ -134,10 +136,12 @@ function drillTally(p: TrainingProgress | null, id: DrillChoice) {
 function DrillMenu({
   onOpen,
   onPlay,
+  onQuick,
   progress,
 }: {
   onOpen: (d: DrillChoice) => void
   onPlay: () => void
+  onQuick: () => void
   progress: TrainingProgress | null
 }) {
   // Se lee en el navegador (localStorage); el menú se vuelve a montar al cerrar la mesa.
@@ -147,16 +151,30 @@ function DrillMenu({
     <div className="space-y-4 pt-1">
       <section className="space-y-2">
         <h3 className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Jugar</h3>
+        {/* Entrenar ahora: sin elegir nada, una tanda mezclada. */}
+        <button
+          type="button"
+          onClick={onQuick}
+          className="relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border-2 border-primary/60 bg-gradient-to-br from-primary/30 via-primary/10 to-card p-3 text-left shadow-[0_4px_0_0] shadow-primary/30 transition-all active:translate-y-0.5 active:shadow-none"
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-lg font-black leading-tight">
+              <Zap className="h-5 w-5 fill-primary/30 text-primary" />
+              Entrenar ahora
+            </div>
+            <div className="mt-0.5 text-xs text-muted-foreground">10 preguntas mezcladas de todo el menú, en todos los juegos.</div>
+          </div>
+          <div className="mr-1 shrink-0 rotate-3">
+            <QuickScene />
+          </div>
+        </button>
         <button
           type="button"
           onClick={onPlay}
-          className="flex w-full items-center gap-3 rounded-2xl border-2 border-primary/50 bg-gradient-to-b from-primary/15 to-transparent p-3 text-left transition-all active:scale-[0.98]"
+          className="flex w-full items-center gap-3 overflow-hidden rounded-2xl border-2 border-border bg-card py-2 pl-3 pr-2 text-left transition-all active:scale-[0.98] active:bg-muted"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/20 text-primary">
-            <Bot className="h-5 w-5" />
-          </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 font-semibold">
+            <div className="flex items-center gap-1.5 font-bold">
               Mesa de práctica
               {openTable && (
                 <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none text-primary-foreground">
@@ -170,6 +188,7 @@ function DrillMenu({
                 : "Manos completas contra bots, con luz o ciegas. No se anota."}
             </div>
           </div>
+          <TableScene />
         </button>
       </section>
       {VISIBLE_GROUPS.map((g) => (
@@ -179,24 +198,34 @@ function DrillMenu({
             {g.drills.map((d, i) => {
               const t = drillTally(progress, d.id)
               const ratio = t?.total ? t.right / t.total : 0
-              const Icon = d.icon
               const free = isGameFree(toDrillId(d.id))
+              const mastered = isMastered(t)
+              // Si el grupo es impar, la última ocupa toda la fila (sin hueco): escena al costado.
+              const wide = g.drills.length % 2 === 1 && i === g.drills.length - 1
               return (
                 <button
                   key={d.id}
                   type="button"
                   onClick={() => onOpen(d.id)}
                   className={cn(
-                    "relative flex min-h-[3.75rem] items-center gap-2.5 overflow-hidden rounded-2xl border-2 border-border bg-card py-2.5 pl-2.5 pr-2 text-left transition-all active:scale-[0.97] active:bg-muted",
-                    // Si el grupo es impar, la última ocupa toda la fila (sin hueco).
-                    g.drills.length % 2 === 1 && i === g.drills.length - 1 && "col-span-2",
+                    "relative flex overflow-hidden rounded-2xl border-2 bg-card text-left transition-all active:scale-[0.97] active:bg-muted",
+                    mastered ? "border-amber-400/70" : "border-border",
+                    wide ? "col-span-2 flex-row" : "flex-col",
                   )}
                 >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-                    <Icon className="h-[18px] w-[18px]" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold leading-tight">{d.label}</div>
+                  <Felt className={wide ? "w-[46%] shrink-0 py-3" : "h-[76px]"}>
+                    <DrillScene drill={toDrillId(d.id)} />
+                    {mastered && (
+                      <span
+                        title={`Dominado: ${MASTERY.min}+ respuestas con ${MASTERY.ratio * 100}% o más`}
+                        className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 shadow-[0_2px_0_0] shadow-amber-700"
+                      >
+                        <Star className="h-3.5 w-3.5 fill-black text-black" />
+                      </span>
+                    )}
+                  </Felt>
+                  <div className={cn("min-w-0 flex-1 px-2.5 pb-3", wide ? "flex flex-col justify-center pt-2" : "pt-1.5")}>
+                    <div className="text-sm font-bold leading-tight">{d.label}</div>
                     <div className="mt-0.5 flex items-center justify-between gap-1 text-[11px] leading-tight text-muted-foreground">
                       <span className="flex min-w-0 items-center gap-1">
                         {d.isNew && (
@@ -210,13 +239,15 @@ function DrillMenu({
                           </span>
                         )}
                         <span className="truncate">
-                          {free
-                            ? "Todos los juegos"
-                            : d.id === "vsOpen" || d.id === "vs3bet"
-                              ? "Solo Hold'em Long"
-                              : t?.total
-                                ? `${t.total} respuestas`
-                                : "Sin jugar"}
+                          {mastered
+                            ? "Dominado"
+                            : free
+                              ? "Todos los juegos"
+                              : d.id === "vsOpen" || d.id === "vs3bet"
+                                ? "Solo Hold'em Long"
+                                : t?.total
+                                  ? `${t.total} respuestas`
+                                  : "Sin jugar"}
                         </span>
                       </span>
                       {t && t.total > 0 && (
@@ -326,6 +357,10 @@ export function EntrenarTab({
   // "Lo que más fallás" también: atrás vuelve a Entrenar.
   const closePractice = useCallback(() => setPractice(null), [])
   useBackToClose(practice !== null, closePractice, "entrenar-practica")
+  // "Entrenar ahora" también.
+  const [quick, setQuick] = useState(false)
+  const closeQuick = useCallback(() => setQuick(false), [])
+  useBackToClose(quick, closeQuick, "entrenar-ahora")
   // "Mesa de práctica" también (la mesa queda guardada: al volver se retoma).
   const [bots, setBots] = useState(false)
   const closeBots = useCallback(() => setBots(false), [])
@@ -338,11 +373,11 @@ export function EntrenarTab({
       return
     }
     topRef.current?.scrollIntoView({ block: "start" })
-  }, [drill, bots])
+  }, [drill, bots, quick])
 
   const entry = drill ? ENTRIES.find((e) => e.id === drill)! : null
   const inExercise =
-    (subtab === "ejercicios" && (!!drill || !!practice || challengeActive || bots)) || (subtab === "aprender" && inLesson)
+    (subtab === "ejercicios" && (!!drill || !!practice || quick || challengeActive || bots)) || (subtab === "aprender" && inLesson)
   const heroName = me?.name ?? "Vos"
   const vsSituation = drill === "vsOpen" || drill === "vs3bet" ? drill : null
 
@@ -375,6 +410,8 @@ export function EntrenarTab({
           <div ref={topRef} className="scroll-mt-24" />
           {practice ? (
             <PracticeSession spots={practice} onExit={closePractice} />
+          ) : quick ? (
+            <QuickSession icon={Zap} onExit={closeQuick} />
           ) : bots ? (
             <div className="animate-fade-in space-y-3">
               <div className="flex items-center gap-2">
@@ -434,7 +471,7 @@ export function EntrenarTab({
                     />
                   )}
                   <DailyChallenge playerId={playerId} onActiveChange={setChallengeActive} />
-                  {!challengeActive && <DrillMenu onOpen={setDrill} onPlay={() => setBots(true)} progress={progress} />}
+                  {!challengeActive && <DrillMenu onOpen={setDrill} onPlay={() => setBots(true)} onQuick={() => setQuick(true)} progress={progress} />}
                 </>
               )}
             </>

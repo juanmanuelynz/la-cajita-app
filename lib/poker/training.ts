@@ -389,3 +389,31 @@ export function practiceSession(
     return { drill, variant, data: make(variant, rng) } as DailyQuestion
   })
 }
+
+/** Los ejercicios que se ven en el menú (los que entran en "Entrenar ahora"). */
+export const MENU_DRILLS: readonly DrillId[] = DRILL_IDS.filter((d) => !HIDDEN_DRILLS.includes(d))
+
+/**
+ * "Entrenar ahora": 10 preguntas al azar de los ejercicios del menú, con juego
+ * y mazo mezclados como en el desafío (sin repetir ejercicio dos veces
+ * seguidas). Usa tu dificultad, como cualquier ejercicio.
+ */
+export function quickSession(rng: () => number = Math.random, difficulty: Difficulty = "media"): DailyQuestion[] {
+  const games = ["holdem", "omaha", "manhattan"] as const
+  const out: DailyQuestion[] = []
+  let prev: DrillId | null = null
+  for (let i = 0; i < DAILY_LENGTH; i++) {
+    const pool = MENU_DRILLS.filter((d) => d !== prev)
+    const drill = pool[Math.floor(rng() * pool.length)]
+    const variant: Variant = { game: games[Math.floor(rng() * games.length)], deck: rng() < 0.5 ? "long" : "short" }
+    const make = withDifficulty(drill, MAKERS[drill] as (v: Variant, rng?: () => number) => { kind: string }, difficulty)
+    out.push({ drill, variant, data: make(variant, rng) } as DailyQuestion)
+    prev = drill
+  }
+  return out
+}
+
+/** Dominado: al menos 50 respuestas con 80% de aciertos (la estrella del menú). */
+export const MASTERY = { min: 50, ratio: 0.8 } as const
+export const isMastered = (t: { right: number; total: number } | null | undefined) =>
+  !!t && t.total >= MASTERY.min && t.right / t.total >= MASTERY.ratio
