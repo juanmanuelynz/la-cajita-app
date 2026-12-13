@@ -87,10 +87,10 @@ el 14/12 (`HIDDEN_OUT_OF_DAILY_FROM`); las lecciones que enlazan a Abrir
 mostrar uno: sacarlo de `HIDDEN_DRILLS` y, si tiene que volver al Desafío,
 hacerlo desde una fecha nueva (como `GTO_IN_DAILY_FROM`).
 
-**Menú** (`components/tabs/entrenar-tab.tsx`): arriba, en "Jugar", **Entrenar
-ahora** (`quickSession`: 10 preguntas al azar de `MENU_DRILLS`, juego y mazo
-mezclados, sin repetir ejercicio dos veces seguidas, con tu dificultad) y la
-Mesa de práctica. Cada tarjeta tiene una mini escena con cartas de verdad
+**Menú** (`components/tabs/entrenar-tab.tsx`): arriba, lo que más se ve: el
+Desafío del día (tarjeta dorada) y, en "Jugar", la Mesa de práctica (tarjeta
+grande con la mesa); debajo, **Entrenar ahora** (`quickSession`: 10 preguntas al azar de `MENU_DRILLS`, juego y mazo
+mezclados, sin repetir ejercicio dos veces seguidas, con tu dificultad). Cada tarjeta tiene una mini escena con cartas de verdad
 (`components/training/drill-scenes.tsx`; al agregar un ejercicio, sumarle su
 escena en `DrillScene`) y una estrella dorada cuando está **dominado**
 (`isMastered`: 50 respuestas o más con 80% o más de aciertos).
