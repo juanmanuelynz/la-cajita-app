@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
 import type { Player } from "@/lib/types"
-import { isGameFree, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
+import { isGameFree, isHidden, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
 import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
 import { TrainingContext } from "@/components/training/drill-shell"
 import { TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
@@ -71,6 +71,11 @@ interface DrillEntry {
   isBeta?: boolean
 }
 
+const toDrillId = (id: DrillChoice): DrillId => (id === "vsOpen" || id === "vs3bet" ? "preflopVs" : id)
+
+/** Escondido del menú (HIDDEN_DRILLS): sigue abriéndose desde las lecciones. */
+const isHiddenEntry = (e: DrillEntry) => isHidden(toDrillId(e.id))
+
 /** El menú de ejercicios, por tema y de lo más simple a lo más avanzado. */
 const GROUPS: { title: string; drills: DrillEntry[] }[] = [
   {
@@ -84,7 +89,6 @@ const GROUPS: { title: string; drills: DrillEntry[] }[] = [
   {
     title: "Antes del flop",
     drills: [
-      { id: "luz", label: "Con luz", icon: Coins },
       { id: "preflop", label: "Abrir (ciegas)", icon: DoorOpen },
       { id: "vsOpen", label: "Te suben", icon: ArrowUp },
       { id: "vs3bet", label: "Te resuben", icon: ChevronsUp },
@@ -93,6 +97,7 @@ const GROUPS: { title: string; drills: DrillEntry[] }[] = [
   {
     title: "Pagar o no",
     drills: [
+      { id: "luz", label: "Con luz", icon: Coins },
       { id: "outs", label: "Outs", icon: Target },
       { id: "potOdds", label: "¿Call o fold?", icon: Scale },
       { id: "shove", label: "¿All-in o fold?", icon: Rocket, isBeta: true },
@@ -109,7 +114,10 @@ const GROUPS: { title: string; drills: DrillEntry[] }[] = [
   },
 ]
 const ENTRIES = GROUPS.flatMap((g) => g.drills)
-const toDrillId = (id: DrillChoice): DrillId => (id === "vsOpen" || id === "vs3bet" ? "preflopVs" : id)
+/** Lo que muestra el menú: sin los escondidos ni los grupos que quedan vacíos. */
+const VISIBLE_GROUPS = GROUPS.map((g) => ({ ...g, drills: g.drills.filter((d) => !isHiddenEntry(d)) })).filter(
+  (g) => g.drills.length > 0,
+)
 
 const STORAGE_KEY = "la-cajita:entrenar"
 
@@ -164,7 +172,7 @@ function DrillMenu({
           </div>
         </button>
       </section>
-      {GROUPS.map((g) => (
+      {VISIBLE_GROUPS.map((g) => (
         <section key={g.title} className="space-y-2">
           <h3 className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h3>
           <div className="grid grid-cols-2 gap-2">

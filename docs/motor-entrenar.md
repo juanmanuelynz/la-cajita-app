@@ -68,16 +68,24 @@ Nivel de confianza (el mismo del [playbook](playbook-daily-dose-gto.md)):
 | ¿Qué tenés? (`usable`) | Leer la mano | Todos | Exacto | Sí |
 | ¿Quién gana? (`whoWins`) | Leer la mano | Todos | Exacto | Sí |
 | ¿Cuál es mejor? (`compare`) | Leer la mano | Todos | Simulado | Sí |
-| Con luz (`luz`) | Antes del flop | Todos | Simulado (la cuenta de pagar es exacta) | Sí |
-| Abrir (ciegas) (`preflop`) | Antes del flop | Hold'em Long: Fuente; el resto: Beta | Fuente / Beta | Sí |
-| Te suben / Te resuben (`preflopVs`) | Antes del flop | Solo Hold'em Long | Fuente | No |
+| Con luz (`luz`) | Pagar o no | Todos | Simulado (la cuenta de pagar es exacta) | Sí |
+| Abrir (ciegas) (`preflop`) | Antes del flop (escondido) | Hold'em Long: Fuente; el resto: Beta | Fuente / Beta | Hasta 13/12 |
+| Te suben / Te resuben (`preflopVs`) | Antes del flop (escondido) | Solo Hold'em Long | Fuente | No |
 | Outs (`outs`) | Pagar o no | Todos | Exacto | Sí |
 | ¿Call o fold? (`potOdds`) | Pagar o no | Todos | Exacto | Sí |
-| ¿All-in o fold? (`shove`) | Pagar o no | Igual en todos | Exacto (contado en 10 all-ins) | No (Beta) |
-| GTO river (`gto`) | Cuentas GTO | Igual en todos | Exacto | Desde 25/11 |
-| ¿Apostar o pasar? (`betOrCheck`) | Cuentas GTO | Igual en todos | Exacto (contado en 10 manos) | No (Beta) |
-| Bluffs con chances (`semiBluff`) | Cuentas GTO | Igual en todos | Exacto (de 100 manos, solo river) | No (Beta) |
-| ¿Qué le queda? (`callDown`) | Cuentas GTO | Igual en todos | De 100 manos, redondeando cada calle (±1) | No (Beta) |
+| ¿All-in o fold? (`shove`) | Pagar o no (escondido) | Igual en todos | Exacto (contado en 10 all-ins) | No (Beta) |
+| GTO river (`gto`) | Cuentas GTO (escondido) | Igual en todos | Exacto | Del 25/11 al 13/12 |
+| ¿Apostar o pasar? (`betOrCheck`) | Cuentas GTO (escondido) | Igual en todos | Exacto (contado en 10 manos) | No (Beta) |
+| Bluffs con chances (`semiBluff`) | Cuentas GTO (escondido) | Igual en todos | Exacto (de 100 manos, solo river) | No (Beta) |
+| ¿Qué le queda? (`callDown`) | Cuentas GTO (escondido) | Igual en todos | De 100 manos, redondeando cada calle (±1) | No (Beta) |
+
+**Escondidos** (13/12/2026, había demasiados): `HIDDEN_DRILLS` en
+`lib/poker/drill-ids.ts`. No se borró nada: no aparecen en el menú (los grupos
+que quedan vacíos tampoco), ni en "Lo que más fallás", ni en el Desafío desde
+el 14/12 (`HIDDEN_OUT_OF_DAILY_FROM`); las lecciones que enlazan a Abrir
+(ciegas) lo siguen abriendo y el progreso guardado queda. Para volver a
+mostrar uno: sacarlo de `HIDDEN_DRILLS` y, si tiene que volver al Desafío,
+hacerlo desde una fecha nueva (como `GTO_IN_DAILY_FROM`).
 
 Fuentes:
 

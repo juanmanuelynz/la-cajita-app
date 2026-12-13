@@ -9,8 +9,8 @@ import type { Variant } from "./variants"
 import { withDifficulty, type Difficulty } from "./difficulty"
 import { POSITIONS_BY_TABLE } from "./preflop"
 
-import { DRILL_IDS, type DrillId } from "./drill-ids"
-export { DRILL_IDS, GAME_FREE_DRILLS, isGameFree, type DrillId } from "./drill-ids"
+import { DRILL_IDS, HIDDEN_DRILLS, type DrillId } from "./drill-ids"
+export { DRILL_IDS, GAME_FREE_DRILLS, HIDDEN_DRILLS, isGameFree, isHidden, type DrillId } from "./drill-ids"
 
 export const DRILL_NAMES: Record<DrillId, string> = {
   usable: "¿Qué tenés?",
@@ -107,8 +107,15 @@ export const GTO_IN_DAILY_FROM = "2026-11-25"
 export const BETA_DRILLS: readonly DrillId[] = ["betOrCheck", "semiBluff", "shove", "callDown"]
 /** Nunca entran al desafío: "Te suben" (solo Hold'em largo, y el desafío sortea el juego) y los Beta. */
 export const NOT_IN_DAILY: readonly DrillId[] = ["preflopVs", ...BETA_DRILLS]
+/**
+ * Desde esta fecha los ejercicios escondidos del menú (HIDDEN_DRILLS: Abrir
+ * con ciegas y GTO river) tampoco entran al desafío. Los días anteriores
+ * siguen dando las mismas preguntas.
+ */
+export const HIDDEN_OUT_OF_DAILY_FROM = "2026-12-14"
 export function dailyDrills(date: string): readonly DrillId[] {
   const drills = DRILL_IDS.filter((d) => !NOT_IN_DAILY.includes(d))
+  if (date >= HIDDEN_OUT_OF_DAILY_FROM) return drills.filter((d) => !HIDDEN_DRILLS.includes(d))
   return date < GTO_IN_DAILY_FROM ? drills.filter((d) => d !== "gto") : drills
 }
 
@@ -339,6 +346,8 @@ export function weakSpots(
     if (!(DRILL_IDS as readonly string[]).includes(drill) || !GAME_SET.has(game) || (deck !== "long" && deck !== "short"))
       continue
     if (t.total < min || t.right >= t.total) continue
+    // Los escondidos del menú no se proponen para practicar.
+    if (HIDDEN_DRILLS.includes(drill as DrillId)) continue
     spots.push({
       drill: drill as DrillId,
       variant: { game: game as Variant["game"], deck },
