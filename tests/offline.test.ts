@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, it } from "vitest"
+import { enqueue, flushPending, loadPending, pendingFor, withPendingTraining, withPendingTruco } from "../lib/offline"
+import type { TrainingProgress } from "../lib/types"
+
+const P = "11111111-1111-4111-8111-111111111111"
+const Q = "22222222-2222-4222-8222-222222222222"
+const answer = (over: Partial<{ correct: boolean; localDate: string; playerId: string }> = {}) => ({
+  playerId: P,
+  drill: "potOdds" as const,
+  game: "holdem" as const,
+  deck: "long" as const,
+  correct: true,
+  localDate: "2026-12-14",
+  street: "turn" as const,
+  seat: null,
+  ...over,
+})
+
+beforeEach(() => {
+  const store = new Map<string, string>()
+  globalThis.localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+    clear: () => store.clear(),
+    key: () => null,
+    length: 0,
+  } as Storage
+})
+
+describe("withPendingTraining", () => {
+  it("suma lo pendiente al progreso de la base", () => {
+    const base: TrainingProgress = {
+      byDrill: { potOdds: { right: 3, total: 5 } },
+      byVariant: {},
+      byDrillVariant: {},
+      byWeek: [{ week: "2026-12-14", right: 3, total: 5 }],
+      days: ["2026-12-12"],
+      today: { right: 0, total: 0 },
+    }
+    const p = withPendingTraining(base, [answer(), answer({ correct: false, localDate: "2026-12-13" })], "2026-12-14")!
+    expect(p.byDrill.potOdds).toEqual({ right: 4, total: 7 })
+    expect(p.byVariant["holdem:long"]).toEqual({ right: 1, total: 2 })
+    expect(p.byDrillVariant["potOdds:holdem:long"]).toEqual({ right: 1, total: 2 })
+    expect(p.byStreet?.turn).toEqual({ right: 1, total: 2 })
+    expect(p.days).toEqual(["2026-12-14", "2026-12-13", "2026-12-12"])
+    expect(p.today).toEqual({ right: 1, total: 1 })
+    // 14/12/2026 es lunes; el 13 cae en la semana anterior.
+    expect(p.byWeek).toEqual([
+      { week: "2026-12-07", right: 0, total: 1 },
+      { week: "2026-12-14", right: 4, total: 6 },
+    ])
+  })
+
+  it("sin pendientes devuelve el mismo objeto, y sin base arranca de cero", () => {
+    expect(withPendingTraining(null, [], "2026-12-14")).toBeNull()
+    expect(withPendingTraining(null, [answer()], "2026-12-14")!.today).toEqual({ right: 1, total: 1 })
+  })
+})
+
+describe("withPendingTruco", () => {
+  it("suma por ejercicio, día y hoy", () => {
+    const p = withPendingTruco(null, [{ playerId: P, quiz: "envido", correct: false, localDate: "2026-12-14" }], "2026-12-14")!
+    expect(p.byQuiz.envido).toEqual({ right: 0, total: 1 })
+    expect(p.days).toEqual(["2026-12-14"])
+    expect(p.today).toEqual({ right: 0, total: 1 })
+  })
+})
+
+describe("cola", () => {
+  it("manda en orden las de esa persona y deja las de otra", async () => {
+    enqueue({ kind: "poker", input: answer() })
+    enqueue({ kind: "poker", input: answer({ playerId: Q }) })
+    enqueue({ kind: "truco", input: { playerId: P, quiz: "gana", correct: true, localDate: "2026-12-14" } })
+    const sent: string[] = []
+    const n = await flushPending(P, async (p) => void sent.push(p.kind))
+    expect(n).toBe(2)
+    expect(sent).toEqual(["poker", "truco"])
+    expect(loadPending().map((p) => p.input.playerId)).toEqual([Q])
+    expect(pendingFor("poker", Q)).toHaveLength(1)
+  })
+
+  it("sin red queda siempre; si la base la rechaza se descarta a los 5 intentos", async () => {
+    enqueue({ kind: "poker", input: answer() })
+    const offline = async () => {
+      throw new TypeError("Failed to fetch")
+    }
+    for (let i = 0; i < 10; i++) await flushPending(P, offline)
+    expect(loadPending()).toHaveLength(1)
+    const fail = async () => {
+      throw new Error("No autorizado")
+    }
+    for (let i = 0; i < 4; i++) {
+      expect(await flushPending(P, fail)).toBe(0)
+      expect(loadPending()).toHaveLength(1)
+    }
+    await flushPending(P, fail)
+    expect(loadPending()).toHaveLength(0)
+  })
+})

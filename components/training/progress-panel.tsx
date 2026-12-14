@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Check, Flame, Target, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DIFFICULTY_NAMES, difficultyForLevel, nextDifficultyAt } from "@/lib/poker/difficulty"
 import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
+import { loadProgress, onPendingChange, pendingFor, saveProgress, withPendingTraining } from "@/lib/offline"
 import {
   DAILY_GOAL,
   DRILL_IDS,
@@ -35,16 +36,23 @@ import { pct } from "./drill-shell"
  * seguidas, una sola consulta).
  */
 export function useTrainingProgress(playerId: string | null, version: number) {
+  // Arranca con el último que llegó (sin señal se entrena igual con tu progreso).
   const [progress, setProgress] = useState<TrainingProgress | null>(null)
+  const [pendingTick, setPendingTick] = useState(0)
+  useEffect(() => onPendingChange(() => setPendingTick((n) => n + 1)), [])
   useEffect(() => {
-    if (!playerId) {
-      setProgress(null)
-      return
-    }
+    setProgress(playerId ? loadProgress<TrainingProgress>("poker", playerId) : null)
+  }, [playerId])
+  useEffect(() => {
+    if (!playerId) return
     let cancelled = false
     const t = setTimeout(() => {
       db.getTrainingProgress(playerId, getTodayLocalDate()).then(
-        (p) => !cancelled && setProgress(p),
+        (p) => {
+          if (cancelled) return
+          saveProgress("poker", playerId, p)
+          setProgress(p)
+        },
         () => {}, // sin conexión: se queda con lo último que tenía
       )
     }, 600)
@@ -53,7 +61,12 @@ export function useTrainingProgress(playerId: string | null, version: number) {
       clearTimeout(t)
     }
   }, [playerId, version])
-  return progress
+  // Más las respuestas que todavía esperan señal para guardarse.
+  return useMemo(
+    () => (playerId ? withPendingTraining(progress, pendingFor("poker", playerId), getTodayLocalDate()) : progress),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [progress, playerId, pendingTick],
+  )
 }
 
 export function Avatar({ name, className }: { name: string; className?: string }) {

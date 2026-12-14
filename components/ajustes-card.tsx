@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { logout } from "@/app/login/actions";
+import { clearMe } from "@/lib/offline";
 import { useSoundEnabled } from "@/hooks/use-sound-enabled";
 import { playSound } from "@/lib/sounds";
 import * as db from "@/lib/database";
@@ -77,7 +78,7 @@ export function AjustesCard() {
           </p>
         )}
         {me && me.role !== "admin" && <ChangePinButton />}
-        <form action={logout}>
+        <form action={logout} onSubmit={clearMe}>
           <Button type="submit" variant="outline" className="w-full">
             <LogOut className="w-4 h-4 mr-2" />
             Cerrar sesión

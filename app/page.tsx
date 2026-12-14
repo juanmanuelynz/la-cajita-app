@@ -54,6 +54,7 @@ import { EstadisticasTab } from "@/components/tabs/estadisticas-tab"
 import { ReglasTab } from "@/components/tabs/reglas-tab"
 import { EntrenarTab } from "@/components/tabs/entrenar-tab"
 import { getTodayLocalDate } from "@/lib/formatters"
+import { loadMe, saveMe } from "@/lib/offline"
 import { sortPlayerStats, type SortBy } from "@/lib/stats"
 import type { RankingScope } from "@/components/tabs/ranking-tab"
 import type { AuthRole } from "@/lib/auth"
@@ -179,6 +180,8 @@ function LaCajitaPoker() {
   const [matchToDelete, setMatchToDelete] = useState<string | null>(null)
   const [activeMatchToDelete, setActiveMatchToDelete] = useState<string | null>(null)
   const [connectionStatus, setConnectionStatus] = useState<boolean | null>(null)
+  /** Se abrió sin señal con el usuario guardado en el celular (ver initializeApp). */
+  const [offlineBoot, setOfflineBoot] = useState(false)
   const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set())
   const [expandedPlayerCards, setExpandedPlayerCards] = useState<Set<string>>(new Set())
   const [rankingSortBy, setRankingSortBy] = useState<SortBy>("money")
@@ -296,11 +299,30 @@ function LaCajitaPoker() {
 
   const initializeApp = useCallback(async () => {
     try {
-      const { role: sessionRole, player } = await db.getMe()
+      let session: Awaited<ReturnType<typeof db.getMe>>
+      try {
+        session = await db.getMe()
+        saveMe(session)
+      } catch (err) {
+        // Sin señal: se abre igual con quien entró la última vez en este celular,
+        // directo en Entrenar (los ejercicios no necesitan la base; las respuestas
+        // esperan en el celular hasta que vuelva la conexión).
+        // Solo si es falta de red (un fetch que no llegó): si la base rechaza la sesión, no.
+        const cached = err instanceof TypeError || !navigator.onLine ? loadMe() : null
+        if (!cached) throw err
+        setMe(cached.player)
+        setRole(cached.role)
+        setActiveTab("entrenar")
+        setConnectionStatus(false)
+        setOfflineBoot(true)
+        return
+      }
+      const { role: sessionRole, player } = session
       setMe(player)
       setRole(sessionRole)
       if (sessionRole === "guest") {
         await loadCasualData()
+        setOfflineBoot(false)
         return
       }
       const tournamentsData = await db.getTournaments()
@@ -313,6 +335,8 @@ function LaCajitaPoker() {
         // Sin torneos igual se pueden jugar sueltas.
         await loadCasualData()
       }
+      // Recién con los datos cargados (si no, la pantalla de "Cargando" taparía lo que estabas haciendo).
+      setOfflineBoot(false)
     } catch (err) {
       setConnectionStatus(false)
       setError(
@@ -324,6 +348,13 @@ function LaCajitaPoker() {
       setBooted(true)
     }
   }, [loadAllData, loadCasualData])
+
+  // Abierta sin señal: cuando vuelve, se cargan los datos por detrás (sin sacarte de lo que estás haciendo).
+  useEffect(() => {
+    if (!offlineBoot) return
+    window.addEventListener("online", initializeApp)
+    return () => window.removeEventListener("online", initializeApp)
+  }, [offlineBoot, initializeApp])
 
   useEffect(() => {
     if (!booted || splashDone) return
@@ -591,6 +622,7 @@ function LaCajitaPoker() {
   if (
     (role === null && connectionStatus !== false) ||
     (loading &&
+      !offlineBoot &&
       matches.length === 0 &&
       activeMatches.length === 0 &&
       casualMatches.length === 0 &&
@@ -782,11 +814,20 @@ function LaCajitaPoker() {
           </AlertDialogContent>
         </AlertDialog>
 
-        <div className="overflow-hidden flex-1 min-h-0" ref={emblaRef}>
+        {/* Hasta el borde de la pantalla (el padding va en cada pestaña): así el brillo de los botones no se corta a los costados. */}
+        <div
+          className="-mx-4 overflow-hidden flex-1 min-h-0"
+          ref={emblaRef}
+          // Embla mueve las pestañas con transform; si algo (un scrollIntoView en otra
+          // pestaña) corre este contenedor de costado, se ve la pestaña equivocada.
+          onScroll={(e) => {
+            if (e.currentTarget.scrollLeft) e.currentTarget.scrollLeft = 0
+          }}
+        >
           <div className="flex h-full touch-pan-y">
             {tabs.map((tab) => (
               // Abajo deja lugar para la barra flotante, así no tapa lo último de cada pestaña.
-              <div key={tab.id} className="flex-[0_0_100%] min-w-0 px-1 h-full overflow-y-auto no-scrollbar pb-[var(--dock-space)]">
+              <div key={tab.id} className="flex-[0_0_100%] min-w-0 px-5 h-full overflow-y-auto no-scrollbar pb-[var(--dock-space)]">
                 {screens[tab.id]}
               </div>
             ))}

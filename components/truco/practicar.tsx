@@ -4,7 +4,7 @@
 // (truco_answers). El jugador es el mismo que eligió en Entrenar (misma clave
 // de localStorage); el nivel, la meta del día y la racha son propios de Truco.
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Check, ChevronLeft, ChevronRight, Flame, Star, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -13,6 +13,8 @@ import { Avatar, NoPlayerCard } from "@/components/training/progress-panel"
 import { useBackToClose } from "@/hooks/use-back-to-close"
 import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
+import { enqueue, flushPending, loadMe, loadProgress, onPendingChange, pendingFor, saveMe, saveProgress, withPendingTruco } from "@/lib/offline"
+import { sendPending } from "@/lib/offline-send"
 import { MASTERY, dayStreak, isMastered } from "@/lib/poker/training"
 import { MAKERS, QUIZ_TITLES, type Quiz } from "@/lib/truco/quizzes"
 import { TRUCO_QUIZ_IDS, type TrucoQuizId } from "@/lib/truco/quiz-ids"
@@ -252,39 +254,76 @@ export function Practicar({ onPlay }: { onPlay?: () => void }) {
 
   useEffect(() => {
     db.getMe()
-      .then((m) => setMe(m.player))
-      .catch(() => {}) // sin señal: se practica igual, sin guardar
+      .then((m) => {
+        saveMe(m)
+        setMe(m.player)
+      })
+      // Sin señal: quien entró la última vez en este celular (se guarda al volver la señal).
+      .catch(() => setMe(loadMe()?.player ?? null))
   }, [])
 
+  // El último progreso que llegó (para tenerlo sin señal) y una forma de pedirlo de nuevo.
+  const [version, setVersion] = useState(0)
+  useEffect(() => {
+    setProgress(playerId ? loadProgress<TrucoProgress>("truco", playerId) : null)
+  }, [playerId])
   useEffect(() => {
     if (!playerId) return
     let cancelled = false
     db.getTrucoProgress(playerId, getTodayLocalDate())
-      .then((p) => !cancelled && setProgress(p))
+      .then((p) => {
+        if (cancelled) return
+        saveProgress("truco", playerId, p)
+        setProgress(p)
+      })
       .catch(() => {})
     return () => {
       cancelled = true
     }
-  }, [playerId])
+  }, [playerId, version])
 
-  // Cada respuesta se guarda (si hay jugador) y se suma al progreso en pantalla
-  // sin esperar a la base. Si falla por falta de señal, se pierde esa respuesta.
+  // Respuestas que esperan señal: cuentan en pantalla y se mandan al volver la conexión.
+  const [pendingTick, setPendingTick] = useState(0)
+  useEffect(() => onPendingChange(() => setPendingTick((n) => n + 1)), [])
+  const flush = useCallback(() => {
+    if (!playerId) return
+    flushPending(playerId, sendPending).then((n) => n && setVersion((v) => v + 1))
+  }, [playerId])
+  useEffect(() => {
+    flush()
+    window.addEventListener("online", flush)
+    return () => window.removeEventListener("online", flush)
+  }, [flush])
+  const shown = useMemo(
+    () => (playerId ? withPendingTruco(progress, pendingFor("truco", playerId), getTodayLocalDate()) : progress),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [progress, playerId, pendingTick],
+  )
+
+  // Cada respuesta se guarda y se suma al progreso en pantalla sin esperar a
+  // la base. Sin señal queda en la cola del celular.
   const onAnswer = useCallback(
     (quiz: TrucoQuizId, correct: boolean) => {
       if (!playerId) return
       const today = getTodayLocalDate()
-      db.recordTrucoAnswer({ playerId, quiz, correct, localDate: today }).catch(() => {})
-      setProgress((p) => {
-        if (!p) return p
-        const t = p.byQuiz[quiz] ?? { right: 0, total: 0 }
-        return {
-          byQuiz: { ...p.byQuiz, [quiz]: { right: t.right + (correct ? 1 : 0), total: t.total + 1 } },
-          days: p.days.includes(today) ? p.days : [today, ...p.days],
-          today: { right: p.today.right + (correct ? 1 : 0), total: p.today.total + 1 },
-        }
-      })
+      const input = { playerId, quiz, correct, localDate: today }
+      db.recordTrucoAnswer(input).then(
+        () => {
+          setProgress((p) => {
+            if (!p) return p
+            const t = p.byQuiz[quiz] ?? { right: 0, total: 0 }
+            return {
+              byQuiz: { ...p.byQuiz, [quiz]: { right: t.right + (correct ? 1 : 0), total: t.total + 1 } },
+              days: p.days.includes(today) ? p.days : [today, ...p.days],
+              today: { right: p.today.right + (correct ? 1 : 0), total: p.today.total + 1 },
+            }
+          })
+          flush()
+        },
+        () => enqueue({ kind: "truco", input }),
+      )
     },
-    [playerId],
+    [playerId, flush],
   )
 
   const close = useCallback(() => setOpen(null), [])
@@ -304,7 +343,7 @@ export function Practicar({ onPlay }: { onPlay?: () => void }) {
 
   return (
     <div className="space-y-4 pt-4 pb-8">
-      <TrainerCard player={me} progress={progress} />
+      <TrainerCard player={me} progress={shown} />
       <section className="space-y-2">
         <h3 className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Jugar</h3>
         {/* Jugar contra la máquina: la tarjeta grande (lleva a la pestaña Jugar). */}
@@ -350,7 +389,7 @@ export function Practicar({ onPlay }: { onPlay?: () => void }) {
         <h3 className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ejercicios</h3>
         <div className="grid grid-cols-2 gap-2">
           {TRUCO_QUIZ_IDS.map((id, i) => {
-            const t = progress?.byQuiz[id]
+            const t = shown?.byQuiz[id]
             const ratio = t?.total ? t.right / t.total : 0
             const mastered = isMastered(t)
             // Si son impares, el último ocupa toda la fila: escena al costado.

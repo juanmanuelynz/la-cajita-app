@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
+import { enqueue, flushPending } from "@/lib/offline"
+import { sendPending } from "@/lib/offline-send"
 import type { Player } from "@/lib/types"
 import { MASTERY, isGameFree, isHidden, isMastered, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
 import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
@@ -327,12 +329,21 @@ export function EntrenarTab({
     }
   }, [game, deck])
 
-  // Cada respuesta se guarda (si hay jugador elegido). Si falla por falta de
-  // señal, se pierde esa respuesta: no vale la pena una cola para esto.
+  // Cada respuesta se guarda a tu nombre. Sin señal queda en una cola en el
+  // celular (y ya cuenta en tu progreso) y se manda cuando vuelve la conexión.
+  const flush = useCallback(() => {
+    if (!playerId) return
+    flushPending(playerId, sendPending).then((n) => n && setVersion((v) => v + 1))
+  }, [playerId])
+  useEffect(() => {
+    flush()
+    window.addEventListener("online", flush)
+    return () => window.removeEventListener("online", flush)
+  }, [flush])
   const onAnswer = useCallback(
     (drillId: DrillId, v: Variant, correct: boolean, where?: { street: string | null; seat: string | null }) => {
       if (!playerId) return
-      db.recordTrainingAnswer({
+      const input = {
         playerId,
         drill: drillId,
         game: v.game,
@@ -341,11 +352,16 @@ export function EntrenarTab({
         localDate: getTodayLocalDate(),
         street: (where?.street ?? null) as TrainingStreet | null,
         seat: (where?.seat ?? null) as TrainingSeat | null,
-      })
-        .then(() => setVersion((n) => n + 1))
-        .catch(() => {})
+      }
+      db.recordTrainingAnswer(input).then(
+        () => {
+          setVersion((n) => n + 1)
+          flush()
+        },
+        () => enqueue({ kind: "poker", input }),
+      )
     },
-    [playerId],
+    [playerId, flush],
   )
   const progress = useTrainingProgress(playerId, version)
   // Tu nivel (aciertos acumulados; null sin nombre elegido) y la dificultad que le toca (sin nivel: media).

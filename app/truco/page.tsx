@@ -104,13 +104,13 @@ export default function TrucoPage() {
         </div>
       </div>
 
-      <div className="container mx-auto px-4 flex-1 min-h-0">
+      <div className="container mx-auto flex-1 min-h-0">
         {/* Todas montadas (se esconden) para no perder una partida o un ejercicio al cambiar de pestaña. */}
         {TABS.map((t) => (
           <div
             key={t.id}
             hidden={tab !== t.id}
-            className="h-full overflow-y-auto no-scrollbar px-1 pb-[var(--dock-space)]"
+            className="h-full overflow-y-auto no-scrollbar px-5 pb-[var(--dock-space)]"
           >
             {screens[t.id]}
           </div>

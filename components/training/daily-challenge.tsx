@@ -148,6 +148,11 @@ export function DailyChallenge({
     setAnswers(playerId ? loadAnswers(playerId, today) : [])
     refreshBoard()
   }, [playerId, today, refreshBoard])
+  // Terminado sin señal: al volver la conexión se pide la tabla y, si falta, se guarda el resultado.
+  useEffect(() => {
+    window.addEventListener("online", refreshBoard)
+    return () => window.removeEventListener("online", refreshBoard)
+  }, [refreshBoard])
 
   useEffect(() => onActiveChange(running), [running, onActiveChange])
   // Jugando o viendo el resultado, el "atrás" del celular vuelve a Entrenar.
