@@ -54,7 +54,21 @@ import { EstadisticasTab } from "@/components/tabs/estadisticas-tab"
 import { ReglasTab } from "@/components/tabs/reglas-tab"
 import { EntrenarTab } from "@/components/tabs/entrenar-tab"
 import { getTodayLocalDate } from "@/lib/formatters"
-import { loadMe, saveMe } from "@/lib/offline"
+import {
+  loadAppData,
+  loadLocalMatches,
+  loadMe,
+  mergeActiveMatches,
+  onPendingChange,
+  getLocalMatch,
+  putLocalMatch,
+  removeLocalMatch,
+  saveAppData,
+  saveMe,
+} from "@/lib/offline"
+import { isNetworkError, syncLocalMatches } from "@/lib/offline-send"
+import { ActiveMatchEditor, type EditorExit } from "@/components/active-match-editor"
+import { useBackToClose } from "@/hooks/use-back-to-close"
 import { sortPlayerStats, type SortBy } from "@/lib/stats"
 import type { RankingScope } from "@/components/tabs/ranking-tab"
 import type { AuthRole } from "@/lib/auth"
@@ -225,7 +239,8 @@ function LaCajitaPoker() {
       setAllPlayers(allPlayersData)
       setConnectionStatus(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error loading data")
+      // Sin señal: se queda con lo último (sin cartel de error).
+      if (!isNetworkError(err)) setError(err instanceof Error ? err.message : "Error loading data")
       setConnectionStatus(false)
     } finally {
       setLoading(false)
@@ -262,7 +277,8 @@ function LaCajitaPoker() {
       setAllPlayers(allPlayersData)
       setConnectionStatus(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error loading data")
+      // Sin señal: se queda con lo último (sin cartel de error).
+      if (!isNetworkError(err)) setError(err instanceof Error ? err.message : "Error loading data")
       setConnectionStatus(false)
     } finally {
       setLoading(false)
@@ -312,7 +328,19 @@ function LaCajitaPoker() {
         if (!cached) throw err
         setMe(cached.player)
         setRole(cached.role)
-        setActiveTab("entrenar")
+        // Los últimos datos que se bajaron; sin ellos, directo a Entrenar (lo único que anda sin nada).
+        const data = loadAppData()
+        if (data) {
+          setTournaments(data.tournaments)
+          setSelectedTournamentId(data.selectedTournamentId)
+          setMatches(data.matches)
+          setPlayerStats(data.playerStats)
+          setActiveMatches(data.activeMatches)
+          setRoster(data.roster)
+          setAllPlayers(data.allPlayers)
+          setCasualMatches(data.casualMatches)
+          setCasualActiveMatches(data.casualActiveMatches)
+        } else setActiveTab("entrenar")
         setConnectionStatus(false)
         setOfflineBoot(true)
         return
@@ -320,6 +348,8 @@ function LaCajitaPoker() {
       const { role: sessionRole, player } = session
       setMe(player)
       setRole(sessionRole)
+      // Partidas cargadas sin señal: se suben antes de bajar los datos (así ya aparecen).
+      await syncLocalMatches().catch(() => [])
       if (sessionRole === "guest") {
         await loadCasualData()
         setOfflineBoot(false)
@@ -349,12 +379,14 @@ function LaCajitaPoker() {
     }
   }, [loadAllData, loadCasualData])
 
-  // Abierta sin señal: cuando vuelve, se cargan los datos por detrás (sin sacarte de lo que estás haciendo).
+  // Vuelve la señal: se suben las partidas cargadas sin señal y se bajan los
+  // datos por detrás (sin sacarte de lo que estás haciendo).
+  const onlineRef = useRef<() => void>(() => {})
   useEffect(() => {
-    if (!offlineBoot) return
-    window.addEventListener("online", initializeApp)
-    return () => window.removeEventListener("online", initializeApp)
-  }, [offlineBoot, initializeApp])
+    const onOnline = () => onlineRef.current()
+    window.addEventListener("online", onOnline)
+    return () => window.removeEventListener("online", onOnline)
+  }, [])
 
   useEffect(() => {
     if (!booted || splashDone) return
@@ -418,6 +450,78 @@ function LaCajitaPoker() {
   const refreshData = async () => {
     if (!isGuest && selectedTournamentId) await loadAllData(selectedTournamentId)
     else await loadCasualData()
+  }
+
+  onlineRef.current = () => {
+    if (offlineBoot) {
+      void initializeApp()
+      return
+    }
+    void syncLocalMatches()
+      .then((registered) => {
+        if (registered[0]) setSummaryMatchId(registered[0])
+      })
+      .finally(() => refreshRef.current())
+  }
+
+  // Lo último que se bajó queda en el celular para verlo sin señal.
+  useEffect(() => {
+    if (connectionStatus !== true || offlineBoot) return
+    saveAppData({
+      tournaments,
+      selectedTournamentId,
+      matches,
+      playerStats,
+      activeMatches,
+      roster,
+      allPlayers,
+      casualMatches,
+      casualActiveMatches,
+    })
+  }, [
+    connectionStatus,
+    offlineBoot,
+    tournaments,
+    selectedTournamentId,
+    matches,
+    playerStats,
+    activeMatches,
+    roster,
+    allPlayers,
+    casualMatches,
+    casualActiveMatches,
+  ])
+
+  // Partidas en vivo que están en el celular sin subir: se muestran igual.
+  const [localTick, setLocalTick] = useState(0)
+  useEffect(() => onPendingChange(() => setLocalTick((n) => n + 1)), [])
+  const shownActiveMatches = useMemo(
+    () =>
+      mergeActiveMatches(
+        activeMatches,
+        loadLocalMatches(),
+        (m) => !m.is_casual && m.tournament_id === selectedTournamentId,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeMatches, selectedTournamentId, localTick],
+  )
+  const shownCasualActiveMatches = useMemo(
+    () => mergeActiveMatches(casualActiveMatches, loadLocalMatches(), (m) => !!m.is_casual),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [casualActiveMatches, localTick],
+  )
+
+  // La partida en vivo se abre adentro de la app (sin navegar, así anda sin señal).
+  const [openMatchId, setOpenMatchId] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const closeEditor = useCallback(() => setOpenMatchId(null), [])
+  useBackToClose(openMatchId !== null, closeEditor, "partida-en-vivo")
+  const onEditorExit = (r?: EditorExit) => {
+    setOpenMatchId(null)
+    if (r?.pendingRegister) setNotice("Sin señal: la partida quedó guardada en el celular y se registra sola cuando vuelva la conexión.")
+    void refreshRef.current().then(() => {
+      if (r?.registeredId) setSummaryMatchId(r.registeredId)
+    })
   }
 
   // Al volver a la app después de un rato (otro pudo cargar una partida), refrescar solo.
@@ -508,37 +612,48 @@ function LaCajitaPoker() {
     setLoading(true)
     setError(null)
     try {
-      const newMatch = await db.createActiveMatch({
-        date: getTodayLocalDate(),
-        cajiValue: 2000,
-        playerCount: 4,
-        tournamentId: isCasual ? null : selectedTournamentId,
-        isCasual,
-        players: Array(4)
-          .fill(null)
-          .map(() => ({
-            name: "",
-            cajitas: 1,
-            finalChips: 0,
-            moneyWon: -2000,
-          })),
+      // El id lo pone el celular: la partida existe en el celular desde ya y
+      // se sube ahora (o cuando vuelva la señal).
+      const now = new Date().toISOString()
+      const id = crypto.randomUUID()
+      putLocalMatch({
+        isNew: true,
+        dirty: true,
+        register: false,
+        match: {
+          id,
+          date: getTodayLocalDate(),
+          caji_value: 2000,
+          player_count: 4,
+          tournament_id: isCasual ? null : selectedTournamentId,
+          is_casual: isCasual,
+          players: Array(4)
+            .fill(null)
+            .map(() => ({ name: "", cajitas: 1, finalChips: 0, moneyWon: -2000 })),
+          created_at: now,
+          updated_at: now,
+        },
       })
-      // Sin setLoading(false) en el éxito: la mezcla de cartas sigue hasta
-      // que se desmonta esta pantalla al navegar a la partida.
-      router.push(`/partidas/${newMatch.id}`)
+      // Con señal se sube mientras se mezclan las cartas (como antes); sin señal se abre igual.
+      await Promise.all([syncLocalMatches(id), new Promise((r) => setTimeout(r, 700))])
+      setOpenMatchId(id)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error creating active match")
+    } finally {
       setLoading(false)
     }
   }
 
-  const editActiveMatch = (matchId: string) => router.push(`/partidas/${matchId}`)
+  const editActiveMatch = (matchId: string) => setOpenMatchId(matchId)
 
   const deleteActiveMatch = async (matchId: string) => {
     setLoading(true)
     setError(null)
     try {
-      await db.deleteActiveMatch(matchId)
+      // Si solo estaba en el celular, alcanza con sacarla de ahí.
+      const local = getLocalMatch(matchId)
+      removeLocalMatch(matchId)
+      if (!local?.isNew) await db.deleteActiveMatch(matchId)
       const [activeMatchesData, casualActiveData] = await Promise.all([
         !isGuest && selectedTournamentId
           ? db.getAllActiveMatches(selectedTournamentId)
@@ -651,7 +766,7 @@ function LaCajitaPoker() {
   const screens: Record<TabId, React.ReactNode> = {
     ranking: (
       <RankingTab
-        activeMatches={activeMatches}
+        activeMatches={shownActiveMatches}
         matches={tournamentMatches}
         sortedPlayerStats={
           rankingScope === "historico" ? sortedAllTimeStats : sortedPlayerStats
@@ -669,9 +784,9 @@ function LaCajitaPoker() {
     partidas: (
       <PartidasTab
         matches={tournamentMatches}
-        activeMatches={activeMatches}
+        activeMatches={shownActiveMatches}
         casualMatches={casualMatches}
-        casualActiveMatches={casualActiveMatches}
+        casualActiveMatches={shownCasualActiveMatches}
         guest={isGuest}
         expandedMatches={expandedMatches}
         loading={loading}
@@ -880,6 +995,25 @@ function LaCajitaPoker() {
           onClose={closeSummary}
         />
       )}
+
+      {/* Partida en vivo: pantalla completa encima de la app. */}
+      {openMatchId && (
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-background">
+          <ActiveMatchEditor key={openMatchId} matchId={openMatchId} onExit={onEditorExit} />
+        </div>
+      )}
+
+      <AlertDialog open={!!notice} onOpenChange={(o) => !o && setNotice(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Partida guardada</AlertDialogTitle>
+            <AlertDialogDescription>{notice}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setNotice(null)}>Listo</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <PWAInstall />
       <OfflineIndicator />

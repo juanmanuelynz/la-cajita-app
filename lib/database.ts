@@ -568,6 +568,8 @@ export async function getActiveMatchById(matchId: string): Promise<ActiveMatch |
 }
 
 export async function createActiveMatch(matchData: {
+  /** Opcional: el id que generó el celular (partida creada sin señal). Si ya existe, se actualiza. */
+  id?: string
   date: string
   cajiValue: number
   playerCount: number
@@ -590,10 +592,25 @@ export async function createActiveMatch(matchData: {
   // del orden del array y se materializa como tie_break entero en createMatch.
   const playersClean = validated.players.map(({ tieBreak: _omit, ...rest }) => rest)
 
+  // Reintento de una partida creada sin señal que ya llegó: se actualiza (con los mismos permisos que al editarla).
+  if (validated.id) {
+    const existing = await getActiveMatchRow(validated.id)
+    if (existing) {
+      await assertCanUseActiveMatch(existing)
+      return updateActiveMatch(validated.id, {
+        date: validated.date,
+        cajiValue: validated.cajiValue,
+        playerCount: validated.playerCount,
+        players: validated.players,
+      })
+    }
+  }
+
   const rows = await sql`
     INSERT INTO active_matches
-      (date, caji_value, player_count, tournament_id, is_casual, players)
+      (id, date, caji_value, player_count, tournament_id, is_casual, players)
     VALUES (
+      COALESCE(${validated.id ?? null}::uuid, gen_random_uuid()),
       ${validated.date},
       ${validated.cajiValue},
       ${validated.playerCount},

@@ -94,6 +94,8 @@ export const CreateMatchSchema = z
 
 export const CreateActiveMatchSchema = z
   .object({
+    // Lo genera el celular: así una partida creada sin señal se sube después con el mismo id.
+    id: z.string().uuid().optional(),
     date: z.string().regex(dateRegex),
     cajiValue: z.number().int().positive(),
     playerCount: z.number().int().min(2).max(8),

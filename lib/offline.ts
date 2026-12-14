@@ -8,7 +8,7 @@
  * pantallas pasan la función que manda cada respuesta.
  */
 import type { AuthRole } from "@/lib/auth"
-import type { Player, TrainingProgress, TrucoProgress } from "@/lib/types"
+import type { ActiveMatch, MatchWithPlayers, Player, PlayerStats, TrainingProgress, Tournament, TrucoProgress } from "@/lib/types"
 import type { TrainingAnswerInput, TrucoAnswerInput } from "@/lib/validators"
 
 const ME_KEY = "la-cajita:yo"
@@ -48,7 +48,10 @@ export interface CachedMe {
 export const saveMe = (me: CachedMe) => write(ME_KEY, me)
 export const loadMe = () => read<CachedMe>(ME_KEY)
 /** Al salir: que sin señal no se abra a nombre de quien salió. */
-export const clearMe = () => write(ME_KEY, null)
+export const clearMe = () => {
+  write(ME_KEY, null)
+  write(DATA_KEY, null)
+}
 
 // ── Último progreso que llegó de la base ───────────────────────────────────
 
@@ -193,3 +196,71 @@ export function withPendingTruco(base: TrucoProgress | null, pending: TrucoAnswe
   }
   return p
 }
+
+// ── Partidas en vivo sin subir ─────────────────────────────────────────────
+// Una partida se carga desde un solo celular, así que lo del celular manda:
+// al volver la señal se sube tal cual (crear o actualizar) y, si se registró
+// sin señal, se registra.
+
+const MATCHES_KEY = "la-cajita:partidas-sin-subir"
+
+export interface LocalMatch {
+  match: ActiveMatch
+  /** Todavía no existe en la base (se creó sin señal). */
+  isNew: boolean
+  /** Se tocó y falta subir los cambios. */
+  dirty: boolean
+  /** Se registró sin señal: al subir, se registra. */
+  register: boolean
+}
+
+export const loadLocalMatches = () => read<Record<string, LocalMatch>>(MATCHES_KEY) ?? {}
+const saveLocalMatches = (m: Record<string, LocalMatch>) => write(MATCHES_KEY, Object.keys(m).length ? m : null)
+export const getLocalMatch = (id: string): LocalMatch | null => loadLocalMatches()[id] ?? null
+
+export function putLocalMatch(entry: LocalMatch) {
+  saveLocalMatches({ ...loadLocalMatches(), [entry.match.id]: entry })
+  notify()
+}
+export function removeLocalMatch(id: string) {
+  const all = loadLocalMatches()
+  if (!(id in all)) return
+  delete all[id]
+  saveLocalMatches(all)
+  notify()
+}
+
+/**
+ * Las partidas en vivo del servidor con las del celular encima (por id), más
+ * las que solo están en el celular. Las que se registraron sin señal siguen
+ * en la lista (marcadas) hasta que suben.
+ */
+export function mergeActiveMatches(
+  server: ActiveMatch[],
+  local: Record<string, LocalMatch>,
+  keep: (m: ActiveMatch) => boolean,
+): (ActiveMatch & { offline?: "sin-subir" | "registrar" })[] {
+  const mark = (l: LocalMatch) => ({ ...l.match, offline: l.register ? ("registrar" as const) : ("sin-subir" as const) })
+  const out = server.map((m) => (local[m.id] ? mark(local[m.id]) : m))
+  for (const l of Object.values(local)) {
+    if (!server.some((m) => m.id === l.match.id) && keep(l.match)) out.unshift(mark(l))
+  }
+  return out
+}
+
+// ── Últimos datos de la app (para verlos sin señal) ────────────────────────
+
+const DATA_KEY = "la-cajita:datos"
+export interface AppData {
+  tournaments: Tournament[]
+  selectedTournamentId: string | null
+  matches: MatchWithPlayers[]
+  playerStats: PlayerStats[]
+  activeMatches: ActiveMatch[]
+  roster: Player[]
+  allPlayers: Player[]
+  casualMatches: MatchWithPlayers[]
+  casualActiveMatches: ActiveMatch[]
+}
+export const saveAppData = (data: AppData) => write(DATA_KEY, { ...data, savedAt: new Date().toISOString() })
+export const loadAppData = () => read<AppData & { savedAt: string }>(DATA_KEY)

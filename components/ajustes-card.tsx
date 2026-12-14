@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { logout } from "@/app/login/actions";
-import { clearMe } from "@/lib/offline";
+import { clearMe, loadMe } from "@/lib/offline";
 import { useSoundEnabled } from "@/hooks/use-sound-enabled";
 import { playSound } from "@/lib/sounds";
 import * as db from "@/lib/database";
@@ -30,7 +30,11 @@ export function AjustesCard() {
   useEffect(() => {
     db.getMe()
       .then((m) => setMe({ role: m.role, name: m.player?.name ?? null }))
-      .catch(() => {});
+      .catch(() => {
+        // Sin señal: quien entró la última vez en este celular.
+        const cached = loadMe();
+        if (cached) setMe({ role: cached.role, name: cached.player?.name ?? null });
+      });
   }, []);
 
   return (

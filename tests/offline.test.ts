@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { enqueue, flushPending, loadPending, pendingFor, withPendingTraining, withPendingTruco } from "../lib/offline"
-import type { TrainingProgress } from "../lib/types"
+import { enqueue, flushPending, loadPending, mergeActiveMatches, pendingFor, withPendingTraining, withPendingTruco } from "../lib/offline"
+import type { ActiveMatch, TrainingProgress } from "../lib/types"
 
 const P = "11111111-1111-4111-8111-111111111111"
 const Q = "22222222-2222-4222-8222-222222222222"
@@ -96,5 +96,34 @@ describe("cola", () => {
     }
     await flushPending(P, fail)
     expect(loadPending()).toHaveLength(0)
+  })
+})
+
+describe("mergeActiveMatches", () => {
+  const m = (id: string, over: Partial<ActiveMatch> = {}): ActiveMatch => ({
+    id,
+    date: "2026-12-14",
+    caji_value: 2000,
+    player_count: 4,
+    tournament_id: "t",
+    is_casual: false,
+    players: [],
+    created_at: "",
+    updated_at: "",
+    ...over,
+  })
+  it("lo del celular reemplaza a la del servidor y suma las nuevas que correspondan", () => {
+    const local = {
+      a: { match: m("a", { caji_value: 3000 }), isNew: false, dirty: true, register: false },
+      b: { match: m("b"), isNew: true, dirty: true, register: true },
+      c: { match: m("c", { is_casual: true, tournament_id: null }), isNew: true, dirty: true, register: false },
+    }
+    const out = mergeActiveMatches([m("a"), m("z")], local, (x) => !x.is_casual)
+    expect(out.map((x) => [x.id, x.offline])).toEqual([
+      ["b", "registrar"],
+      ["a", "sin-subir"],
+      ["z", undefined],
+    ])
+    expect(out[1].caji_value).toBe(3000)
   })
 })

@@ -8,7 +8,8 @@ import type { ActiveMatch } from "@/lib/types"
 import { CasualBadge } from "@/components/casual-badge"
 
 interface ActiveMatchCardProps {
-  match: ActiveMatch
+  /** offline: está en el celular sin subir (ver mergeActiveMatches en lib/offline.ts). */
+  match: ActiveMatch & { offline?: "sin-subir" | "registrar" }
   loading?: boolean
   onContinue: (id: string) => void
   onDelete: (id: string) => void
@@ -41,6 +42,13 @@ export function ActiveMatchCard({ match, loading, onContinue, onDelete }: Active
           <div className="text-sm text-muted-foreground">
             {playersWithNames.length}/{match.player_count} jugadores
           </div>
+          {match.offline && (
+            <div className="mt-1 text-xs font-medium text-amber-500">
+              {match.offline === "registrar"
+                ? "Registrada sin señal: se sube sola cuando vuelva la conexión"
+                : "Guardada en este celular: se sube cuando vuelva la señal"}
+            </div>
+          )}
         </div>
         {playersWithNames.length > 0 && (
           <div className="space-y-2">
