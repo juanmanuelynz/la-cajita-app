@@ -22,6 +22,7 @@ import { TRUCO_DAILY_GOAL, TRUCO_QUICK_LENGTH, trucoLevelFor, trucoQuickOrder } 
 import type { Player, TrucoProgress } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { SpanishCard } from "./spanish-card"
+import { SenaFace } from "./sena-face"
 import { QuickTrucoScene, QuizScene, TrucoFelt, VsMachineScene } from "./quiz-scenes"
 
 /** La misma clave que Entrenar: el jugador se elige una vez por celular. */
@@ -30,6 +31,7 @@ const QUIZ_DESC: Record<TrucoQuizId, string> = {
   gana: "Dos cartas: ¿cuál gana la baza?",
   envido: "Contá el envido de tu mano.",
   puntos: "Cuánto vale lo que se cantó.",
+  senas: "Leé la seña de tu compañero y pasá la tuya.",
 }
 
 /** Texto con partes en **negrita**. */
@@ -158,6 +160,8 @@ function QuizScreen({
   const answered = picked !== null
   const ok = answered && quiz.options[picked].ok
   const cardOptions = quiz.options.some((o) => o.card)
+  // Cuatro cartas o cuatro caras: de a dos por fila.
+  const twoCols = !cardOptions || quiz.options.length === 4
 
   const answer = (i: number) => {
     if (answered) return
@@ -203,6 +207,11 @@ function QuizScreen({
           <p className="text-lg leading-snug">
             <Rich text={quiz.prompt} />
           </p>
+          {quiz.face && (
+            <div className="flex justify-center">
+              <SenaFace gesture={quiz.face} className="size-36" />
+            </div>
+          )}
           {quiz.cards && (
             <div className="flex justify-center gap-2">
               {quiz.cards.map((c) => (
@@ -210,16 +219,26 @@ function QuizScreen({
               ))}
             </div>
           )}
-          <div className={cn("grid gap-3", cardOptions ? "grid-cols-3 items-center" : "grid-cols-2")}>
+          <div className={cn("grid gap-3", twoCols ? "grid-cols-2" : "grid-cols-3 items-center")}>
             {quiz.options.map((o, i) => (
               <AnswerButton
                 key={i}
                 tone={answerTone(answered, { correct: o.ok, picked: picked === i })}
                 onClick={() => answer(i)}
-                className={cn(o.card && "flex h-auto items-center justify-center py-2")}
+                className={cn((o.card || o.sena) && "flex h-auto flex-col items-center justify-center gap-1 py-2")}
                 aria-label={o.card ? `${o.card.num} de ${o.card.suit}` : o.label}
               >
-                {o.card ? <SpanishCard card={o.card} size="lg" /> : o.label}
+                {o.card ? (
+                  <SpanishCard card={o.card} size="lg" />
+                ) : o.sena ? (
+                  <>
+                    {/* La cara fija: con cuatro animadas a la vez no se entiende nada. */}
+                    <SenaFace gesture={o.sena} still className="size-16" />
+                    <span className="text-sm leading-tight">{o.label}</span>
+                  </>
+                ) : (
+                  o.label
+                )}
               </AnswerButton>
             ))}
           </div>

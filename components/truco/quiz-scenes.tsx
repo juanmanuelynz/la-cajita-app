@@ -4,6 +4,7 @@ import type { TrucoQuizId } from "@/lib/truco/quiz-ids"
 import { cn } from "@/lib/utils"
 import { Fosforos } from "./fosforos"
 import { SpanishCard, SpanishCardBack } from "./spanish-card"
+import { SenaFace } from "./sena-face"
 
 /**
  * Mini escenas para el menú de Practicar (Truco): cartas españolas sobre el
@@ -65,6 +66,13 @@ export function QuizScene({ quiz }: { quiz: TrucoQuizId }) {
           <span className="rounded-xl rounded-bl-sm bg-white px-2 py-1 text-[11px] font-black leading-tight text-black shadow">
             ¡Retruco!
           </span>
+        </div>
+      )
+    case "senas":
+      return (
+        <div className="flex items-center gap-2">
+          <SenaFace gesture="cejas" still className="size-16" />
+          <SpanishCard card={{ num: 1, suit: "espada" }} size="sm" className="rotate-6" />
         </div>
       )
   }

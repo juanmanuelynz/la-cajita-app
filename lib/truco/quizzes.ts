@@ -22,11 +22,14 @@ import {
   type TrucoLevel,
 } from "./engine"
 import type { TrucoQuizId } from "./quiz-ids"
+import { SENAS, senaOf, type SenaGesture } from "./senas"
 
 export interface QuizOption {
   /** Texto de la opción (un número o "Parda"), o una carta. */
   label?: string
   card?: TrucoCard
+  /** Una seña (se dibuja la cara haciéndola, con `label` abajo). */
+  sena?: SenaGesture
   ok: boolean
 }
 
@@ -36,6 +39,8 @@ export interface Quiz {
   prompt: string
   /** Cartas para mostrar arriba de las opciones (las de tu mano en el envido). */
   cards?: TrucoCard[]
+  /** Una cara haciendo esta seña, arriba de las opciones. */
+  face?: SenaGesture
   options: QuizOption[]
   /** Por qué, para mostrar al responder. */
   explain: string
@@ -45,6 +50,7 @@ export const QUIZ_TITLES: Record<TrucoQuizId, string> = {
   gana: "¿Qué carta gana?",
   envido: "¿Cuántos tantos tenés?",
   puntos: "¿Cuántos puntos son?",
+  senas: "¿Qué seña es?",
 }
 
 const pick = <T,>(xs: readonly T[], rng: Rng): T => xs[Math.floor(rng() * xs.length)]
@@ -162,8 +168,59 @@ export function makePuntos(rng: Rng = Math.random): Quiz {
   }
 }
 
+/** Una carta para la seña: la exacta o, en los 3 y los 2, de un palo al azar. */
+function senaCard(s: (typeof SENAS)[number], rng: Rng): TrucoCard {
+  return s.card ?? { num: s.num, suit: pick(["espada", "basto", "oro", "copa"] as const, rng) }
+}
+
+/**
+ * ¿Qué seña es? Dos preguntas: leer la seña del compañero (la cara → la
+ * carta) o pasar la tuya (tu mano → la seña de tu mejor carta).
+ */
+export function makeSenas(rng: Rng = Math.random): Quiz {
+  const four = shuffle([...SENAS], rng).slice(0, 4)
+  const target = four[0]
+  if (rng() < 0.5) {
+    const ok = senaCard(target, rng)
+    return {
+      id: "senas",
+      prompt: "Tu compañero te hace **esta seña**. ¿Qué tiene?",
+      face: target.gesture,
+      options: shuffle(
+        four.map((s, i) => ({ card: i === 0 ? ok : senaCard(s, rng), ok: i === 0 })),
+        rng,
+      ),
+      explain: `${target.label}: ${target.name.toLowerCase()}.`,
+    }
+  }
+  // Tu mano: la carta de la seña y dos más bajas (a veces otra que también tiene seña).
+  const best = senaCard(target, rng)
+  const lower = shuffle(
+    deck().filter((x) => compare(best, x) === 0),
+    rng,
+  )
+  const withSena = lower.filter((x) => senaOf(x))
+  const second = rng() < 0.5 && withSena.length ? withSena[0] : lower[0]
+  const third = lower.find((x) => !sameCard(x, second))!
+  const hand = shuffle([best, second, third], rng)
+  const also = [second, third].map(senaOf).find(Boolean)
+  return {
+    id: "senas",
+    prompt: "Tenés esta mano. ¿Qué seña le pasás a tu compañero por **tu mejor carta**?",
+    cards: hand,
+    options: shuffle(
+      four.map((s, i) => ({ label: s.label, sena: s.gesture, ok: i === 0 })),
+      rng,
+    ),
+    explain:
+      `Tu mejor carta es ${cardName(best)}: ${target.label.toLowerCase()}.` +
+      (also ? ` (${also.name} también tiene seña, ${also.label.toLowerCase()}, pero es más baja.)` : ""),
+  }
+}
+
 export const MAKERS: Record<TrucoQuizId, (rng?: Rng) => Quiz> = {
   gana: makeGana,
   envido: makeEnvido,
   puntos: makePuntos,
+  senas: makeSenas,
 }

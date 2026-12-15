@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { seededRng } from "../lib/poker/cards"
 import { compare, envidoPoints, sameCard } from "../lib/truco/engine"
-import { MAKERS, makeEnvido, makeGana } from "../lib/truco/quizzes"
+import { MAKERS, makeEnvido, makeGana, makeSenas } from "../lib/truco/quizzes"
+import { SENAS, senaOf } from "../lib/truco/senas"
+import { rank } from "../lib/truco/engine"
 import { TRUCO_QUIZ_IDS } from "../lib/truco/quiz-ids"
 import { trucoLevelFor } from "../lib/truco/training"
 
@@ -18,6 +20,33 @@ describe("ejercicios de Practicar", () => {
         if (id !== "gana") expect(q.options).toHaveLength(4)
       }
     }
+  })
+
+  it("¿Qué seña es? lee la seña correcta y pasa la de la mejor carta", () => {
+    const rng = seededRng(11)
+    let read = 0
+    let pass = 0
+    for (let i = 0; i < 600; i++) {
+      const q = makeSenas(rng)
+      const ok = q.options.find((o) => o.ok)!
+      if (q.face) {
+        read++
+        expect(senaOf(ok.card!)?.gesture).toBe(q.face)
+        // Cada opción es una carta con seña distinta.
+        expect(new Set(q.options.map((o) => senaOf(o.card!)?.gesture)).size).toBe(4)
+      } else {
+        pass++
+        const hand = q.cards!
+        expect(hand).toHaveLength(3)
+        const best = hand.reduce((a, b) => (rank(b) > rank(a) ? b : a))
+        expect(hand.filter((x) => rank(x) === rank(best))).toHaveLength(1)
+        expect(ok.sena).toBe(senaOf(best)!.gesture)
+        expect(ok.label).toBe(senaOf(best)!.label)
+      }
+    }
+    expect(read).toBeGreaterThan(200)
+    expect(pass).toBeGreaterThan(200)
+    expect(SENAS.map((x) => x.gesture)).toHaveLength(new Set(SENAS.map((x) => x.gesture)).size)
   })
 
   it("¿Qué carta gana? responde como la jerarquía, con pardas a veces", () => {

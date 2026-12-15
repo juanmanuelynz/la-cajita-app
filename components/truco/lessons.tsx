@@ -8,6 +8,8 @@ import type { Lesson } from "@/components/lessons-menu"
 import { LADDER, SUITS, type Suit, type TrucoCard } from "@/lib/truco/engine"
 import { SpanishCard, SuitPip } from "./spanish-card"
 import { Fosforos } from "./fosforos"
+import { SenaFace } from "./sena-face"
+import { SENAS } from "@/lib/truco/senas"
 
 const c = (num: number, suit: Suit): TrucoCard => ({ num, suit })
 
@@ -319,15 +321,33 @@ export const LESSONS: Lesson[] = [
           En el truco en parejas (de a cuatro o seis), los compañeros se pasan señas para avisarse qué cartas tienen, sin
           que el rival las vea. Algunas de las más conocidas:
         </p>
+        <div className="space-y-2">
+          {SENAS.map((x) => (
+            <div key={x.gesture} className="flex items-center gap-3 rounded-xl bg-muted p-2">
+              <SenaFace gesture={x.gesture} className="size-20 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold leading-tight">{x.label}</div>
+                <div className="text-sm text-muted-foreground">
+                  {x.name}
+                  {!x.card && " (de cualquier palo)"}
+                </div>
+              </div>
+              <SpanishCard card={x.card ?? c(x.num, "copa")} size="sm" className="shrink-0" />
+            </div>
+          ))}
+        </div>
+        <Tip>
+          Derecha e izquierda son las de quien hace la seña: si tu compañero corre la boca a su derecha, vos la ves irse a
+          tu izquierda.
+        </Tip>
+        <H>Cómo se pasan</H>
         <List>
-          <li>Ancho de espada: levantar las cejas.</li>
-          <li>Ancho de basto: guiñar un ojo.</li>
-          <li>Siete de espada: correr la boca hacia la derecha.</li>
-          <li>Siete de oro: correr la boca hacia la izquierda.</li>
-          <li>Un 3: morderse el labio.</li>
-          <li>Un 2: tirar un beso (se usa poco).</li>
+          <li>Se hacen rápido y cuando tu compañero te está mirando, para que el rival no las vea.</li>
+          <li>Con una mano buena, la seña que más le sirve a tu compañero es la de tu mejor carta.</li>
+          <li>De las cartas no se habla: todo va por señas.</li>
         </List>
         <p>Varían según la mesa: cada pareja acuerda las suyas. Mano a mano no hay señas: solo cara de póker.</p>
+        <Tip>Para practicarlas: Practicar → ¿Qué seña es?</Tip>
       </>
     ),
   },

@@ -1210,3 +1210,34 @@
   }
 }
 
+
+/* Señas del truco (components/truco/sena-face.tsx): cara quieta → seña → quieta, en bucle.
+   Con movimiento reducido queda fija en la seña. */
+.sena-part {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-duration: 2.6s;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+.sena-brows { animation-name: sena-brows; }
+.sena-wink { animation-name: sena-wink; }
+.sena-mouth-r { animation-name: sena-mouth-r; }
+.sena-mouth-l { animation-name: sena-mouth-l; }
+.sena-show { animation-name: sena-show; }
+.sena-hide { animation-name: sena-hide; }
+.sena-brows-still { transform: translateY(-6px); }
+.sena-wink-still { transform: scaleY(0.12); }
+.sena-mouth-r-still { transform: translateX(-8px) rotate(6deg); }
+.sena-mouth-l-still { transform: translateX(8px) rotate(-6deg); }
+.sena-show-still { opacity: 1; }
+.sena-hide-still { opacity: 0; }
+@keyframes sena-brows { 0%, 25%, 85%, 100% { transform: none; } 35%, 75% { transform: translateY(-6px); } }
+@keyframes sena-wink { 0%, 30%, 70%, 100% { transform: none; } 40%, 60% { transform: scaleY(0.12); } }
+@keyframes sena-mouth-r { 0%, 25%, 85%, 100% { transform: none; } 35%, 75% { transform: translateX(-8px) rotate(6deg); } }
+@keyframes sena-mouth-l { 0%, 25%, 85%, 100% { transform: none; } 35%, 75% { transform: translateX(8px) rotate(-6deg); } }
+@keyframes sena-show { 0%, 25%, 85%, 100% { opacity: 0; } 35%, 75% { opacity: 1; } }
+@keyframes sena-hide { 0%, 25%, 85%, 100% { opacity: 1; } 35%, 75% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sena-part { animation-delay: -1.4s; animation-play-state: paused; }
+}
