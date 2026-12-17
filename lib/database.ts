@@ -294,6 +294,7 @@ export async function getCasualMatches(): Promise<MatchWithPlayers[]> {
       m.player_count,
       m.is_casual,
       m.created_at,
+      EXISTS (SELECT 1 FROM online_tables o WHERE o.match_id = m.id) AS is_online,
       COALESCE(
         json_agg(
           json_build_object(

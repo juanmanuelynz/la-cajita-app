@@ -6,6 +6,8 @@ import {
   advance,
   askCajita,
   BOT_MS,
+  CHOOSE_MS,
+  chooseGame,
   finalResults,
   join,
   newOnlineState,
@@ -142,5 +144,74 @@ describe("Mesa online", () => {
     let b = advance(newOnlineState(config, ana, { level: "facil", count: 1 }, 0), 0, seededRng(9))
     b = requestClose(b)
     expect(finalResults(advance(b, 10 * TURN_MS, seededRng(9), seededRng(9)))).toBeNull()
+  })
+
+  it("se sortea el primero que reparte y después rota", () => {
+    const firsts = new Set<number>()
+    for (let seed = 1; seed <= 40; seed++) {
+      let s = advance(join(join(newOnlineState(config, ana, null, 0), beto), cami), 0, seededRng(seed))
+      firsts.add(s.table!.hand!.button)
+      const b = s.table!.hand!.button
+      while (!s.table!.hand!.result) s = passive(s, 1)
+      s = advance(s, 1 + NEXT_HAND_MS, seededRng(seed))
+      expect(s.table!.hand!.button).toBe((b + 1) % 3)
+    }
+    expect(firsts).toEqual(new Set([0, 1, 2]))
+  })
+
+  it("elige el que reparte: solo él, entre los juegos de la mesa; si no elige, se repite el anterior", () => {
+    const variants = [
+      { game: "holdem" as const, deck: "long" as const },
+      { game: "omaha" as const, deck: "long" as const },
+      { game: "manhattan" as const, deck: "long" as const },
+    ]
+    let s = newOnlineState({ ...config, variants }, ana, null, 0, "elige")
+    s = advance(join(s, beto), 0, seededRng(3))
+    // Todavía no hay mano: espera que elija el que reparte.
+    expect(s.table!.hand).toBeNull()
+    const v = viewFor(s, "ana", 0)
+    expect(v.choosing!.deadline).toBe(CHOOSE_MS)
+    const dealerId = s.table!.seats[v.choosing!.seat].id
+    const otherId = dealerId === "ana" ? "beto" : "ana"
+    expect(() => chooseGame(s, otherId, variants[1])).toThrow("reparte")
+    expect(() => chooseGame(s, dealerId, { game: "holdem", deck: "short" })).toThrow("no es de esta mesa")
+    s = advance(chooseGame(s, dealerId, variants[1]), 5_000, seededRng(3))
+    expect(s.table!.hand!.variant).toEqual(variants[1])
+    expect(s.table!.hand!.button).toBe(v.choosing!.seat)
+    expect(s.turnAt).toBe(5_000)
+    // Mano siguiente: el otro reparte y no elige a tiempo → Omaha otra vez.
+    while (!s.table!.hand!.result) s = passive(s, 6_000)
+    s = advance(s, 6_000 + NEXT_HAND_MS, seededRng(4))
+    expect(viewFor(s, "ana", 6_000 + NEXT_HAND_MS).choosing!.seat).toBe(1 - v.choosing!.seat)
+    s = advance(s, 6_000 + NEXT_HAND_MS + CHOOSE_MS, seededRng(4))
+    expect(s.table!.hand!.number).toBe(2)
+    expect(s.table!.hand!.variant).toEqual(variants[1])
+  })
+
+  it("elige el que reparte: un bot elige solo, sin esperar", () => {
+    const variants = [
+      { game: "holdem" as const, deck: "long" as const },
+      { game: "omaha" as const, deck: "long" as const },
+    ]
+    let s = newOnlineState({ ...config, variants }, ana, { level: "media", count: 3 }, 0, "elige")
+    let now = 0
+    const rng = seededRng(12)
+    const games = new Set<string>()
+    for (let step = 0; step < 3000 && (s.table?.hand?.number ?? 0) < 12; step++) {
+      s = advance(s, now, rng, rng)
+      const h = s.table?.hand
+      if (!h || h.result) {
+        const c = viewFor(s, "ana", now).choosing
+        if (c && s.table!.seats[c.seat].id === "ana") s = chooseGame(s, "ana", variants[0])
+        now += h ? NEXT_HAND_MS : 1
+        if (s.table!.seats[0].stack === 0 && s.table!.seats[0].pending === 0) s = askCajita(s, "ana")
+        continue
+      }
+      games.add(h.variant.game)
+      if (s.table!.seats[h.toAct!].id === "ana") s = passive(s, now)
+      else now += BOT_MS
+    }
+    expect(s.table!.hand!.number).toBeGreaterThanOrEqual(12)
+    expect(games).toEqual(new Set(["holdem", "omaha"]))
   })
 })

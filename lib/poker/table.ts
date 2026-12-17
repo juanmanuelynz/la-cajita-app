@@ -225,6 +225,21 @@ export function setAway(t: TableState, seat: number, away: boolean): TableState 
   return out
 }
 
+/**
+ * Quién reparte la mano siguiente: el próximo después del botón anterior que
+ * va a tener fichas (contando las cajitas pedidas) y no se saltea.
+ */
+export function nextDealer(t: TableState): number {
+  const n = t.seats.length
+  const plays = (i: number) => (t.seats[i].stack + t.seats[i].pending * t.config.cajita > 0) && !t.seats[i].away
+  let b = t.button
+  for (let k = 0; k < n; k++) {
+    b = nextSeat(b, n)
+    if (plays(b)) return b
+  }
+  throw new Error("No hay quién reparta")
+}
+
 /** Puede pedir otra cajita: le queda una cuarta parte de la cajita o menos (contando lo que tiene en juego). */
 export function canRequestCajita(t: TableState, seat: number): boolean {
   const s = t.seats[seat]
@@ -258,6 +273,8 @@ export function startHand(
   fixed?: { holes: Record<number, Card[]>; board: Card[] },
   /** Con luz: asientos que no entran a esta mano (no ponen luz ni reciben cartas). */
   sitOut: readonly number[] = [],
+  /** El juego de esta mano, si lo eligió el que reparte (tiene que ser uno de la mesa). */
+  chosen?: Variant,
 ): TableState {
   if (t.hand && !t.hand.result) throw new Error("La mano anterior no terminó")
   const out = clone(t)
@@ -271,7 +288,10 @@ export function startHand(
   if (live.length < 2) throw new Error("Hacen falta al menos 2 jugadores con fichas")
 
   const n = out.handsPlayed + 1
-  const variant = variantForHand(out, n)
+  if (chosen && !out.config.variants.some((v) => v.game === chosen.game && v.deck === chosen.deck)) {
+    throw new Error("Ese juego no es de esta mesa")
+  }
+  const variant = chosen ?? variantForHand(out, n)
   const holeCount = GAMES[variant.game].holeCount
   // Botón: el próximo con fichas después del anterior.
   let button = out.button

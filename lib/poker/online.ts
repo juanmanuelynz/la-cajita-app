@@ -27,6 +27,7 @@ import {
   legalActions,
   maxSeats,
   netResult,
+  nextDealer,
   requestCajita,
   setAway,
   startHand,
@@ -35,6 +36,7 @@ import {
   type TableConfig,
   type TableState,
 } from "./table"
+import type { Variant } from "./variants"
 
 /** Tiempo para hablar. */
 export const TURN_MS = 45_000
@@ -42,6 +44,8 @@ export const TURN_MS = 45_000
 export const BOT_MS = 1_200
 /** Pausa para ver cómo terminó la mano antes de repartir la siguiente. */
 export const NEXT_HAND_MS = 6_000
+/** Tiempo del que reparte para elegir el juego (si no, se repite el anterior). */
+export const CHOOSE_MS = 20_000
 /** Lugares de la mesa, contando los bots. */
 export const MAX_ONLINE_SEATS = 8
 
@@ -58,8 +62,27 @@ export interface BotThought {
   reason: string
 }
 
+/**
+ * Cómo se elige el juego de cada mano: fijo, se rota una vuelta de cada uno
+ * (los dos salen de `config.variants`) o lo elige el que reparte entre los de
+ * `config.variants`.
+ */
+export type GameMode = "fijo" | "rota" | "elige"
+
+/** El que reparte está eligiendo el juego de la mano `hand`. */
+export interface GameChoice {
+  hand: number
+  seat: number
+  /** Desde cuándo (ms). */
+  since: number
+  variant: Variant | null
+}
+
 export interface OnlineState {
   config: TableConfig
+  /** Sin el campo (mesas de antes): fijo o rota según `config.variants`. */
+  mode?: GameMode
+  choice?: GameChoice | null
   /** Jugador que creó la mesa: agrega bots y la cierra. */
   hostId: string
   /** null hasta que hay 2 sentados. */
@@ -88,9 +111,17 @@ export const isBotId = (id: string) => id.startsWith("bot:")
 const allPeople = (s: OnlineState): OnlinePerson[] => [...(s.table?.seats ?? []), ...s.joining]
 
 /** Mesa nueva con quien la crea sentado (y los bots que pidió). */
-export function newOnlineState(config: TableConfig, host: OnlinePerson, bots: { level: OnlineBotLevel; count: number } | null, now: number): OnlineState {
+export function newOnlineState(
+  config: TableConfig,
+  host: OnlinePerson,
+  bots: { level: OnlineBotLevel; count: number } | null,
+  now: number,
+  mode: GameMode = config.variants.length > 1 ? "rota" : "fijo",
+): OnlineState {
   let s: OnlineState = {
     config,
+    mode,
+    choice: null,
     hostId: host.id,
     table: null,
     joining: [host],
@@ -159,6 +190,17 @@ export function askCajita(s: OnlineState, playerId: string): OnlineState {
   const seat = seatOf(s, playerId)
   if (seat < 0) throw new Error("No estás sentado")
   return { ...s, table: requestCajita(s.table!, seat) }
+}
+
+const sameVariant = (a: Variant, b: Variant) => a.game === b.game && a.deck === b.deck
+
+/** El que reparte elige el juego de la mano siguiente. */
+export function chooseGame(s: OnlineState, playerId: string, variant: Variant): OnlineState {
+  const c = s.choice
+  if (!c || c.variant) throw new Error("No hay que elegir juego ahora")
+  if (s.table?.seats[c.seat]?.id !== playerId) throw new Error("Elige el que reparte")
+  if (!s.config.variants.some((v) => sameVariant(v, variant))) throw new Error("Ese juego no es de esta mesa")
+  return { ...s, choice: { ...c, variant: { game: variant.game, deck: variant.deck } } }
 }
 
 /** Cerrar: si hay una mano en curso, se cierra al terminarla. */
@@ -240,6 +282,8 @@ export function advance(s: OnlineState, now: number, rng: Rng = Math.random, bot
       if (!o.table) {
         if (o.joining.length < 2) break
         o.table = createTable(o.config, o.joining)
+        // Se sortea el primero que reparte; después rota mano a mano.
+        o.table.button = Math.floor(rng() * o.table.seats.length) - 1
       } else {
         for (const p of o.joining) o.table = addSeat(o.table, p, MAX_ONLINE_SEATS)
       }
@@ -255,11 +299,37 @@ export function advance(s: OnlineState, now: number, rng: Rng = Math.random, bot
       if (tt !== out.table) edit().table = tt
       break
     }
+    // Elige el que reparte: espera su elección (un bot elige al toque; si la
+    // persona no elige a tiempo, se repite el juego anterior).
+    let chosen: Variant | undefined
+    let begin = start
+    if (out.mode === "elige") {
+      const dealer = nextDealer(tt)
+      const hand = tt.handsPlayed + 1
+      let c = out.choice
+      if (!c || c.hand !== hand || c.seat !== dealer) {
+        const bot = isBotId(tt.seats[dealer].id)
+        const pick = bot ? out.config.variants[Math.floor(botRng() * out.config.variants.length)] : null
+        c = { hand, seat: dealer, since: start, variant: pick }
+        const o = edit()
+        o.table = tt
+        o.choice = c
+        tt = o.table
+      }
+      if (!c.variant && now < c.since + CHOOSE_MS) {
+        if (tt !== out.table) edit().table = tt
+        break
+      }
+      chosen = c.variant ?? tt.hand?.variant ?? out.config.variants[0]
+      // La mano arranca cuando eligió (o cuando se le acabó el tiempo).
+      begin = c.variant ? Math.max(start, now) : c.since + CHOOSE_MS
+    }
     const o = edit()
-    o.table = startHand(tt, rng)
+    o.table = startHand(tt, rng, undefined, [], chosen)
+    o.choice = null
     o.thoughts = []
-    o.turnAt = start
-    o.doneAt = o.table.hand!.result ? start : null
+    o.turnAt = begin
+    o.doneAt = o.table.hand!.result ? begin : null
   }
   return out
 }
@@ -290,6 +360,9 @@ export interface OnlineView {
   seatLimit: number
   /** Quiénes son bots (por asiento) y su nivel. */
   botLevels: Record<number, OnlineBotLevel>
+  mode: GameMode
+  /** El que reparte está eligiendo el juego: quién, hasta cuándo y entre cuáles. */
+  choosing: { seat: number; deadline: number; options: Variant[] } | null
 }
 
 /** La vista de `playerId` (o de alguien que mira sin sentarse). */
@@ -330,6 +403,11 @@ export function viewFor(s: OnlineState, playerId: string | null, now: number): O
     closed: s.closed,
     seatLimit: seatLimit(s.config),
     botLevels,
+    mode: s.mode ?? (s.config.variants.length > 1 ? "rota" : "fijo"),
+    choosing:
+      s.choice && !s.choice.variant && !running && !s.closed
+        ? { seat: s.choice.seat, deadline: s.choice.since + CHOOSE_MS, options: s.config.variants }
+        : null,
   }
 }
 

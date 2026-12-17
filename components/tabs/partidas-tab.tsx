@@ -18,7 +18,7 @@ import {
 import { ActiveMatchCard } from "@/components/active-match-card"
 import { ChipSpinner } from "@/components/poker-chip"
 import { HoleCards } from "@/components/hole-cards"
-import { CasualBadge } from "@/components/casual-badge"
+import { CasualBadge, OnlineBadge } from "@/components/casual-badge"
 import { formatAmount, formatDate } from "@/lib/formatters"
 import type { ActiveMatch, MatchWithPlayers } from "@/lib/types"
 import { OnlineLobby } from "@/components/online/online-table"
@@ -102,6 +102,7 @@ export function PartidasTab({
               <div className="flex items-center gap-2">
                 <span className="text-lg font-semibold">{formatDate(match.date)}</span>
                 {match.is_casual && <CasualBadge />}
+                {match.is_online && <OnlineBadge />}
               </div>
               <div className="text-sm text-muted-foreground">
                 {match.player_count} jugadores - ${formatAmount(match.total_money)}

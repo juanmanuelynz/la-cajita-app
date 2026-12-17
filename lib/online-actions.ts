@@ -20,6 +20,7 @@ import { getSession } from "./session"
 import {
   addBot,
   advance,
+  chooseGame,
   askCajita,
   finalResults,
   join,
@@ -45,17 +46,21 @@ const DateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const LevelSchema = z.enum(["facil", "media", "dificil"])
 const Money = (max: number) => z.number().int().positive().max(max).multipleOf(DEFAULT_CONFIG.chip)
 
+const VariantSchema = z.object({ game: z.enum(["holdem", "omaha", "manhattan"]), deck: z.enum(["long", "short"]) })
+
+/** Una mesa sin cambios en tantas horas se cierra sola (se anota igual, si corresponde). */
+const ABANDONED_HOURS = 12
+
 const CreateSchema = z.object({
+  /** Fijo, se rota, o elige el que reparte (entre `variants`). */
+  mode: z.enum(["fijo", "rota", "elige"]),
   structure: z.enum(["luz", "ciegas"]),
   luz: Money(100_000),
   small: Money(100_000),
   big: Money(200_000),
   cajita: Money(10_000_000),
   /** Uno (fijo) o varios (se rota una vuelta de cada uno). */
-  variants: z
-    .array(z.object({ game: z.enum(["holdem", "omaha", "manhattan"]), deck: z.enum(["long", "short"]) }))
-    .min(1)
-    .max(6),
+  variants: z.array(VariantSchema).min(1).max(6),
   bots: z.object({ level: LevelSchema, count: z.number().int().min(0).max(7) }).nullable(),
 })
 export type CreateOnlineTableInput = z.infer<typeof CreateSchema>
@@ -72,6 +77,8 @@ export interface OnlineResult {
   view: OnlineView
   /** Si se anotó como suelta al cerrar. */
   matchId: string | null
+  /** Al crear: ya tenías una mesa abierta y es esta. */
+  existing?: boolean
 }
 
 export interface OnlineTableSummary {
@@ -86,6 +93,8 @@ export interface OnlineTableSummary {
   cajita: number
   /** Estás sentado (o por sentarte). */
   mine: boolean
+  /** La creaste vos. */
+  hosted: boolean
   createdAt: string
 }
 
@@ -172,34 +181,64 @@ async function withTable(
 export async function listOnlineTables(): Promise<OnlineTableSummary[]> {
   const session = await getSession()
   const rows = (await sql`
-    SELECT t.id, t.state, t.created_at, p.name AS host_name
+    SELECT t.id, t.state, t.created_at, t.created_by, p.name AS host_name,
+      t.updated_at < NOW() - make_interval(hours => ${ABANDONED_HOURS}) AS abandoned,
+      to_char(t.updated_at, 'YYYY-MM-DD') AS last_day
     FROM online_tables t LEFT JOIN players p ON p.id = t.created_by
     WHERE t.is_open ORDER BY t.created_at DESC LIMIT 20
-  `) as { id: string; state: OnlineState; created_at: string; host_name: string | null }[]
-  return rows
-    .filter((r) => !r.state.closed)
-    .map((r) => {
-      const s = r.state
-      const people = [...(s.table?.seats.filter((x) => !x.away) ?? []), ...s.joining]
-      const c = s.config
-      return {
-        id: r.id,
-        hostName: r.host_name ?? "—",
-        people: people.filter((p) => !p.id.startsWith("bot:")).map((p) => p.name),
-        bots: people.filter((p) => p.id.startsWith("bot:")).length,
-        seatLimit: seatLimit(c),
-        games: c.variants.map((v) => `${GAMES[v.game].name} ${v.deck === "short" ? "Short" : "Long"}`).join(" · "),
-        structure: c.structure === "luz" ? `Luz $${c.luz}` : `Ciegas $${c.blinds.small}/$${c.blinds.big}`,
-        cajita: c.cajita,
-        mine: people.some((p) => p.id === session.playerId),
-        createdAt: r.created_at,
-      }
-    })
+  `) as {
+    id: string
+    state: OnlineState
+    created_at: string
+    created_by: string | null
+    host_name: string | null
+    abandoned: boolean
+    last_day: string
+  }[]
+  // Las abandonadas (nadie hizo nada en ABANDONED_HOURS) se cierran: si no
+  // hubo bots se anotan como suelta, con la fecha del último movimiento.
+  const open = []
+  for (const r of rows) {
+    if (r.state.closed) continue
+    if (r.abandoned) {
+      await withTable(r.id, null, (s) => requestClose(s, r.last_day)).catch(() => {})
+      continue
+    }
+    open.push(r)
+  }
+  return open.map((r) => {
+    const s = r.state
+    const people = [...(s.table?.seats.filter((x) => !x.away) ?? []), ...s.joining]
+    const c = s.config
+    return {
+      id: r.id,
+      hostName: r.host_name ?? "—",
+      people: people.filter((p) => !p.id.startsWith("bot:")).map((p) => p.name),
+      bots: people.filter((p) => p.id.startsWith("bot:")).length,
+      seatLimit: seatLimit(c),
+      games:
+        (s.mode === "elige" ? "Elige el que reparte: " : "") +
+        c.variants.map((v) => `${GAMES[v.game].name} ${v.deck === "short" ? "Short" : "Long"}`).join(" · "),
+      structure: c.structure === "luz" ? `Luz $${c.luz}` : `Ciegas $${c.blinds.small}/$${c.blinds.big}`,
+      cajita: c.cajita,
+      mine: people.some((p) => p.id === session.playerId),
+      hosted: r.created_by === session.playerId,
+      createdAt: r.created_at,
+    }
+  })
 }
 
 export async function createOnlineTable(input: CreateOnlineTableInput): Promise<OnlineResult> {
   const v = CreateSchema.parse(input)
   const host = await me()
+  // Una mesa abierta por persona: si ya tenés una, volvés a esa.
+  const mineOpen = (await sql`
+    SELECT id FROM online_tables WHERE created_by = ${host.id} AND is_open ORDER BY created_at DESC
+  `) as { id: string }[]
+  for (const r of mineOpen) {
+    const res = await withTable(r.id, host)
+    if (!res.view.closed) return { ...res, existing: true }
+  }
   const config: TableConfig = {
     ...DEFAULT_CONFIG,
     structure: v.structure,
@@ -210,7 +249,7 @@ export async function createOnlineTable(input: CreateOnlineTableInput): Promise<
   }
   if (v.structure === "ciegas" && v.big < v.small) throw new Error("La grande no puede ser menor que la chica")
   const now = Date.now()
-  const state = newOnlineState(config, host, v.bots && v.bots.count > 0 ? v.bots : null, now)
+  const state = newOnlineState(config, host, v.bots && v.bots.count > 0 ? v.bots : null, now, v.mode)
   const id = randomUUID()
   await sql`INSERT INTO online_tables (id, created_by, state) VALUES (${id}, ${host.id}, ${JSON.stringify(state)}::jsonb)`
   return withTable(id, host)
@@ -244,6 +283,13 @@ export async function onlineAct(id: string, action: Action, at: { hand: number; 
   const a = ActionSchema.parse(action) as Action
   const pos = AtSchema.parse(at)
   return withTable(id, p, (s, now) => playerAct(s, p.id, a, pos, now))
+}
+
+/** El que reparte elige el juego de la mano (mesas "elige el que reparte"). */
+export async function onlineChooseGame(id: string, variant: { game: "holdem" | "omaha" | "manhattan"; deck: "long" | "short" }): Promise<OnlineResult> {
+  const p = await me()
+  const v = VariantSchema.parse(variant)
+  return withTable(id, p, (s) => chooseGame(s, p.id, v))
 }
 
 function assertHost(s: OnlineState, p: { id: string; admin: boolean }) {

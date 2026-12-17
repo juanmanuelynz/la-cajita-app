@@ -47,7 +47,7 @@ const isNetwork = (e: unknown) => e instanceof TypeError
 // ── Lista y armado ──────────────────────────────────────────────────────────
 
 interface Setup {
-  mode: "fijo" | "rota"
+  mode: "fijo" | "rota" | "elige"
   game: GameId
   deck: DeckType
   structure: Structure
@@ -92,6 +92,7 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (id: string) => void; 
     setError(null)
     try {
       const r = await online.createOnlineTable({
+        mode: s.mode,
         structure: s.structure,
         luz: s.luz,
         small: s.small,
@@ -116,12 +117,17 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (id: string) => void; 
           options={[
             { id: "fijo", label: "Fijo" },
             { id: "rota", label: "Se rota" },
+            { id: "elige", label: "Elige el que reparte" },
           ]}
         />
         {s.mode === "fijo" ? (
           <Choice value={s.game} onChange={(game) => set({ game })} options={GAME_IDS.map((id) => ({ id, label: GAMES[id].name }))} />
-        ) : (
+        ) : s.mode === "rota" ? (
           <p className="px-1 text-xs text-muted-foreground">Una vuelta de cada uno: Hold&apos;em, Omaha y Manhattan.</p>
+        ) : (
+          <p className="px-1 text-xs text-muted-foreground">
+            Antes de cada mano, el que reparte elige Hold&apos;em, Omaha o Manhattan (si no elige en 20 segundos, se repite el anterior).
+          </p>
         )}
         <Choice
           value={s.deck}
@@ -254,9 +260,14 @@ export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
           ))}
         </div>
       )}
-      <Button className="h-12 w-full font-bold" onClick={() => setCreating(true)}>
-        <Globe className="mr-2 h-4 w-4" /> Crear mesa
-      </Button>
+      {tables?.some((t) => t.hosted) ? (
+        <p className="text-center text-xs text-muted-foreground">Ya tenés una mesa abierta: cerrala para crear otra.</p>
+      ) : (
+        <Button className="h-12 w-full font-bold" onClick={() => setCreating(true)}>
+          <Globe className="mr-2 h-4 w-4" /> Crear mesa
+        </Button>
+      )}
+      <p className="text-center text-xs text-muted-foreground">Una mesa sin movimiento por 12 horas se cierra sola.</p>
     </div>
   )
 }
@@ -418,6 +429,31 @@ export function OnlineTableScreen({ id, onExit }: { id: string; onExit: () => vo
             </Button>
           </CardContent>
         </Card>
+      ) : v.choosing ? (
+        <div className="space-y-3 rounded-2xl border p-4 text-center">
+          {v.choosing.seat === me ? (
+            <>
+              <p className="font-semibold">Repartís vos: ¿qué se juega?</p>
+              <div className="grid gap-2">
+                {v.choosing.options.map((o) => (
+                  <Button
+                    key={`${o.game}:${o.deck}`}
+                    className="h-11 font-bold"
+                    disabled={busy}
+                    onClick={() => run(() => online.onlineChooseGame(id, o))}
+                  >
+                    {variantLabel(o)}
+                  </Button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">Te quedan {secondsLeft(v.choosing.deadline)} s (si no, se repite el anterior)</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Reparte <b className="text-foreground">{t!.seats[v.choosing.seat].name}</b> y está eligiendo el juego… {secondsLeft(v.choosing.deadline)} s
+            </p>
+          )}
+        </div>
       ) : !h ? (
         <div className="space-y-2 rounded-2xl border border-dashed p-4 text-center text-sm text-muted-foreground">
           <ChipSpinner />

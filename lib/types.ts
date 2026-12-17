@@ -16,6 +16,8 @@ export interface Match {
   player_count: number
   /** Partida suelta: no suma puntos ni cuenta para el ranking/estadísticas. */
   is_casual?: boolean
+  /** Suelta jugada en la mesa online (solo en getCasualMatches). */
+  is_online?: boolean
   created_at: string
 }
 

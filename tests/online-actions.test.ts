@@ -7,7 +7,7 @@ import * as actions from "../lib/online-actions"
 import { NEXT_HAND_MS } from "../lib/poker/online"
 import { legalActions } from "../lib/poker/table"
 
-type Row = { id: string; created_by: string; state: unknown; version: number; is_open: boolean; match_id: string | null; created_at: string }
+type Row = { id: string; created_by: string; state: unknown; version: number; is_open: boolean; match_id: string | null; created_at: string; updated_at: string }
 const db = vi.hoisted(() => ({
   tables: new Map<string, Row>(),
   players: new Map<string, string>([
@@ -34,7 +34,8 @@ vi.mock("../lib/sql", () => ({
     }
     if (q.startsWith("INSERT INTO online_tables")) {
       const [id, by, state] = values as [string, string, string]
-      db.tables.set(id, { id, created_by: by, state: JSON.parse(state), version: 0, is_open: true, match_id: null, created_at: new Date().toISOString() })
+      const at = new Date(Date.now()).toISOString()
+      db.tables.set(id, { id, created_by: by, state: JSON.parse(state), version: 0, is_open: true, match_id: null, created_at: at, updated_at: at })
       return []
     }
     if (q.startsWith("UPDATE online_tables SET state")) {
@@ -47,6 +48,7 @@ vi.mock("../lib/sql", () => ({
       if (r.version !== version) return []
       r.state = JSON.parse(state)
       r.version++
+      r.updated_at = new Date(Date.now()).toISOString()
       return [{ version: r.version }]
     }
     if (q.startsWith("UPDATE online_tables SET is_open = FALSE")) {
@@ -59,7 +61,16 @@ vi.mock("../lib/sql", () => ({
     if (q.startsWith("SELECT t.id, t.state")) {
       return [...db.tables.values()]
         .filter((r) => r.is_open)
-        .map((r) => ({ id: r.id, state: structuredClone(r.state), created_at: r.created_at, host_name: db.players.get(r.created_by) ?? null }))
+        .map((r) => ({
+          ...r,
+          state: structuredClone(r.state),
+          host_name: db.players.get(r.created_by) ?? null,
+          abandoned: Date.now() - Date.parse(r.updated_at) > (values[0] as number) * 3600_000,
+          last_day: r.updated_at.slice(0, 10),
+        }))
+    }
+    if (q.startsWith("SELECT id FROM online_tables WHERE created_by")) {
+      return [...db.tables.values()].filter((r) => r.is_open && r.created_by === values[0]).map((r) => ({ id: r.id }))
     }
     throw new Error(`Consulta no prevista en el test: ${q}`)
   },
@@ -82,7 +93,7 @@ const as = (playerId: string | null, role = "player") => {
 }
 
 
-const base = { structure: "luz" as const, luz: 100, small: 100, big: 200, cajita: 2000, variants: [{ game: "holdem" as const, deck: "long" as const }] }
+const base = { mode: "fijo" as const, structure: "luz" as const, luz: 100, small: 100, big: 200, cajita: 2000, variants: [{ game: "holdem" as const, deck: "long" as const }] }
 
 /** Que hable quien le toca, pasando o pagando. */
 async function playOut(id: string) {
@@ -160,7 +171,7 @@ describe("Mesa online: acciones del servidor", () => {
     as(ANA)
     const { id } = await actions.createOnlineTable({ ...base, bots: { level: "facil", count: 1 } })
     const list = await actions.listOnlineTables()
-    expect(list[0]).toMatchObject({ hostName: "Ana", people: ["Ana"], bots: 1, mine: true })
+    expect(list[0]).toMatchObject({ hostName: "Ana", people: ["Ana"], bots: 1, mine: true, hosted: true })
     as(BETO)
     await actions.onlineJoin(id)
     await expect(actions.onlineAddBot(id, "media")).rejects.toThrow("creó la mesa")
@@ -192,5 +203,50 @@ describe("Mesa online: acciones del servidor", () => {
     await expect(actions.createOnlineTable({ ...base, luz: 150, bots: null })).rejects.toThrow()
     await expect(actions.createOnlineTable({ ...base, variants: [], bots: null })).rejects.toThrow()
     await expect(actions.onlineAct("no-es-id", { type: "check" }, { hand: 1, log: 0 })).rejects.toThrow()
+  })
+
+  it("una mesa abierta por persona: crear otra te devuelve la tuya", async () => {
+    as(ANA)
+    const first = await actions.createOnlineTable({ ...base, bots: null })
+    const again = await actions.createOnlineTable({ ...base, bots: null })
+    expect(again.id).toBe(first.id)
+    expect(again.existing).toBe(true)
+    expect(db.tables.size).toBe(1)
+    // Otra persona sí puede crear la suya.
+    as(BETO)
+    expect((await actions.createOnlineTable({ ...base, bots: null })).id).not.toBe(first.id)
+  })
+
+  it("una mesa abandonada 12 horas se cierra sola y se anota", async () => {
+    as(ANA)
+    const { id } = await actions.createOnlineTable({ ...base, bots: null })
+    as(BETO)
+    await actions.onlineJoin(id)
+    await playOut(id)
+    expect(await actions.listOnlineTables()).toHaveLength(1)
+    vi.useFakeTimers({ now: Date.now() + 13 * 60 * 60 * 1000, toFake: ["Date"] })
+    expect(await actions.listOnlineTables()).toEqual([])
+    expect(db.tables.get(id)!.is_open).toBe(false)
+    expect(db.matches).toHaveLength(1)
+  })
+
+  it("elige el que reparte: elige con onlineChooseGame", async () => {
+    as(ANA)
+    const variants = [
+      { game: "holdem" as const, deck: "long" as const },
+      { game: "omaha" as const, deck: "long" as const },
+    ]
+    const { id } = await actions.createOnlineTable({ ...base, mode: "elige", variants, bots: null })
+    as(BETO)
+    const r = await actions.onlineJoin(id)
+    const c = r.view.choosing!
+    expect(c.options).toEqual(variants)
+    const dealer = r.view.table!.seats[c.seat].id
+    as(dealer === ANA ? BETO : ANA)
+    await expect(actions.onlineChooseGame(id, variants[1])).rejects.toThrow("reparte")
+    as(dealer)
+    const after = await actions.onlineChooseGame(id, variants[1])
+    expect(after.view.table!.hand!.variant).toEqual(variants[1])
+    expect(after.view.choosing).toBeNull()
   })
 })

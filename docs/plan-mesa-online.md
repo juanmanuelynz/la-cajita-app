@@ -43,16 +43,24 @@ Decisiones chicas tomadas al hacerlo (se pueden cambiar):
 - El aviso y el puntito verde de "Online" se actualizan al abrir Partidas o al
   volver a la app (no cada tanto, para no despertar la base).
 
+Agregado el 17/12/2026, a pedido:
+
+- **Quién reparte:** el primero se sortea y después rota mano a mano.
+- **Elige el que reparte** (tercer modo de juego): antes de cada mano el que
+  reparte elige Hold'em, Omaha o Manhattan (con el mazo que se eligió al crear
+  la mesa). Tiene 20 segundos (`CHOOSE_MS`); si no elige, se repite el juego
+  anterior. Un bot que reparte elige al azar.
+- **Etiqueta "Online"** en la lista de Sueltas para las que salieron de la mesa
+  online (`online_tables.match_id`).
+- **Mesas abandonadas:** cada persona puede tener una sola mesa abierta (si
+  toca "Crear mesa" teniendo una, vuelve a esa), y una mesa sin ningún cambio
+  en 12 horas se cierra sola la próxima vez que alguien mira la lista (si no
+  hubo bots se anota como suelta, con la fecha del último movimiento).
+
 **Pendiente:**
 
-- **Elige el que reparte** (el tercer modo de juego): por ahora hay fijo o se
-  rota.
-- La etiqueta **"Online"** en la lista de Sueltas (hoy la suelta se anota igual
-  que una cargada a mano).
 - Ver en el panel de Neon cuántas horas de base usa la app antes de jugar
   seguido (ver Riesgos).
-- Mesas que quedan abiertas y nadie cierra: solo las cierra quien las creó (o
-  el admin).
 
 ## Decisiones
 
@@ -99,6 +107,7 @@ termina en una suelta, **los tres pueden crear mesas y jugar**.
   que ya están en el evaluador de Entrenar (`lib/poker/evaluator.ts`).
   Manhattan se juega como Omaha (flop, turn y river), con 5 cartas propias de
   las que se usan 2 o 3.
+- **Quién reparte:** el primero se sortea; después rota mano a mano.
 - **Quién elige el juego:** al crear la mesa se elige uno de tres modos:
   - **fijo** toda la noche, con juego y mazo elegidos al crearla;
   - **se rota**, una ronda de cada juego;
