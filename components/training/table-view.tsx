@@ -333,7 +333,8 @@ export function RingTable({
         const folded = s.action?.kind === "fold"
         const bettor = s.action?.kind === "bet"
         // La ficha va del lado del centro: arriba en los lugares de abajo (y en el tuyo), abajo en el resto.
-        const lower = s.hero || (layout ? layout.seats[i].y > (layout.center?.y ?? layout.felt.y) : false)
+        // (La medición puede ser de antes de que se sentara alguien más: mesa online.)
+        const lower = s.hero || (layout?.seats[i] ? layout.seats[i].y > (layout.center?.y ?? layout.felt.y) : false)
         const chip = anyChip && (
           <BetChip
             amount={s.chip === true ? undefined : s.chip}

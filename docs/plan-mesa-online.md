@@ -10,12 +10,49 @@ ajustado el 17/12/2026.
 
 ## Estado (17/12/2026)
 
+**La etapa 1 está hecha** (falta probarla entre el grupo con la base de verdad):
+
 | Paso | Estado |
 |---|---|
-| 0. PIN personal y roles | **Hecho** el 10/12/2026, distinto a lo que decía este plan: el admin genera el PIN en Usuarios (no hay código de un solo uso) y el admin es `ADMIN_PLAYER` (ver `CLAUDE.md`, "Auth") |
-| 1. Motor de la mano | **Hecho** (`lib/poker/table.ts`, lo usa la Mesa de práctica). El 17/12/2026 se le sumó sentarse (`addSeat`) y levantarse o saltearse manos (`setAway`) entre manos |
-| 4. Bots | **Hechos** (`lib/poker/bot.ts`), con niveles; mucho más que lo que pedía este plan |
-| 2, 3, 5, 6 | Falta: base de datos, acciones del servidor, pantalla y cierre |
+| 0. PIN personal y roles | Hecho el 10/12/2026, distinto a lo que decía este plan: el admin genera el PIN en Usuarios (no hay código de un solo uso) y el admin es `ADMIN_PLAYER` (ver `CLAUDE.md`, "Auth") |
+| 1. Motor de la mano | `lib/poker/table.ts` (el de la Mesa de práctica), más sentarse (`addSeat`) y levantarse o saltearse manos (`setAway`) entre manos |
+| 2. Base de datos | `online_tables` (`scripts/21-online-tables.sql` y `migrate.mjs`) |
+| 3. Acciones del servidor | `lib/online-actions.ts`; la lógica pura de la mesa compartida en `lib/poker/online.ts` |
+| 4. Bots | Los de la Mesa de práctica (`lib/poker/bot.ts`), jugando en el servidor |
+| 5. Pantalla | `components/online/online-table.tsx`: Partidas → Online (lista y "Crear mesa"), aviso arriba de Partida y la mesa a pantalla completa |
+| 6. Cierre | Sin bots se anota como suelta con `createMatch` |
+
+Cómo funciona por dentro: no hay un proceso que corra solo en el servidor. La
+mesa avanza cada vez que alguien la consulta (cada celular pregunta cada 1,5
+segundos): juegan los bots que les toca (uno cada 1,2 s), al que se le acabaron
+los 45 segundos se lo hace pasar o irse, y 6 segundos después de terminar una
+mano se reparte la siguiente. Se graba solo si nadie cambió la mesa en el medio
+(`version`). Probado con tests (`tests/online.test.ts`,
+`tests/online-actions.test.ts`) y en el navegador con dos jugadores contra un
+Postgres local.
+
+Decisiones chicas tomadas al hacerlo (se pueden cambiar):
+
+- **Al que no contesta a tiempo**, además de pasar o irse, se lo deja
+  "salteándose" (como si hubiera tocado "Me salteo") hasta que toque "Vuelvo":
+  así, si se le cortó la señal, la mesa no espera 45 segundos en cada mano.
+- **Una mesa con solo bots no reparte**: hace falta al menos una persona que no
+  se esté salteando.
+- **Al cerrar**, los que estaban por sentarse y no llegaron a jugar no se
+  anotan. Se anota con la fecha del celular de quien la cerró.
+- El aviso y el puntito verde de "Online" se actualizan al abrir Partidas o al
+  volver a la app (no cada tanto, para no despertar la base).
+
+**Pendiente:**
+
+- **Elige el que reparte** (el tercer modo de juego): por ahora hay fijo o se
+  rota.
+- La etiqueta **"Online"** en la lista de Sueltas (hoy la suelta se anota igual
+  que una cargada a mano).
+- Ver en el panel de Neon cuántas horas de base usa la app antes de jugar
+  seguido (ver Riesgos).
+- Mesas que quedan abiertas y nadie cierra: solo las cierra quien las creó (o
+  el admin).
 
 ## Decisiones
 

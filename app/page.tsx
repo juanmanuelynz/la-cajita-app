@@ -68,6 +68,7 @@ import {
 } from "@/lib/offline"
 import { isNetworkError, syncLocalMatches } from "@/lib/offline-send"
 import { ActiveMatchEditor, type EditorExit } from "@/components/active-match-editor"
+import { OnlineTableScreen } from "@/components/online/online-table"
 import { useBackToClose } from "@/hooks/use-back-to-close"
 import { sortPlayerStats, type SortBy } from "@/lib/stats"
 import type { RankingScope } from "@/components/tabs/ranking-tab"
@@ -513,6 +514,10 @@ function LaCajitaPoker() {
 
   // La partida en vivo se abre adentro de la app (sin navegar, así anda sin señal).
   const [openMatchId, setOpenMatchId] = useState<string | null>(null)
+  /** Mesa online abierta a pantalla completa. */
+  const [openOnlineId, setOpenOnlineId] = useState<string | null>(null)
+  const closeOnline = useCallback(() => setOpenOnlineId(null), [])
+  useBackToClose(openOnlineId !== null, closeOnline, "mesa-online")
   const [notice, setNotice] = useState<string | null>(null)
   const closeEditor = useCallback(() => setOpenMatchId(null), [])
   useBackToClose(openMatchId !== null, closeEditor, "partida-en-vivo")
@@ -798,6 +803,7 @@ function LaCajitaPoker() {
         onDeleteActive={setActiveMatchToDelete}
         onConfirmDeleteMatch={isAdmin ? confirmDeleteMatch : undefined}
         onShowSummary={setSummaryMatchId}
+        onOpenOnline={setOpenOnlineId}
         header={
           isGuest ? (
             <div className="space-y-0.5 text-center">
@@ -1000,6 +1006,20 @@ function LaCajitaPoker() {
       {openMatchId && (
         <div className="fixed inset-0 z-[60] overflow-y-auto bg-background">
           <ActiveMatchEditor key={openMatchId} matchId={openMatchId} onExit={onEditorExit} />
+        </div>
+      )}
+
+      {/* Mesa online: pantalla completa encima de la app. */}
+      {openOnlineId && (
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-background">
+          <OnlineTableScreen
+            key={openOnlineId}
+            id={openOnlineId}
+            onExit={() => {
+              setOpenOnlineId(null)
+              refreshData()
+            }}
+          />
         </div>
       )}
 

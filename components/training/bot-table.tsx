@@ -102,7 +102,7 @@ const variantsOf = (s: Setup): Variant[] =>
 /** Bots que entran en la mesa con ese armado (el juego más justo manda). */
 const maxBots = (s: Setup) => Math.min(...variantsOf(s).map((v) => maxSeats(v))) - 1
 
-const variantLabel = (v: Variant) => `${GAMES[v.game].name} ${v.deck === "short" ? "Short" : "Long"}`
+export const variantLabel = (v: Variant) => `${GAMES[v.game].name} ${v.deck === "short" ? "Short" : "Long"}`
 
 function load<T>(key: string): T | null {
   try {
@@ -128,7 +128,7 @@ function save(key: string, value: unknown) {
 
 // ── Armado ────────────────────────────────────────────────────────────────
 
-function Choice<T extends string | number>({
+export function Choice<T extends string | number>({
   value,
   options,
   onChange,
@@ -156,7 +156,7 @@ function Choice<T extends string | number>({
   )
 }
 
-function Stepper({
+export function Stepper({
   label,
   value,
   step,
@@ -205,7 +205,7 @@ function Stepper({
   )
 }
 
-function Field({ title, children }: { title: string; children: ReactNode }) {
+export function Field({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-2">
       <h3 className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
@@ -399,20 +399,21 @@ function actionText(t: TableState, seat: number): RingSeat["action"] | undefined
   }
 }
 
-function seatsFor(t: TableState, heroName: string): RingSeat[] {
+/** Los lugares para RingTable. `hero`: tu asiento (-1 si mirás sin jugar). */
+export function seatsFor(t: TableState, heroName: string, hero: number = HERO): RingSeat[] {
   const h = t.hand!
   const r = h.result
   const winning = winningCards(h)
   return t.seats.map((s, i) => {
     const p = h.players.find((x) => x.seat === i)
-    const shown = i === HERO || (!!r && r.showdown && !!p && !p.folded)
+    const shown = (i === hero && !!p?.hole.length) || (!!r && r.showdown && !!p && !p.folded)
     // Lo ganado de verdad (sin lo que le devuelven porque nadie lo pagó).
     const won = r?.pots.filter((pot) => pot.winners.includes(i) && (pot.eligible.length > 1 || !r.showdown)).reduce((sum, pot) => sum + pot.amount / pot.winners.length, 0)
-    const name = i === HERO ? heroName : s.name
+    const name = i === hero ? heroName : s.name
     return {
       key: s.id,
-      label: i === HERO ? pesos(s.stack) : `${name} · ${pesos(s.stack)}`,
-      hero: i === HERO,
+      label: i === hero ? pesos(s.stack) : `${name} · ${pesos(s.stack)}`,
+      hero: i === hero,
       cards: p && shown ? p.hole : undefined,
       used: winning?.hole[i],
       action: r && won ? { kind: "bet", text: `Gana ${pesos(won)}` } : actionText(t, i),
@@ -441,7 +442,7 @@ function quickSizes(t: TableState): { label: string; to: number }[] {
   return out
 }
 
-function ActionBar({ t, onAct }: { t: TableState; onAct: (a: Action) => void }) {
+export function ActionBar({ t, onAct }: { t: TableState; onAct: (a: Action) => void }) {
   const l = legalActions(t)!
   const sizes = quickSizes(t)
   // Arranca en "½ pozo" (se vuelve a montar en cada jugada: ver la key en BotTable).
@@ -509,6 +510,58 @@ function ActionBar({ t, onAct }: { t: TableState; onAct: (a: Action) => void }) 
         </Button>
       </div>
     </div>
+  )
+}
+
+/** Cómo se repartieron los pozos al terminar la mano. */
+export function PotsResult({ t, name }: { t: TableState; name: (seat: number) => string }) {
+  const r = t.hand!.result!
+  return (
+    <>
+      {r.pots.map((pot, k) => {
+        // Un "pozo" con un solo candidato es lo que apostó de más y nadie pagó: se le devuelve.
+        if (pot.eligible.length === 1 && r.showdown) {
+          return (
+            <div key={k} className="flex justify-between text-muted-foreground">
+              <span>
+                A <b className="text-foreground">{name(pot.eligible[0])}</b> le vuelven lo que nadie pagó
+              </span>
+              <span className="tabular-nums">{pesos(pot.amount)}</span>
+            </div>
+          )
+        }
+        const contested = r.pots.filter((p) => p.eligible.length > 1)
+        const title = contested.length > 1 ? (contested.indexOf(pot) === 0 ? "Pozo principal" : "Pozo aparte") : null
+        return (
+          <div key={k} className="space-y-0.5">
+            {title && (
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                {title} · {pesos(pot.amount)}
+              </div>
+            )}
+            {pot.winners.map((w, j) => (
+              <div key={w} className="flex justify-between">
+                <span>
+                  <b>{name(w)}</b>
+                  {r.showdown && r.handNames[w] ? ` · ${r.handNames[w]}` : ""}
+                </span>
+                {pot.winners.length === 1 ? (
+                  <span className="font-semibold text-emerald-500">+{pesos(pot.amount)}</span>
+                ) : (
+                  j === 0 && <span className="text-xs font-semibold text-emerald-500">reparten {pesos(pot.amount)}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        )
+      })}
+      {r.pots.filter((p) => p.eligible.length > 1).length > 1 && (
+        <div className="text-xs text-muted-foreground">
+          Hubo pozo aparte: el que fue all-in con menos fichas solo juega por lo que puso.
+        </div>
+      )}
+      {!r.showdown && <div className="text-xs text-muted-foreground">Se fueron todos: gana sin mostrar.</div>}
+    </>
   )
 }
 
@@ -804,50 +857,7 @@ export function BotTable({
 
       {r ? (
         <div className="space-y-2 rounded-2xl border bg-card p-3 text-sm">
-          {r.pots.map((pot, k) => {
-            const name = (seat: number) => (seat === HERO ? heroName : table.seats[seat].name)
-            // Un "pozo" con un solo candidato es lo que apostó de más y nadie pagó: se le devuelve.
-            if (pot.eligible.length === 1 && r.showdown) {
-              return (
-                <div key={k} className="flex justify-between text-muted-foreground">
-                  <span>
-                    A <b className="text-foreground">{name(pot.eligible[0])}</b> le vuelven lo que nadie pagó
-                  </span>
-                  <span className="tabular-nums">{pesos(pot.amount)}</span>
-                </div>
-              )
-            }
-            const contested = r.pots.filter((p) => p.eligible.length > 1)
-            const title = contested.length > 1 ? (contested.indexOf(pot) === 0 ? "Pozo principal" : "Pozo aparte") : null
-            return (
-              <div key={k} className="space-y-0.5">
-                {title && (
-                  <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                    {title} · {pesos(pot.amount)}
-                  </div>
-                )}
-                {pot.winners.map((w, j) => (
-                  <div key={w} className="flex justify-between">
-                    <span>
-                      <b>{name(w)}</b>
-                      {r.showdown && r.handNames[w] ? ` · ${r.handNames[w]}` : ""}
-                    </span>
-                    {pot.winners.length === 1 ? (
-                      <span className="font-semibold text-emerald-500">+{pesos(pot.amount)}</span>
-                    ) : (
-                      j === 0 && <span className="text-xs font-semibold text-emerald-500">reparten {pesos(pot.amount)}</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )
-          })}
-          {r.pots.filter((p) => p.eligible.length > 1).length > 1 && (
-            <div className="text-xs text-muted-foreground">
-              Hubo pozo aparte: el que fue all-in con menos fichas solo juega por lo que puso.
-            </div>
-          )}
-          {!r.showdown && <div className="text-xs text-muted-foreground">Se fueron todos: gana sin mostrar.</div>}
+          <PotsResult t={table} name={(seat) => (seat === HERO ? heroName : table.seats[seat].name)} />
           {r.showdown && heroPlayer && !heroPlayer.folded && !winners.includes(HERO) && r.handNames[HERO] && (
             <div className="text-xs text-muted-foreground">Vos: {r.handNames[HERO]}</div>
           )}

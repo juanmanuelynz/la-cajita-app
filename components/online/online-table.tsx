@@ -1,0 +1,563 @@
+"use client"
+
+// Mesa online (docs/plan-mesa-online.md): la lista de mesas abiertas con
+// "Crear mesa" (Partidas → Online) y la mesa en sí, a pantalla completa. La
+// mesa la lleva el servidor (lib/online-actions.ts); este celular le pregunta
+// cada POLL_MS cómo está y le manda lo que hacés. Reutiliza las piezas de la
+// Mesa de práctica (bot-table.tsx): la mesa ovalada, los botones y los pozos.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ArrowLeft, Bot, Globe, Users, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { ChipSpinner } from "@/components/poker-chip"
+import { CardRow } from "@/components/training/playing-card"
+import { PotPill, RingTable } from "@/components/training/table-view"
+import { pesos } from "@/components/training/drill-shell"
+import { ActionBar, Choice, Field, PotsResult, seatsFor, Stepper, variantLabel } from "@/components/training/bot-table"
+import { getTodayLocalDate } from "@/lib/formatters"
+import { cn } from "@/lib/utils"
+import * as online from "@/lib/online-actions"
+import type { OnlineResult, OnlineTableSummary } from "@/lib/online-actions"
+import { canAskCajita, isBotId, type OnlineBotLevel } from "@/lib/poker/online"
+import { maxSeats, potTotal, winningCards, type Action, type BettingStreet, type Structure } from "@/lib/poker/table"
+import { GAMES, GAME_IDS, type GameId, type Variant } from "@/lib/poker/variants"
+import type { DeckType } from "@/lib/poker/cards"
+import { DIFFICULTY_NAMES } from "@/lib/poker/difficulty"
+
+/** Cada cuánto se pregunta cómo está la mesa. */
+const POLL_MS = 1500
+const STREET_NAMES: Record<BettingStreet, string> = { preflop: "Preflop", flop: "Flop", turn: "Turn", river: "River" }
+const LEVELS: OnlineBotLevel[] = ["facil", "media", "dificil"]
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : "No se pudo")
+/** Sin señal: no es un error de la mesa, se reintenta solo. */
+const isNetwork = (e: unknown) => e instanceof TypeError
+
+// ── Lista y armado ──────────────────────────────────────────────────────────
+
+interface Setup {
+  mode: "fijo" | "rota"
+  game: GameId
+  deck: DeckType
+  structure: Structure
+  cajita: number
+  luz: number
+  small: number
+  big: number
+  bots: number
+  botLevel: OnlineBotLevel
+}
+
+const DEFAULT_SETUP: Setup = {
+  mode: "fijo",
+  game: "holdem",
+  deck: "long",
+  structure: "luz",
+  cajita: 2000,
+  luz: 100,
+  small: 100,
+  big: 200,
+  bots: 0,
+  botLevel: "media",
+}
+
+const variantsOf = (s: Setup): Variant[] =>
+  s.mode === "fijo" ? [{ game: s.game, deck: s.deck }] : GAME_IDS.map((game) => ({ game, deck: s.deck }))
+const seatsFor8 = (s: Setup) => Math.min(8, ...variantsOf(s).map((v) => maxSeats(v)))
+
+function CreateForm({ onCreated, onCancel }: { onCreated: (id: string) => void; onCancel: () => void }) {
+  const [s, setS] = useState<Setup>(DEFAULT_SETUP)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const set = (patch: Partial<Setup>) =>
+    setS((prev) => {
+      const next = { ...prev, ...patch }
+      next.bots = Math.max(0, Math.min(next.bots, seatsFor8(next) - 1))
+      if (next.big < next.small) next.big = next.small
+      return next
+    })
+  const create = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await online.createOnlineTable({
+        structure: s.structure,
+        luz: s.luz,
+        small: s.small,
+        big: s.big,
+        cajita: s.cajita,
+        variants: variantsOf(s),
+        bots: s.bots > 0 ? { level: s.botLevel, count: s.bots } : null,
+      })
+      onCreated(r.id)
+    } catch (e) {
+      setError(errorText(e))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <Field title="Juego">
+        <Choice
+          value={s.mode}
+          onChange={(mode) => set({ mode })}
+          options={[
+            { id: "fijo", label: "Fijo" },
+            { id: "rota", label: "Se rota" },
+          ]}
+        />
+        {s.mode === "fijo" ? (
+          <Choice value={s.game} onChange={(game) => set({ game })} options={GAME_IDS.map((id) => ({ id, label: GAMES[id].name }))} />
+        ) : (
+          <p className="px-1 text-xs text-muted-foreground">Una vuelta de cada uno: Hold&apos;em, Omaha y Manhattan.</p>
+        )}
+        <Choice
+          value={s.deck}
+          onChange={(deck) => set({ deck })}
+          options={[
+            { id: "long", label: "Long (52)" },
+            { id: "short", label: "Short (36)" },
+          ]}
+        />
+      </Field>
+
+      <Field title="Para entrar a la mano">
+        <Choice
+          value={s.structure}
+          onChange={(structure) => set({ structure })}
+          options={[
+            { id: "luz", label: "Con luz" },
+            { id: "ciegas", label: "Con ciegas" },
+          ]}
+        />
+        {s.structure === "luz" ? (
+          <Stepper label="Luz" value={s.luz} step={100} min={100} max={s.cajita / 4} onChange={(luz) => set({ luz })} />
+        ) : (
+          <>
+            <Stepper label="Ciega chica" value={s.small} step={100} min={100} max={s.cajita / 4} onChange={(small) => set({ small })} />
+            <Stepper label="Ciega grande" value={s.big} step={100} min={s.small} max={s.cajita / 2} onChange={(big) => set({ big })} />
+          </>
+        )}
+        <Stepper label="Cajita" value={s.cajita} step={500} min={1000} max={50000} onChange={(cajita) => set({ cajita })} />
+      </Field>
+
+      <Field title="Bots para completar">
+        <Stepper label="Bots" value={s.bots} step={1} min={0} max={seatsFor8(s) - 1} money={false} onChange={(bots) => set({ bots })} />
+        {s.bots > 0 && (
+          <Choice value={s.botLevel} onChange={(botLevel) => set({ botLevel })} options={LEVELS.map((id) => ({ id, label: DIFFICULTY_NAMES[id] }))} />
+        )}
+        <p className="px-1 text-xs text-muted-foreground">
+          Hasta {seatsFor8(s)} lugares con este juego, contando los bots. Los podés agregar o sacar después, entre manos.{" "}
+          <b className="text-foreground">Con bots la mesa no se anota</b>; sin bots, al cerrarla queda como suelta.
+        </p>
+      </Field>
+
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="flex gap-2">
+        <Button variant="outline" className="h-12 flex-1" onClick={onCancel} disabled={busy}>
+          Cancelar
+        </Button>
+        <Button className="h-12 flex-[2] text-base font-bold" onClick={create} disabled={busy}>
+          {busy ? "Creando…" : "Crear mesa"}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Partidas → Online: las mesas abiertas y "Crear mesa". */
+export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
+  const [tables, setTables] = useState<OnlineTableSummary[] | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    try {
+      setTables(await online.listOnlineTables())
+      setError(null)
+    } catch (e) {
+      if (!isNetwork(e)) setError(errorText(e))
+    }
+  }, [])
+  useEffect(() => {
+    refresh()
+    const id = setInterval(() => {
+      if (!document.hidden) refresh()
+    }, 5000)
+    return () => clearInterval(id)
+  }, [refresh])
+
+  if (creating) {
+    return (
+      <div className="space-y-3">
+        <h2 className="text-xl font-normal">Nueva mesa online</h2>
+        <CreateForm
+          onCancel={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false)
+            refresh()
+            onOpen(id)
+          }}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <h2 className="text-xl font-normal">Mesa online</h2>
+        <p className="text-sm text-muted-foreground">Cada uno desde su celular, en la misma mano. Te sentás y te levantás entre manos.</p>
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {tables === null ? (
+        <div className="flex justify-center py-6">
+          <ChipSpinner />
+        </div>
+      ) : tables.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No hay ninguna mesa abierta.</p>
+      ) : (
+        <div className="space-y-2">
+          {tables.map((t) => (
+            <Card key={t.id} className="cursor-pointer transition-colors hover:bg-muted" onClick={() => onOpen(t.id)}>
+              <CardContent className="space-y-1 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" /> Mesa de {t.hostName}
+                  </span>
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Users className="h-3.5 w-3.5" /> {t.people.length + t.bots}/{t.seatLimit}
+                  </span>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {t.games} · {t.structure} · Cajita {pesos(t.cajita)}
+                </div>
+                <div className="text-xs">
+                  {t.people.join(", ") || "Nadie sentado"}
+                  {t.bots > 0 && <span className="text-muted-foreground"> · {t.bots} bot{t.bots > 1 ? "s" : ""}</span>}
+                </div>
+                <div className="pt-1 text-xs font-semibold text-primary">{t.mine ? "Volver a la mesa" : "Ver / Sentarme"}</div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+      <Button className="h-12 w-full font-bold" onClick={() => setCreating(true)}>
+        <Globe className="mr-2 h-4 w-4" /> Crear mesa
+      </Button>
+    </div>
+  )
+}
+
+// ── La mesa ─────────────────────────────────────────────────────────────────
+
+function useNow(ms = 500) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), ms)
+    return () => clearInterval(id)
+  }, [ms])
+  return now
+}
+
+/** La mesa a pantalla completa. */
+export function OnlineTableScreen({ id, onExit }: { id: string; onExit: () => void }) {
+  const [res, setRes] = useState<OnlineResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [confirmClose, setConfirmClose] = useState(false)
+  const [showThoughts, setShowThoughts] = useState(false)
+  const [botLevel, setBotLevel] = useState<OnlineBotLevel>("media")
+  /** Diferencia entre el reloj del servidor y el del celular. */
+  const skew = useRef(0)
+  const inFlight = useRef(false)
+  const now = useNow()
+
+  const take = useCallback((r: OnlineResult) => {
+    skew.current = r.view.serverNow - Date.now()
+    setRes((prev) => (prev && prev.version > r.version ? prev : r))
+  }, [])
+
+  const poll = useCallback(async () => {
+    if (inFlight.current) return
+    inFlight.current = true
+    try {
+      take(await online.getOnlineTable(id))
+      setError(null)
+    } catch (e) {
+      if (!isNetwork(e)) setError(errorText(e))
+    } finally {
+      inFlight.current = false
+    }
+  }, [id, take])
+
+  useEffect(() => {
+    poll()
+    const t = setInterval(() => {
+      if (!document.hidden) poll()
+    }, POLL_MS)
+    return () => clearInterval(t)
+  }, [poll])
+
+  const run = async (f: () => Promise<OnlineResult>) => {
+    setBusy(true)
+    try {
+      take(await f())
+      setError(null)
+    } catch (e) {
+      setError(isNetwork(e) ? "Sin señal: probá de nuevo" : errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const v = res?.view
+  const t = v?.table ?? null
+  const h = t?.hand ?? null
+  const me = v?.me ?? null
+  const seats = useMemo(() => (t?.hand ? seatsFor(t, "Vos", me ?? -1) : []), [t, me])
+  const onAct = useCallback(
+    (a: Action) => {
+      if (!h) return
+      const at = { hand: h.number, log: h.log.length }
+      run(() => online.onlineAct(id, a, at))
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [h, id],
+  )
+
+  const serverNow = now + skew.current
+  const secondsLeft = (until: number | null) => (until === null ? null : Math.max(0, Math.ceil((until - serverNow) / 1000)))
+
+  if (!v) {
+    return (
+      <div className="flex min-h-full flex-col items-center justify-center gap-3 p-6">
+        {error ? <p className="text-sm text-destructive">{error}</p> : <ChipSpinner />}
+        <Button variant="outline" onClick={onExit}>
+          Volver
+        </Button>
+      </div>
+    )
+  }
+
+  const joiningMe = v.waiting
+  const seated = me !== null
+  const away = seated && !!t!.seats[me].away
+  const r = h?.result ?? null
+  const myTurn = !!h && !r && me !== null && h.toAct === me
+  const waitingNames = v.joining.filter((p) => !isBotId(p.id)).map((p) => p.name)
+  const bots = t ? t.seats.map((s, i) => ({ s, i })).filter(({ s }) => isBotId(s.id) && !s.away) : []
+  const pendingBots = v.joining.filter((p) => isBotId(p.id))
+  const people = (t ? t.seats.filter((s) => !s.away).length : 0) + v.joining.length
+  const full = people >= v.seatLimit
+  const winning = h ? winningCards(h) : null
+  const big = h ? GAMES[h.variant.game].holeCount >= 4 : false
+
+  return (
+    <div className="mx-auto max-w-md space-y-3 p-4 pb-10">
+      <div className="flex items-center justify-between">
+        <Button variant="ghost" size="sm" className="-ml-2" onClick={onExit}>
+          <ArrowLeft className="mr-1 h-4 w-4" /> Volver
+        </Button>
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          <Globe className="h-3.5 w-3.5" /> Mesa online
+        </span>
+      </div>
+
+      {t && (
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <span>
+            {h ? `Mano ${h.number} · ${variantLabel(h.variant)} · ` : ""}
+            {t.config.structure === "luz" ? `Luz ${pesos(t.config.luz)}` : `Ciegas ${pesos(t.config.blinds.small)}/${pesos(t.config.blinds.big)}`}
+          </span>
+          <span>Cajita {pesos(t.config.cajita)}</span>
+        </div>
+      )}
+
+      {v.closed ? (
+        <Card>
+          <CardContent className="space-y-2 p-4 text-sm">
+            <p className="font-semibold">La mesa se cerró.</p>
+            {res?.matchId ? (
+              <p className="text-muted-foreground">Se anotó como suelta: la ves en Partidas → Sueltas.</p>
+            ) : (
+              <p className="text-muted-foreground">{v.hadBots ? "Hubo bots, así que no se anotó." : "No se anotó."}</p>
+            )}
+            {t && (
+              <ul className="space-y-1 pt-1">
+                {t.seats
+                  .filter((s) => !isBotId(s.id))
+                  .map((s) => {
+                    const net = s.stack - s.cajitas * t.config.cajita
+                    return (
+                      <li key={s.id} className="flex justify-between">
+                        <span>{s.name}</span>
+                        <span className={cn("font-semibold tabular-nums", net >= 0 ? "text-emerald-500" : "text-rose-500")}>
+                          {net >= 0 ? "+" : "−"}
+                          {pesos(Math.abs(net))}
+                        </span>
+                      </li>
+                    )
+                  })}
+              </ul>
+            )}
+            <Button className="mt-2 w-full" onClick={onExit}>
+              Volver
+            </Button>
+          </CardContent>
+        </Card>
+      ) : !h ? (
+        <div className="space-y-2 rounded-2xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+          <ChipSpinner />
+          <p>Esperando que se siente alguien más para repartir.</p>
+          {waitingNames.length > 0 && <p className="text-foreground">Sentados: {waitingNames.join(", ")}</p>}
+          {pendingBots.length > 0 && <p>Bots: {pendingBots.map((b) => b.name).join(", ")}</p>}
+        </div>
+      ) : (
+        <>
+          <RingTable
+            seats={seats}
+            heroCardSize={big ? "sm" : "md"}
+            center={
+              <>
+                {h.board.length > 0 && <CardRow cards={h.board} size={big ? "xs" : "sm"} used={winning?.board} className="flex-nowrap justify-center" />}
+                <PotPill>Pozo {pesos(r ? r.pots.reduce((s, p) => s + p.amount, 0) : potTotal(h))}</PotPill>
+              </>
+            }
+          />
+
+          {r ? (
+            <div className="space-y-2 rounded-2xl border bg-card p-3 text-sm">
+              <PotsResult t={t!} name={(seat) => (seat === me ? "Vos" : t!.seats[seat].name)} />
+              <p className="text-xs text-muted-foreground">
+                {v.closing ? "La mesa se cierra…" : v.nextHandAt !== null ? `Próxima mano en ${secondsLeft(v.nextHandAt)} s` : "Esperando jugadores para la próxima mano"}
+              </p>
+            </div>
+          ) : myTurn ? (
+            <div className="space-y-1">
+              <ActionBar key={`${h.number}:${h.log.length}`} t={t!} onAct={onAct} />
+              <p className={cn("text-center text-xs", (secondsLeft(v.deadline) ?? 99) <= 10 ? "font-semibold text-rose-500" : "text-muted-foreground")}>
+                Te quedan {secondsLeft(v.deadline)} s (si no, pasás o te vas)
+              </p>
+            </div>
+          ) : (
+            <div className="flex h-[52px] items-center justify-center rounded-2xl border border-dashed text-sm text-muted-foreground">
+              {h.toAct !== null && `Habla ${h.toAct === me ? "vos" : t!.seats[h.toAct].name}`}
+              {h.toAct !== null && !isBotId(t!.seats[h.toAct].id) && ` · ${secondsLeft(v.deadline)} s`}
+            </div>
+          )}
+
+          {r && v.thoughts.length > 0 && (
+            <div className="space-y-2">
+              <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => setShowThoughts((x) => !x)}>
+                {showThoughts ? "Ocultar" : "Ver cómo pensaron los bots"}
+              </Button>
+              {showThoughts && (
+                <ol className="space-y-1.5 rounded-2xl border p-3 text-xs">
+                  {v.thoughts.map((th, k) => (
+                    <li key={k} className="flex gap-2">
+                      <span className="w-16 shrink-0 text-muted-foreground">{STREET_NAMES[th.street]}</span>
+                      <span>
+                        <b>{t!.seats[th.seat].name}</b> · {th.reason}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {error && <p className="text-center text-sm text-destructive">{error}</p>}
+
+      {!v.closed && (
+        <div className="space-y-3 pt-1">
+          {/* Sentarse / saltearse / cajita */}
+          {!seated && !joiningMe ? (
+            <Button className="h-11 w-full font-bold" disabled={busy || full || v.closing} onClick={() => run(() => online.onlineJoin(id))}>
+              {full ? "La mesa está llena" : "Sentarme"}
+            </Button>
+          ) : !seated ? (
+            <p className="text-center text-xs text-muted-foreground">Te sentás en la próxima mano.</p>
+          ) : (
+            <div className="flex gap-2">
+              <Button variant={away ? "default" : "outline"} className="flex-1" disabled={busy} onClick={() => run(() => online.onlineSkip(id, !away))}>
+                {away ? "Vuelvo" : "Me salteo"}
+              </Button>
+              {canAskCajita(v) && (
+                <Button variant="outline" className="flex-1" disabled={busy} onClick={() => run(() => online.onlineCajita(id))}>
+                  Pedir cajita
+                </Button>
+              )}
+            </div>
+          )}
+          {away && <p className="text-center text-xs text-muted-foreground">Te estás salteando las manos: tocá Vuelvo para entrar en la próxima.</p>}
+          {seated && t!.seats[me].pending > 0 && <p className="text-center text-xs text-muted-foreground">Tu cajita entra en la mano siguiente.</p>}
+          {seated && t!.seats[me].stack === 0 && t!.seats[me].pending === 0 && !away && (
+            <p className="text-center text-xs text-muted-foreground">Te quedaste sin fichas: pedí otra cajita para seguir.</p>
+          )}
+
+          {/* El que creó la mesa: bots y cerrar */}
+          {v.host && (
+            <div className="space-y-2 rounded-2xl border p-3">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <Bot className="h-3.5 w-3.5" /> Bots
+              </div>
+              {[...bots.map(({ s }) => s), ...pendingBots].map((b) => (
+                <div key={b.id} className="flex items-center justify-between text-sm">
+                  <span>
+                    {b.name} <span className="text-xs text-muted-foreground">· {DIFFICULTY_NAMES[b.id.split(":")[1] as OnlineBotLevel]}</span>
+                  </span>
+                  <Button variant="ghost" size="icon" className="h-7 w-7" disabled={busy} onClick={() => run(() => online.onlineRemoveBot(id, b.id))} aria-label={`Sacar a ${b.name}`}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <Choice value={botLevel} onChange={setBotLevel} options={LEVELS.map((l) => ({ id: l, label: DIFFICULTY_NAMES[l] }))} />
+                </div>
+                <Button variant="outline" disabled={busy || full || v.closing} onClick={() => run(() => online.onlineAddBot(id, botLevel))}>
+                  + Bot
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">Entran o se van en la próxima mano. Con bots la mesa no se anota.</p>
+              <Button variant="outline" className="w-full" disabled={busy || v.closing} onClick={() => setConfirmClose(true)}>
+                {v.closing ? "Se cierra al terminar la mano" : "Cerrar mesa"}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Cerrar la mesa?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Si hay una mano en juego, se cierra cuando termine.{" "}
+              {v.hadBots ? "Como hubo bots, no se anota." : "Se anota como suelta con las fichas de cada uno."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Seguir jugando</AlertDialogCancel>
+            <AlertDialogAction onClick={() => run(() => online.onlineClose(id, getTodayLocalDate()))}>Cerrar mesa</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}

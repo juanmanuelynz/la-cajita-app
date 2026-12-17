@@ -95,6 +95,18 @@ const MIGRATIONS = [
   "ALTER TABLE app_visits ADD COLUMN IF NOT EXISTS platform TEXT",
   // 20-home-app.sql: con qué app entra cada usuario al poner su PIN.
   "ALTER TABLE players ADD COLUMN IF NOT EXISTS home_app TEXT CHECK (home_app IN ('poker', 'truco'))",
+  // 21-online-tables.sql: mesa online entre el grupo.
+  `CREATE TABLE IF NOT EXISTS online_tables (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    created_by UUID REFERENCES players(id) ON DELETE SET NULL,
+    state      JSONB NOT NULL,
+    version    INTEGER NOT NULL DEFAULT 0,
+    is_open    BOOLEAN NOT NULL DEFAULT TRUE,
+    match_id   UUID REFERENCES matches(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  "CREATE INDEX IF NOT EXISTS online_tables_open ON online_tables (is_open) WHERE is_open",
 ]
 
 const url = process.env.DATABASE_URL

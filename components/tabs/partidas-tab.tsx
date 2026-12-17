@@ -1,11 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { IconTabsList } from "@/components/icon-tabs"
-import { History, Spade } from "lucide-react"
+import { Globe, History, Spade } from "lucide-react"
 import {
   Trash2,
   Plus,
@@ -21,8 +21,11 @@ import { HoleCards } from "@/components/hole-cards"
 import { CasualBadge } from "@/components/casual-badge"
 import { formatAmount, formatDate } from "@/lib/formatters"
 import type { ActiveMatch, MatchWithPlayers } from "@/lib/types"
+import { OnlineLobby } from "@/components/online/online-table"
+import * as online from "@/lib/online-actions"
+import type { OnlineTableSummary } from "@/lib/online-actions"
 
-type PartidasSubtab = "partida" | "historial" | "sueltas"
+type PartidasSubtab = "partida" | "historial" | "sueltas" | "online"
 
 interface PartidasTabProps {
   /** Partidas del torneo seleccionado (sin sueltas). */
@@ -47,6 +50,8 @@ interface PartidasTabProps {
   onShowSummary: (id: string) => void
   /** Arriba del contenido (no en Sueltas): el torneo, o el aviso de invitado. */
   header?: React.ReactNode
+  /** Abre una mesa online a pantalla completa. */
+  onOpenOnline: (id: string) => void
 }
 
 export function PartidasTab({
@@ -66,8 +71,21 @@ export function PartidasTab({
   onConfirmDeleteMatch,
   onShowSummary,
   header,
+  onOpenOnline,
 }: PartidasTabProps) {
   const [subtab, setSubtab] = useState<PartidasSubtab>("partida")
+  // Mesas online abiertas: para el puntito y el aviso. Se pregunta al abrir y al
+  // volver a la app (no cada tanto: cada consulta despierta la base).
+  const [onlineTables, setOnlineTables] = useState<OnlineTableSummary[]>([])
+  useEffect(() => {
+    const load = () => {
+      if (!document.hidden) online.listOnlineTables().then(setOnlineTables).catch(() => {})
+    }
+    load()
+    document.addEventListener("visibilitychange", load)
+    return () => document.removeEventListener("visibilitychange", load)
+  }, [subtab])
+  const liveTable = onlineTables[0]
 
   const renderMatch = (match: MatchWithPlayers) => {
     const isExpanded = expandedMatches.has(match.id)
@@ -195,14 +213,28 @@ export function PartidasTab({
             { value: "partida", label: "Partida", icon: Spade },
             ...(guest ? [] : [{ value: "historial", label: "Historial", icon: History }]),
             { value: "sueltas", label: "Sueltas", icon: Zap },
+            { value: "online", label: "Online", icon: Globe, dot: onlineTables.length > 0 },
           ]}
         />
       </div>
 
-      {header && (guest || subtab !== "sueltas") && <div className="pt-3">{header}</div>}
+      {header && (guest || (subtab !== "sueltas" && subtab !== "online")) && <div className="pt-3">{header}</div>}
 
       <TabsContent value="partida" className="pt-4 pb-8 mt-0">
         <div className="space-y-4">
+          {liveTable && (
+            <button
+              type="button"
+              onClick={() => onOpenOnline(liveTable.id)}
+              className="flex w-full items-center gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-left text-sm"
+            >
+              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+              <span className="flex-1">
+                Hay una mesa online abierta ({liveTable.people.length + liveTable.bots}/{liveTable.seatLimit})
+              </span>
+              <span className="font-semibold text-emerald-500">{liveTable.mine ? "Volver" : "Sentarme"}</span>
+            </button>
+          )}
           {!guest && (activeMatches.length === 0 ? (
             isTournamentClosed ? (
               <div className="rounded-2xl border-2 border-dashed border-muted-foreground/25 px-6 py-12 text-center">
@@ -322,6 +354,10 @@ export function PartidasTab({
           </div>
         </TabsContent>
       )}
+
+      <TabsContent value="online" className="pt-4 pb-8 mt-0">
+        <OnlineLobby onOpen={onOpenOnline} />
+      </TabsContent>
 
       <TabsContent value="sueltas" className="pt-4 pb-8 mt-0">
         <div className="space-y-1">
