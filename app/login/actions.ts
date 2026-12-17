@@ -1,6 +1,6 @@
 "use server"
 
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { AUTH_COOKIE_NAME, hashPin, PIN_PATTERN, verifyPin, type Session } from "@/lib/auth"
 import { getSession, setSessionCookie } from "@/lib/session"
@@ -16,6 +16,49 @@ export interface LoginState {
 // Pequeño delay anti-fuerza-bruta. No es protección real pero ralentiza
 // intentos manuales y enmascara cualquier diff de timing residual.
 const slowDown = () => new Promise((r) => setTimeout(r, 500))
+
+// Bloqueo (17/12/2026): con MAX_FAILURES PINs equivocados en LOCK_MINUTES
+// desde la misma conexión, esa conexión no puede probar más por LOCK_MINUTES.
+// Se cuenta en la base (login_attempts) porque en Vercel cada pedido puede
+// caer en otra instancia. Sin esto, un programa podía probar los millón de
+// PINs en paralelo y le bastaba acertar el de cualquiera.
+const MAX_FAILURES = 10
+const LOCK_MINUTES = 15
+
+/** La conexión de quien entra (en Vercel, x-forwarded-for lo pone Vercel). */
+async function clientIp(): Promise<string> {
+  const h = await headers()
+  return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "desconocida"
+}
+
+/** Minutos que le faltan a esta conexión para poder probar de nuevo (0: puede). */
+async function lockedMinutes(ip: string): Promise<number> {
+  const rows = await sql`
+    SELECT CEIL(EXTRACT(EPOCH FROM locked_until - NOW()) / 60)::int AS minutes
+    FROM login_attempts WHERE ip = ${ip} AND locked_until > NOW()
+  `
+  return (rows[0] as { minutes: number } | undefined)?.minutes ?? 0
+}
+
+/** Cuenta un PIN equivocado; al llegar a MAX_FAILURES bloquea. Devuelve si quedó bloqueada. */
+async function recordFailure(ip: string): Promise<boolean> {
+  const rows = await sql`
+    INSERT INTO login_attempts (ip, failures, first_at) VALUES (${ip}, 1, NOW())
+    ON CONFLICT (ip) DO UPDATE SET
+      failures = CASE WHEN login_attempts.first_at < NOW() - make_interval(mins => ${LOCK_MINUTES}) THEN 1 ELSE login_attempts.failures + 1 END,
+      first_at = CASE WHEN login_attempts.first_at < NOW() - make_interval(mins => ${LOCK_MINUTES}) THEN NOW() ELSE login_attempts.first_at END
+    RETURNING failures
+  `
+  if ((rows[0] as { failures: number }).failures < MAX_FAILURES) return false
+  await sql`
+    UPDATE login_attempts SET failures = 0, first_at = NOW(), locked_until = NOW() + make_interval(mins => ${LOCK_MINUTES})
+    WHERE ip = ${ip}
+  `
+  return true
+}
+
+const lockedText = (minutes: number) =>
+  `Demasiados PIN equivocados: probá de nuevo en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`
 
 /**
  * Quién es este PIN: APP_PIN es el admin (el jugador ADMIN_PLAYER); si no, el
@@ -57,11 +100,20 @@ export async function login(_prevState: LoginState | null, formData: FormData): 
   if (!adminPin || !secret) {
     return { error: "Auth no configurada en el servidor" }
   }
+  const ip = await clientIp()
+  // Bloqueada: ni se mira el PIN (así no sirve seguir probando).
+  const wait = await lockedMinutes(ip)
+  if (wait > 0) {
+    await slowDown()
+    return { error: lockedText(wait) }
+  }
   const found = await sessionForPin(pin, secret, adminPin)
   if (!found) {
+    const locked = await recordFailure(ip)
     await slowDown()
-    return { error: "PIN incorrecto" }
+    return { error: locked ? lockedText(LOCK_MINUTES) : "PIN incorrecto" }
   }
+  await sql`DELETE FROM login_attempts WHERE ip = ${ip}`
   await setSessionCookie(found.session)
   return { error: null, ok: true, homeApp: found.homeApp }
 }

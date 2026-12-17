@@ -107,6 +107,13 @@ const MIGRATIONS = [
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
   "CREATE INDEX IF NOT EXISTS online_tables_open ON online_tables (is_open) WHERE is_open",
+  // 22-login-attempts.sql: bloqueo por PINs equivocados.
+  `CREATE TABLE IF NOT EXISTS login_attempts (
+    ip           TEXT PRIMARY KEY,
+    failures     INTEGER NOT NULL DEFAULT 0,
+    first_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    locked_until TIMESTAMPTZ
+  )`,
 ]
 
 const url = process.env.DATABASE_URL

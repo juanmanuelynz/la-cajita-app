@@ -176,8 +176,9 @@ En este orden. Cada paso se puede probar por separado antes de seguir.
 ## Riesgos
 
 - **Adivinar un PIN:** con 6 dígitos son un millón de combinaciones. El login
-  ya tarda medio segundo por intento; igual conviene sumar un límite de
-  intentos fallidos (sigue pendiente).
+  ya tarda medio segundo por intento y, desde el 17/12/2026, con 10 PIN
+  equivocados en 15 minutos desde la misma conexión, esa conexión queda
+  bloqueada 15 minutos (`login_attempts`).
 - **Costo de la base (Neon, plan gratis):** mientras se juega, la base no se
   duerme. Una noche de 4 horas gasta unas 4 de las ~100 horas de cómputo
   gratis por mes. Antes de abrirla al grupo hay que ver en el panel de Neon cuánto usa la app
