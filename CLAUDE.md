@@ -65,7 +65,7 @@ Tables in Neon (DDL reference in [scripts/](scripts/), originally written for Su
 
 - `online_tables` — id, created_by (→ players), state (JSONB: the whole `OnlineState` of lib/poker/online.ts, deck and everyone's cards included — never sent to clients), version (optimistic lock), is_open, match_id (→ matches, the suelta it was registered as), created_at, updated_at — Mesa online (see below)
 
-Schema changes for existing DBs ship as idempotent statements in [scripts/migrate.mjs](scripts/migrate.mjs), which Vercel runs on every build before `next build` (`npm run migrate`; a failure aborts the deploy). Keep the numbered `.sql` file as the reference too. To bootstrap a fresh Neon DB, run the numbered scripts in order (01→21) via `psql "$DATABASE_URL" -f scripts/0X-...sql`. The current production schema was migrated wholesale from Supabase via `pg_dump`.
+Schema changes for existing DBs ship as idempotent statements in [scripts/migrate.mjs](scripts/migrate.mjs), which Vercel runs on every build before `next build` (`npm run migrate`; a failure aborts the deploy). Keep the numbered `.sql` file as the reference too. To bootstrap a fresh Neon DB, run the numbered scripts in order (01, 01b, 02→21; `ls scripts/*.sql | sort` gives that order) via `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/...sql`; verified on an empty Postgres 16 on 17/12/2026 (`01b-players.sql` creates `players` and the `match_players.player_id`/`points` and `matches.player_count` columns that production got from the Supabase dump; script 06 also seeds a 'Torneo Poker 2025' tournament). The current production schema was migrated wholesale from Supabase via `pg_dump`.
 
 ### Environment Variables
 Create `.env.local` with:
