@@ -243,8 +243,13 @@ export interface BotProfile {
   bluffMix: number
   /** Margen sobre las pot odds para pagar (negativo: paga de más). */
   callMargin: number
-  /** Bluff sin chances cuando nadie apostó y quedan 1 o 2 rivales. */
+  /** Bluff sin chances cuando nadie apostó y quedan 1 o 2 rivales (flop y turn). */
   bluff: number
+  /**
+   * Lo mismo en el river. Difícil y Nano bluffean más ahí (17/12/2026): con 12%
+   * solo 5% de sus apuestas del river eran bluff; la teoría da 25–33%.
+   */
+  riverBluff: number
   /** Apostar con chances (proyecto) en el flop o el turn cuando nadie apostó. */
   semiBluff: number
   /** Re-subir de bluff (o con chances) cuando le apuestan, después del flop y contra 1 o 2. */
@@ -272,13 +277,13 @@ export interface BotProfile {
 export const BOT_PROFILES: Record<BotLevel, BotProfile> = {
   // Pez: paga casi todo, casi nunca bluffea y apuesta solo con manos buenas.
   // La lección: apostale tus manos buenas y no lo bluffees.
-  facil: { reads: 0, bluffMix: 1, callMargin: -0.08, bluff: 0.03, semiBluff: 0, bluffRaise: 0, slowplay: 0.3, valueAt: 1.7, raiseAt: 1.9, sizing: "pez", position: false, ranges: false, adapts: false },
+  facil: { reads: 0, bluffMix: 1, callMargin: -0.08, bluff: 0.03, riverBluff: 0.03, semiBluff: 0, bluffRaise: 0, slowplay: 0.3, valueAt: 1.7, raiseAt: 1.9, sizing: "pez", position: false, ranges: false, adapts: false },
   // Razonable: lee a medias lo que le apuestan y el tamaño sigue a la mano.
-  media: { reads: 0.6, bluffMix: 0.25, callMargin: 0.02, bluff: 0.1, semiBluff: 0.15, bluffRaise: 0.04, slowplay: 0.15, valueAt: 1.5, raiseAt: 1.8, sizing: "segun", position: false, ranges: true, adapts: false },
+  media: { reads: 0.6, bluffMix: 0.25, callMargin: 0.02, bluff: 0.1, riverBluff: 0.1, semiBluff: 0.15, bluffRaise: 0.04, slowplay: 0.15, valueAt: 1.5, raiseAt: 1.8, sizing: "segun", position: false, ranges: true, adapts: false },
   // Difícil: lee rangos, apuesta con proyectos, usa la posición y no se le lee el tamaño.
-  dificil: { reads: 1, bluffMix: 0.12, callMargin: 0, bluff: 0.12, semiBluff: 0.15, bluffRaise: 0.06, slowplay: 0.12, valueAt: 1.35, raiseAt: 1.5, sizing: "parejo", position: true, ranges: true, adapts: false },
+  dificil: { reads: 1, bluffMix: 0.12, callMargin: 0, bluff: 0.12, riverBluff: 0.75, semiBluff: 0.15, bluffRaise: 0.06, slowplay: 0.12, valueAt: 1.35, raiseAt: 1.5, sizing: "parejo", position: true, ranges: true, adapts: false },
   // Nano: como difícil, y además te estudia durante la sesión.
-  nano: { reads: 1, bluffMix: 0.12, callMargin: 0, bluff: 0.12, semiBluff: 0.15, bluffRaise: 0.06, slowplay: 0.12, valueAt: 1.35, raiseAt: 1.5, sizing: "parejo", position: true, ranges: true, adapts: true },
+  nano: { reads: 1, bluffMix: 0.12, callMargin: 0, bluff: 0.12, riverBluff: 0.75, semiBluff: 0.15, bluffRaise: 0.06, slowplay: 0.12, valueAt: 1.35, raiseAt: 1.5, sizing: "parejo", position: true, ranges: true, adapts: true },
 }
 
 /** Compatibilidad: las frecuencias del bot de siempre (nivel media). */
@@ -473,7 +478,8 @@ export function decide(s: Situation, rng: Rng, profile: BotProfile = BOT_PROFILE
       return { action: bet(true), equity, source: "equity", reason: why(`Apostó con chances: tenía ${pct} de ganar y además puede hacer que te vayas`) }
     }
     const bluffable = street === "river" ? strength < 0.5 : strength < 0.7 || !street
-    if (legal.canRaise && opponents <= 2 && bluffable && rng() < profile.bluff * bluffScale) {
+    const bluffRate = street === "river" ? profile.riverBluff : profile.bluff
+    if (legal.canRaise && opponents <= 2 && bluffable && rng() < bluffRate * bluffScale) {
       return { action: bet(true), equity, source: "equity", reason: why(`Apostó de bluff: tenía solo ${pct} de ganar`) }
     }
     return { action: { type: "check" }, equity, source: "equity", reason: `Pasó: tenía ${pct} de ganar, no le daba para apostar` }

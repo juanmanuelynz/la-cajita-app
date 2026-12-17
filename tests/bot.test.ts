@@ -373,6 +373,20 @@ describe("Bots: niveles y Nano", () => {
     expect(count({ ...base, opponents: 3 }, BOT_PROFILES.dificil)).toBe(0)
   })
 
+  it("Difícil bluffea más en el river que en el flop; Fácil no", () => {
+    const rate = (street: "flop" | "river", p: typeof BOT_PROFILES.dificil) => {
+      const rng = seededRng(11)
+      let n = 0
+      for (let i = 0; i < 3000; i++) {
+        const d = decide(sit({ legal: legal({ canCheck: true, toCall: 0, minTo: 100 }), equity: 0.1, street }), rng, p)
+        if (d.action.type === "raise") n++
+      }
+      return n / 3000
+    }
+    expect(rate("river", BOT_PROFILES.dificil)).toBeGreaterThan(rate("flop", BOT_PROFILES.dificil) * 3)
+    expect(rate("river", BOT_PROFILES.facil)).toBeLessThan(0.06)
+  })
+
   it("lo que aprende de vos: cuántas veces te fuiste cuando te apostaron, sin contar dos veces la misma mano", () => {
     let t = startHand(createTable({ ...DEFAULT_CONFIG }, names(2)), seededRng(1))
     // Habla primero el 1; el 0 es el que reparte.

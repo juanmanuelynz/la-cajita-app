@@ -153,11 +153,19 @@ sabe cómo juega cada uno.
   mitad de sus fichas y suben del mismo tamaño que con valor.
   Medido en mesas solo de bots (`scripts/lab`, 800 manos): de las subidas
   después del flop, entre 6% y 17% son de bluff.
-- **Cuánto bluffean (medido el 17/12/2026, 800 manos de 6 bots):** de sus
-  apuestas en el river, solo 3% a 5% son bluff. La teoría de un solo river
-  (`lib/poker/gto.ts`, B/(P+2B)) da 25% a 33% con apuestas de medio pozo a
-  pozo, así que **bluffean bastante menos que lo "justo"**: contra un bot, una
-  apuesta en el river casi siempre es una mano buena. No se cambió todavía.
+- **Bluff en el river** (17/12/2026): medido en 800 manos de 6 bots, solo 3% a
+  5% de sus apuestas en el river eran bluff, contra 25% a 33% que da la teoría
+  de un solo river (`lib/poker/gto.ts`, B/(P+2B), con apuestas de medio pozo a
+  pozo): una apuesta suya en el river casi siempre era una mano buena. Se
+  subió **solo en Difícil y Nano** (`riverBluff`: de 12% a 75% de las veces
+  que pueden bluffear ahí; Fácil y Media quedan igual, que no bluffeen es la
+  lección de Fácil). Ahora ~14% de sus apuestas en el river son bluff. Más no
+  se puede sin bluffear con manos que ganan solas al mostrar: aun bluffeando
+  siempre que pueden, llegan a ~16% (tienen que tener una mano floja, que les
+  hayan pasado y quedar contra 1 o 2). Medido con el laboratorio (4 semillas,
+  1.500 manos): Difícil vs Media pasó de +27 a **+46** (3 de 4), y contra
+  pagador / maníaco / miedoso queda +575 / +634 / +108; Nano vs Difícil +5 (2
+  de 4) y Nano vs Media +14 (2 de 4, mucho ruido entre semillas).
 
 ### Cuánto le gana cada nivel al otro (medido)
 
