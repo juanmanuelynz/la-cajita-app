@@ -78,6 +78,8 @@ export interface SeatState {
   cajitas: number
   /** Cajitas pedidas que entran antes de la mano siguiente. */
   pending: number
+  /** Se levantó o se saltea las manos (mesa online): no entra hasta que vuelva. */
+  away?: boolean
 }
 
 export interface HandPlayer {
@@ -199,6 +201,30 @@ export function createTable(config: TableConfig, players: { id: string; name: st
   }
 }
 
+/**
+ * Se sienta uno más entre manos (mesa online), con una cajita. Va al final de
+ * la lista: los asientos que ya había no cambian de número.
+ */
+export function addSeat(t: TableState, player: { id: string; name: string }, cap = 8): TableState {
+  if (t.hand && !t.hand.result) throw new Error("Esperá a que termine la mano")
+  if (t.seats.some((s) => s.id === player.id)) throw new Error("Ya estás sentado")
+  for (const v of t.config.variants) {
+    if (t.seats.length + 1 > maxSeats(v, t.config.burn, cap)) throw new Error("La mesa está llena")
+  }
+  const out = clone(t)
+  out.seats.push({ id: player.id, name: player.name, stack: out.config.cajita, cajitas: 1, pending: 0 })
+  return out
+}
+
+/** Se levanta (o se saltea las manos) o vuelve. Vale desde la mano siguiente. */
+export function setAway(t: TableState, seat: number, away: boolean): TableState {
+  if (!t.seats[seat]) throw new Error("No existe ese asiento")
+  const out = clone(t)
+  if (away) out.seats[seat].away = true
+  else delete out.seats[seat].away
+  return out
+}
+
 /** Puede pedir otra cajita: le queda una cuarta parte de la cajita o menos (contando lo que tiene en juego). */
 export function canRequestCajita(t: TableState, seat: number): boolean {
   const s = t.seats[seat]
@@ -240,7 +266,8 @@ export function startHand(
     s.cajitas += s.pending
     s.pending = 0
   }
-  const live = out.seats.map((s, i) => (s.stack > 0 ? i : -1)).filter((i) => i >= 0)
+  const plays = (i: number) => out.seats[i].stack > 0 && !out.seats[i].away
+  const live = out.seats.map((_, i) => (plays(i) ? i : -1)).filter((i) => i >= 0)
   if (live.length < 2) throw new Error("Hacen falta al menos 2 jugadores con fichas")
 
   const n = out.handsPlayed + 1
@@ -249,15 +276,16 @@ export function startHand(
   // Botón: el próximo con fichas después del anterior.
   let button = out.button
   do button = nextSeat(button, out.seats.length)
-  while (out.seats[button].stack <= 0)
+  while (!plays(button))
 
   // Orden de reparto y de habla: desde la izquierda del botón; el botón último.
   // Con luz, sin los que no entran (el botón reparte igual aunque no juegue).
+  // Los que se levantaron (`away`) no cuentan nunca, ni para el botón.
   const away = out.config.structure === "luz" ? new Set(sitOut) : new Set<number>()
   const order: number[] = []
   for (let i = 1; i <= out.seats.length; i++) {
     const s = (button + i) % out.seats.length
-    if (out.seats[s].stack > 0 && !away.has(s)) order.push(s)
+    if (plays(s) && !away.has(s)) order.push(s)
   }
   if (order.length < 2) throw new Error("Hacen falta al menos 2 jugadores en la mano")
   const deckSize = variant.deck === "short" ? 36 : 52

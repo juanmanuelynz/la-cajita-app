@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { parseCards, seededRng } from "../lib/poker/cards"
 import {
   act,
+  addSeat,
   buildPots,
   canRequestCajita,
   chipsOf,
@@ -12,6 +13,7 @@ import {
   netResult,
   potTotal,
   requestCajita,
+  setAway,
   startHand,
   variantForHand,
   winningCards,
@@ -467,5 +469,43 @@ describe("reglas de la casa con luz (confirmadas el 28/11/2026)", () => {
     expect(burnOf(5, { game: "manhattan", deck: "short" })).toBe(true) // 25 + 5 + 3 = 33 ≤ 36
     expect(burnOf(6, { game: "manhattan", deck: "short" })).toBe(false) // 30 + 5 + 3 = 38 > 36
     expect(burnOf(8, { game: "holdem", deck: "long" })).toBe(true)
+  })
+})
+
+describe("Mesa online: sentarse y levantarse entre manos", () => {
+  it("el que se sienta entra en la mano siguiente con una cajita, al final de la lista", () => {
+    let t = startHand(createTable({ ...DEFAULT_CONFIG }, names(2)), seededRng(1))
+    expect(() => addSeat(t, { id: "p9", name: "Nuevo" })).toThrow("termine la mano")
+    t = act(t, { type: "fold" })
+    t = addSeat(t, { id: "p9", name: "Nuevo" })
+    expect(() => addSeat(t, { id: "p9", name: "Otra vez" })).toThrow("Ya estás")
+    expect(t.seats[2]).toMatchObject({ id: "p9", stack: 2000, cajitas: 1 })
+    t = startHand(t, seededRng(2))
+    expect(t.hand!.players.map((p) => p.seat).sort()).toEqual([0, 1, 2])
+  })
+
+  it("el que se levanta no entra ni reparte hasta que vuelve, con luz y con ciegas", () => {
+    for (const structure of ["luz", "ciegas"] as const) {
+      let t = createTable({ ...DEFAULT_CONFIG, structure }, names(3))
+      t = setAway(t, 1, true)
+      for (let i = 0; i < 4; i++) {
+        t = startHand(t, seededRng(i))
+        expect(t.hand!.players.map((p) => p.seat)).not.toContain(1)
+        expect(t.button).not.toBe(1)
+        while (!t.hand!.result) t = act(t, { type: "fold" })
+      }
+      t = setAway(t, 1, false)
+      t = startHand(t, seededRng(9))
+      expect(t.hand!.players.map((p) => p.seat)).toContain(1)
+      const total = t.seats.reduce((s, _, i) => s + chipsOf(t, i), 0)
+      expect(total).toBe(3 * 2000)
+    }
+  })
+
+  it("no se puede sentar más de lo que entra en el juego", () => {
+    let t = createTable({ ...DEFAULT_CONFIG, variants: [{ game: "manhattan", deck: "short" }] }, names(2))
+    const max = maxSeats({ game: "manhattan", deck: "short" })
+    for (let i = 2; i < max; i++) t = addSeat(t, { id: `x${i}`, name: `X${i}` })
+    expect(() => addSeat(t, { id: "y", name: "Y" })).toThrow("llena")
   })
 })

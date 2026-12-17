@@ -1,101 +1,61 @@
 # Plan: mesa online
 
-> **En pausa (25/11/2026).** Lo más probable es jugar entre nosotros muy de
-> vez en cuando, y para eso alcanza con una app gratis de fichas de juguete.
-> Lo próximo es [jugar contra bots](plan-jugar-contra-bots.md), que reutiliza
-> el motor de la mano y los bots de este plan. El PIN personal y los roles
-> (paso 0) se hacen solo si el juego online prospera.
+> **Retomado el 17/12/2026.** Estuvo en pausa desde el 25/11/2026; mientras
+> tanto se hicieron la Mesa de práctica contra bots y el PIN personal, que eran
+> la base de esto. Ver "Estado" abajo.
 
 Plan de la **etapa 1** de la mesa online: jugar entre el grupo, cada uno desde
-su celular, en la misma mano y al mismo tiempo. Acordado el 25/11/2026.
-**No hay código:** esto es lo que se construiría.
+su celular, en la misma mano y al mismo tiempo. Acordado el 25/11/2026 y
+ajustado el 17/12/2026.
+
+## Estado (17/12/2026)
+
+| Paso | Estado |
+|---|---|
+| 0. PIN personal y roles | **Hecho** el 10/12/2026, distinto a lo que decía este plan: el admin genera el PIN en Usuarios (no hay código de un solo uso) y el admin es `ADMIN_PLAYER` (ver `CLAUDE.md`, "Auth") |
+| 1. Motor de la mano | **Hecho** (`lib/poker/table.ts`, lo usa la Mesa de práctica). El 17/12/2026 se le sumó sentarse (`addSeat`) y levantarse o saltearse manos (`setAway`) entre manos |
+| 4. Bots | **Hechos** (`lib/poker/bot.ts`), con niveles; mucho más que lo que pedía este plan |
+| 2, 3, 5, 6 | Falta: base de datos, acciones del servidor, pantalla y cierre |
 
 ## Decisiones
 
 ### Dónde está
 
 - Pestaña nueva **Partidas → Online**, al lado de Partida, Historial y Sueltas.
-  La ven el admin y los invitados.
+  La ven todos (admin, jugadores e invitados).
 - Cuando hay una mesa abierta: un puntito verde en la pestaña "Online" y un aviso
   arriba de "Partida" ("Hay una mesa online abierta (3/8) · Sentarme").
 
 ### Quién juega
 
-- **Cualquiera puede crear una mesa**, con el PIN de admin o el de invitado.
-- **Los invitados también pueden jugar.**
-- **Hasta 8 lugares**, contando los bots.
-- Cada uno se sienta como sí mismo gracias a su **PIN personal** (ver abajo).
+- **Cualquiera puede crear una mesa y jugar**, invitados incluidos.
+- **Hasta 8 lugares**, contando los bots (menos si el juego no da: Manhattan
+  Short, por ejemplo).
+- **Se entra y se sale entre manos** (17/12/2026): la mesa arranca con 2 o más
+  y cualquiera se sienta o se levanta entre una mano y otra, como en la mesa
+  real. El que se levanta conserva sus fichas; si vuelve, sigue con ellas.
+- **Botón "Me salteo"** (17/12/2026): un interruptor que dejás prendido;
+  mientras está prendido no entrás a las manos que vienen (no ponés luz ni
+  ciegas). Por defecto entrás a todas. No hay espera antes de cada mano.
+- Cada uno se sienta como sí mismo gracias a su **PIN personal**.
   Así nadie puede sentarse como otro y ver sus cartas.
 - Puede sentarse cualquier jugador, esté o no en la lista del torneo (como en
   una suelta).
 
-### PIN personal
+### PIN personal y roles
 
-Además de los PIN de hoy, cada jugador tiene **su propio PIN de 6 dígitos**
-para entrar a la app. Así la app sabe quién es:
-
-- **Entrenar** elige su nombre solo (hoy se elige a mano una vez por celular).
-- **En la mesa online** se sienta como él, sin pedir otro PIN.
-
-Cómo funciona:
-
-- **Los PIN de hoy siguen andando igual:** el del grupo sigue siendo admin y el
-  de invitado sigue siendo invitado. Si entrás con uno de esos, la app no sabe
-  quién sos: en Entrenar elegís el nombre a mano y, para sentarte en la mesa, te
-  pide tu PIN personal. Nadie pierde el acceso el día del cambio.
-- **Rol con PIN personal:** depende de quién sos (ver "Roles", abajo). Solo
-  Zeta es admin; el resto es jugador o invitado.
-- Quién es el admin no se escribe en el código (el repo es público): va en una
-  variable de Vercel con el id del jugador (`ADMIN_PLAYER_ID`). El PIN de ese
-  jugador solo se puede crear o cambiar desde una sesión de admin.
-- **Alta con código de un solo uso:** el admin genera desde Configuración un
-  código para cada jugador y se lo pasa (por ejemplo, por WhatsApp). En el
-  login, "Es mi primera vez" → pone el código → elige su PIN. Así nadie puede
-  armarle el PIN a otro antes que él.
-  - El código sirve una sola vez y vence a los 7 días. Se guarda cifrado.
-  - **Olvidé mi PIN:** el admin genera otro código; al usarlo, el PIN viejo
-    deja de andar.
-  - El PIN de Zeta se arma igual, con un código que genera él mismo entrando
-    con el PIN del grupo.
-- El PIN se guarda cifrado, nunca tal cual.
-- Un PIN personal no puede ser igual al del grupo, al de invitado ni al de otro
-  jugador.
-
-### Roles
-
-Pasan a ser tres:
-
-| Rol | Cómo se entra | Qué ve y qué hace |
-|---|---|---|
-| **Admin** | PIN del grupo, o el PIN personal de Zeta | Todo, como hoy |
-| **Jugador** | PIN personal de alguien que **jugó algún torneo** | Ver abajo |
-| **Invitado** | PIN de invitado, o PIN personal de alguien que nunca jugó un torneo | Lo de hoy: sueltas, mesa online, Entrenar y Ajustes |
-
-"Jugó algún torneo" = tiene al menos una partida de torneo anotada, o está en
-la lista del torneo abierto. Se calcula al entrar: si un invitado juega su
-primer torneo, pasa a jugador la próxima vez que entra.
-
-**El jugador:**
-
-- **Ve** el ranking y las estadísticas de todos los jugadores, pero solo de los
-  torneos en los que jugó; las partidas de esos torneos y su historial; más
-  todo lo del invitado.
-- **Carga la partida de la noche:** puede crear la partida del torneo y anotar
-  cajitas y fichas, y registrarla.
-- **No puede:** crear ni cerrar torneos, manejar la lista del torneo, borrar
-  partidas, cambiar el sistema de puntos ni resetear PIN.
-
-Se controla en el servidor, como hoy: las acciones de `lib/database.ts` que
-hoy llaman a `requireAdmin()` pasan a decir qué rol las puede usar, y las de
-lectura del torneo filtran por los torneos del jugador. El token firmado suma
-el rol `player` y el id del jugador; los tokens de hoy siguen valiendo.
+**Ya está hecho** (10/12/2026): cada uno entra con su PIN y la app sabe quién
+es, así que en la mesa se sienta como él sin pedir nada más. Roles: admin,
+jugador de torneo e invitado (ver `CLAUDE.md`, "Auth"). Como la mesa online
+termina en una suelta, **los tres pueden crear mesas y jugar**.
 
 ### Reglas de juego
 
-- **Luz** igual para todos, sin ciegas. **Se elige al crear la mesa** y arranca
-  en $100. Habla primero el de la izquierda del
-  que reparte y el que reparte habla último. Si nadie apostó, se puede pasar.
-  Es la misma regla que el ejercicio "Con luz" de Entrenar.
+- **Luz o ciegas, se elige al crear la mesa** (17/12/2026; antes era solo
+  luz). Por defecto luz, que arranca en $100. Son las mismas reglas de la casa
+  de la Mesa de práctica (`lib/poker/table.ts`): con luz habla primero la mano
+  y en las calles siguientes el último que apostó; si nadie apostó, se puede
+  pasar.
 - **Sin límite.** La subida mínima es igual a la última subida.
 - **All-in con pozos laterales.**
 - **Juegos:** Hold'em, Omaha, Manhattan y Short deck, con las reglas de la casa
@@ -130,36 +90,24 @@ el rol `player` y el id del jugador; los tokens de hoy siguen valiendo.
 ### Bots
 
 - Sirven para completar la mesa cuando son pocos.
-- **Hold'em Long:** antes del flop siguen los rangos de PokerStrategy que ya usa
-  Entrenar (`lib/poker/preflop.ts`, `preflop-vs.ts`).
-- **Después del flop, y en Omaha, Manhattan y Short:** comparan la equity de su
-  mano (`lib/poker/equity.ts`) con lo que tienen que pagar, con un poco de azar
-  para no ser 100% previsibles. Fuera de Hold'em Long es una regla nuestra, sin
-  fuente, así que llevan la etiqueta **Beta**.
-- Son bots simples: juegan razonable pero el grupo los va a leer rápido. Un bot
-  fuerte es otro proyecto.
+- **Los agrega y los saca el que creó la mesa** (17/12/2026), al crearla y
+  entre manos, y elige el nivel: Fácil, Media o Difícil. **Nano no entra
+  online** (es el final boss de la Mesa de práctica y aprende de un solo
+  jugador).
+- Son los mismos bots de la Mesa de práctica (`lib/poker/bot.ts`), que juegan
+  en el servidor cuando les toca.
 
 ## Cómo se construye
 
 En este orden. Cada paso se puede probar por separado antes de seguir.
 
-0. **PIN personal y rol jugador** (`lib/auth.ts`, `app/login/`,
-   `lib/session.ts`, `lib/database.ts`, las pestañas): el token firmado pasa a
-   llevar también el id del jugador y el rol `player`; cada acción del torneo
-   dice qué rol la puede usar; el login acepta los PIN de
-   hoy y los personales; Entrenar toma el nombre de la sesión cuando lo hay.
-   Va antes que la mesa porque la mesa lo necesita. Los tokens viejos tienen
-   que seguir valiendo (como cuando se sumó el rol de invitado).
-1. **Motor de la mano** (`lib/poker/table.ts`, nuevo, con tests). Código puro,
-   sin base de datos ni pantalla: luz, orden de habla, el botón que rota,
-   pasar, apostar, pagar, subir, retirarse, all-in, pozos laterales, reparto
-   según el juego y quién gana. Tests con manos armadas a mano: pozos laterales
-   con tres all-in distintos, pozos repartidos, subida mínima y Short deck.
-2. **Base de datos** (`scripts/15-online-tables.sql` y `scripts/migrate.mjs`):
-   - tabla `online_tables`: estado de la mesa en JSONB, el mazo (nunca sale del
-     servidor) y un número de versión;
-   - columna `pin_hash` en `players`, y tabla `player_invites` con los códigos
-     de un solo uso (cifrados, con vencimiento).
+0. ~~PIN personal y rol jugador~~ **hecho** (10/12/2026).
+1. ~~Motor de la mano~~ **hecho**; sentarse y levantarse entre manos, el
+   17/12/2026.
+2. **Base de datos** (`scripts/21-online-tables.sql` y `scripts/migrate.mjs`):
+   tabla `online_tables` con el estado de la mesa en JSONB (el mazo y las
+   cartas de los demás nunca salen del servidor), quién la creó, si está
+   abierta y un número de versión.
 3. **Acciones del servidor** (`lib/online-table.ts`, nuevo): crear mesa,
    sentarse con PIN, actuar, pedir cajita, cerrar y "ver la mesa".
    - "Ver la mesa" le devuelve a cada uno **solo sus cartas**. Las de los demás
@@ -169,8 +117,7 @@ En este orden. Cada paso se puede probar por separado antes de seguir.
    - Cada acción manda la versión de la mesa: si no coincide, se rechaza (un
      doble toque no cuenta dos veces).
    - Cada acción decide qué rol puede llamarla, como pide `CLAUDE.md`.
-4. **Bots** (`lib/poker/bot.ts`, nuevo, con tests). Juegan en el servidor
-   cuando les toca.
+4. ~~Bots~~ **hechos**; falta que jueguen en el servidor cuando les toca.
 5. **Pantalla** (`components/online/`, nuevo): la mesa ovalada reutilizando
    `RingTable` y `PlayingCard` de Entrenar; pozo, fichas, quién habla, el reloj
    y los botones. El celular pregunta por cambios cada 1,5 segundos.
@@ -181,10 +128,11 @@ En este orden. Cada paso se puede probar por separado antes de seguir.
 
 - **Adivinar un PIN:** con 6 dígitos son un millón de combinaciones. El login
   ya tarda medio segundo por intento; igual conviene sumar un límite de
-  intentos fallidos cuando se haga.
+  intentos fallidos (sigue pendiente).
 - **Costo de la base (Neon, plan gratis):** mientras se juega, la base no se
   duerme. Una noche de 4 horas gasta unas 4 de las ~100 horas de cómputo
-  gratis por mes. Antes de empezar hay que ver cuánto usa la app hoy.
+  gratis por mes. Antes de abrirla al grupo hay que ver en el panel de Neon cuánto usa la app
+  hoy (desde acá no se puede ver).
 - **Demora:** preguntando cada 1,5 segundos, entre que alguien juega y los
   demás lo ven puede pasar hasta eso. Para poker alcanza. Si molesta, más
   adelante se puede pasar a WebSockets: Vercel los soporta desde 2026, pero la
