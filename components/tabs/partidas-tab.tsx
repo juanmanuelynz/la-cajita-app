@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { IconTabsList } from "@/components/icon-tabs"
-import { Globe, History, Spade } from "lucide-react"
+import { Globe, Spade } from "lucide-react"
 import {
   Trash2,
   Plus,
@@ -25,7 +25,7 @@ import { OnlineLobby } from "@/components/online/online-table"
 import * as online from "@/lib/online-actions"
 import type { OnlineTableSummary } from "@/lib/online-actions"
 
-type PartidasSubtab = "partida" | "historial" | "sueltas" | "online"
+type PartidasSubtab = "partida" | "sueltas" | "online"
 
 interface PartidasTabProps {
   /** Partidas del torneo seleccionado (sin sueltas). */
@@ -211,7 +211,6 @@ export function PartidasTab({
         <IconTabsList
           tabs={[
             { value: "partida", label: "Partida", icon: Spade },
-            ...(guest ? [] : [{ value: "historial", label: "Historial", icon: History }]),
             { value: "sueltas", label: "Sueltas", icon: Zap },
             { value: "online", label: "Online", icon: Globe, dot: onlineTables.length > 0 },
           ]}
@@ -338,12 +337,10 @@ export function PartidasTab({
             </span>
           </Button>
         </div>
-      </TabsContent>
-
-      {!guest && (
-        <TabsContent value="historial" className="pt-4 pb-8 mt-0">
-          <div className="space-y-1">
-            <h2 className="text-xl font-normal mb-4">Historial de Partidas</h2>
+        {/* Historial del torneo: es del torneo, así que va acá y no en una pestaña aparte. */}
+        {!guest && (
+          <div className="mt-8 space-y-1">
+            <h2 className="text-xl font-normal mb-4">Historial del torneo</h2>
             <div className="space-y-2">
               {matches.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Todavía no hay partidas en este torneo.</p>
@@ -352,8 +349,8 @@ export function PartidasTab({
               )}
             </div>
           </div>
-        </TabsContent>
-      )}
+        )}
+      </TabsContent>
 
       <TabsContent value="online" className="pt-4 pb-8 mt-0">
         <OnlineLobby onOpen={onOpenOnline} />

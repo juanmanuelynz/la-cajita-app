@@ -58,7 +58,7 @@ Decisiones chicas tomadas al hacerlo (se pueden cambiar):
 
 ### Dónde está
 
-- Pestaña nueva **Partidas → Online**, al lado de Partida, Historial y Sueltas.
+- Pestaña nueva **Partidas → Online**, al lado de Partida y Sueltas (desde el 17/12/2026 el historial del torneo está adentro de Partida, abajo).
   La ven todos (admin, jugadores e invitados).
 - Cuando hay una mesa abierta: un puntito verde en la pestaña "Online" y un aviso
   arriba de "Partida" ("Hay una mesa online abierta (3/8) · Sentarme").
