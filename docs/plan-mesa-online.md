@@ -46,9 +46,12 @@ Decisiones chicas tomadas al hacerlo (se pueden cambiar):
 Agregado el 17/12/2026, a pedido:
 
 - **Quién reparte:** el primero se sortea y después rota mano a mano.
-- **Elige el que reparte** (tercer modo de juego): antes de cada mano el que
-  reparte elige Hold'em, Omaha o Manhattan (con el mazo que se eligió al crear
-  la mesa). Tiene 20 segundos (`CHOOSE_MS`); si no elige, se repite el juego
+- **Juego y mazo, cada uno fijo o cambiando:** al crear la mesa se elige el
+  juego (Hold'em, Omaha, Manhattan o los tres) y el mazo (Long, Short o los
+  dos). Si queda más de una combinación, se elige cómo cambia: **se rota** (una
+  vuelta de la mesa con cada combinación; con los dos mazos, primero las Long y
+  después las Short) o **elige el que reparte** antes de cada mano, entre esas
+  combinaciones. Tiene 20 segundos (`CHOOSE_MS`); si no elige, se repite la
   anterior. Un bot que reparte elige al azar.
 - **Etiqueta "Online"** en la lista de Sueltas para las que salieron de la mesa
   online (`online_tables.match_id`).

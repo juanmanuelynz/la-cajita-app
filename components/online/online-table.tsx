@@ -47,9 +47,12 @@ const isNetwork = (e: unknown) => e instanceof TypeError
 // ── Lista y armado ──────────────────────────────────────────────────────────
 
 interface Setup {
-  mode: "fijo" | "rota" | "elige"
-  game: GameId
-  deck: DeckType
+  /** Un juego fijo, o los tres. */
+  game: GameId | "todos"
+  /** Un mazo fijo, o los dos. */
+  deck: DeckType | "ambos"
+  /** Si hay más de una combinación de juego y mazo: se rota o elige el que reparte. */
+  change: "rota" | "elige"
   structure: Structure
   cajita: number
   luz: number
@@ -60,9 +63,9 @@ interface Setup {
 }
 
 const DEFAULT_SETUP: Setup = {
-  mode: "fijo",
   game: "holdem",
   deck: "long",
+  change: "rota",
   structure: "luz",
   cajita: 2000,
   luz: 100,
@@ -72,8 +75,13 @@ const DEFAULT_SETUP: Setup = {
   botLevel: "media",
 }
 
-const variantsOf = (s: Setup): Variant[] =>
-  s.mode === "fijo" ? [{ game: s.game, deck: s.deck }] : GAME_IDS.map((game) => ({ game, deck: s.deck }))
+/** Los juegos de la mesa (juego × mazo). Rotando con los dos mazos: primero una vuelta Long y después una Short. */
+const variantsOf = (s: Setup): Variant[] => {
+  const decks: DeckType[] = s.deck === "ambos" ? ["long", "short"] : [s.deck]
+  const games: GameId[] = s.game === "todos" ? [...GAME_IDS] : [s.game]
+  return decks.flatMap((deck) => games.map((game) => ({ game, deck })))
+}
+const modeOf = (s: Setup) => (variantsOf(s).length > 1 ? s.change : "fijo")
 const seatsFor8 = (s: Setup) => Math.min(8, ...variantsOf(s).map((v) => maxSeats(v)))
 
 function CreateForm({ onCreated, onCancel }: { onCreated: (id: string) => void; onCancel: () => void }) {
@@ -92,7 +100,7 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (id: string) => void; 
     setError(null)
     try {
       const r = await online.createOnlineTable({
-        mode: s.mode,
+        mode: modeOf(s),
         structure: s.structure,
         luz: s.luz,
         small: s.small,
@@ -107,37 +115,46 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (id: string) => void; 
       setBusy(false)
     }
   }
+  const several = variantsOf(s).length > 1
+  const what = [s.game === "todos" && "el juego", s.deck === "ambos" && "el mazo"].filter(Boolean).join(" y ")
 
   return (
     <div className="space-y-5">
       <Field title="Juego">
         <Choice
-          value={s.mode}
-          onChange={(mode) => set({ mode })}
-          options={[
-            { id: "fijo", label: "Fijo" },
-            { id: "rota", label: "Se rota" },
-            { id: "elige", label: "Elige el que reparte" },
-          ]}
+          value={s.game}
+          onChange={(game) => set({ game })}
+          options={[...GAME_IDS.map((id) => ({ id, label: GAMES[id].name })), { id: "todos" as const, label: "Los tres" }]}
         />
-        {s.mode === "fijo" ? (
-          <Choice value={s.game} onChange={(game) => set({ game })} options={GAME_IDS.map((id) => ({ id, label: GAMES[id].name }))} />
-        ) : s.mode === "rota" ? (
-          <p className="px-1 text-xs text-muted-foreground">Una vuelta de cada uno: Hold&apos;em, Omaha y Manhattan.</p>
-        ) : (
-          <p className="px-1 text-xs text-muted-foreground">
-            Antes de cada mano, el que reparte elige Hold&apos;em, Omaha o Manhattan (si no elige en 20 segundos, se repite el anterior).
-          </p>
-        )}
+      </Field>
+      <Field title="Mazo">
         <Choice
           value={s.deck}
           onChange={(deck) => set({ deck })}
           options={[
             { id: "long", label: "Long (52)" },
             { id: "short", label: "Short (36)" },
+            { id: "ambos", label: "Los dos" },
           ]}
         />
       </Field>
+      {several && (
+        <Field title={`Cómo cambia ${what}`}>
+          <Choice
+            value={s.change}
+            onChange={(change) => set({ change })}
+            options={[
+              { id: "rota", label: "Se rota" },
+              { id: "elige", label: "Elige el que reparte" },
+            ]}
+          />
+          <p className="px-1 text-xs text-muted-foreground">
+            {s.change === "rota"
+              ? `Una vuelta de la mesa con cada uno: ${variantsOf(s).map(variantLabel).join(", ")}.`
+              : `Antes de cada mano, el que reparte elige ${what} (si no elige en 20 segundos, se repite el anterior).`}
+          </p>
+        </Field>
+      )}
 
       <Field title="Para entrar a la mano">
         <Choice
@@ -434,8 +451,10 @@ export function OnlineTableScreen({ id, onExit }: { id: string; onExit: () => vo
           {v.choosing.seat === me ? (
             <>
               <p className="font-semibold">Repartís vos: ¿qué se juega?</p>
-              <div className="grid gap-2">
-                {v.choosing.options.map((o) => (
+              <div className={cn("grid gap-2", v.choosing.options.length > 3 && "grid-cols-2")}>
+                {[...v.choosing.options]
+                  .sort((a, b) => GAME_IDS.indexOf(a.game) - GAME_IDS.indexOf(b.game) || a.deck.localeCompare(b.deck))
+                  .map((o) => (
                   <Button
                     key={`${o.game}:${o.deck}`}
                     className="h-11 font-bold"
@@ -444,7 +463,7 @@ export function OnlineTableScreen({ id, onExit }: { id: string; onExit: () => vo
                   >
                     {variantLabel(o)}
                   </Button>
-                ))}
+                  ))}
               </div>
               <p className="text-xs text-muted-foreground">Te quedan {secondsLeft(v.choosing.deadline)} s (si no, se repite el anterior)</p>
             </>
