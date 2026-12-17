@@ -145,13 +145,31 @@ sabe cómo juega cada uno.
 - **Para no ser previsibles:** bluffean a veces (solo contra 1 o 2), juegan
   lento una mano muy buena y el tamaño de la apuesta varía. Las frecuencias de
   cada nivel están en `BOT_PROFILES`.
+- **Re-suben de bluff** (17/12/2026, pedido del grupo): cuando les apuestan
+  después del flop, contra 1 o 2 y solo contra una apuesta sola (no entran en
+  una guerra de subidas), a veces suben con una mano floja o con un proyecto en
+  vez de irse o pagar: Fácil nunca, Media 4%, Difícil y Nano 6% (Difícil más
+  con posición, Nano más contra quien se va mucho). No arriesgan más de la
+  mitad de sus fichas y suben del mismo tamaño que con valor.
+  Medido en mesas solo de bots (`scripts/lab`, 800 manos): de las subidas
+  después del flop, entre 6% y 17% son de bluff.
+- **Cuánto bluffean (medido el 17/12/2026, 800 manos de 6 bots):** de sus
+  apuestas en el river, solo 3% a 5% son bluff. La teoría de un solo river
+  (`lib/poker/gto.ts`, B/(P+2B)) da 25% a 33% con apuestas de medio pozo a
+  pozo, así que **bluffean bastante menos que lo "justo"**: contra un bot, una
+  apuesta en el river casi siempre es una mano buena. No se cambió todavía.
 
 ### Cuánto le gana cada nivel al otro (medido)
 
 `npx tsx scripts/lab/bot-levels.ts 1500 80 <semilla>` (unos 7 minutos por
 semilla). Mesas de 6 solo de bots, 3 de cada tipo en asientos alternados, con
 luz, 1.500 manos; se mide cuánto gana cada tipo en **luces cada 100 manos**.
-Promedio de 4 semillas (1 a 4), Hold'em Long, 80 simulaciones por decisión:
+Promedio de 4 semillas (1 a 4), Hold'em Long, 80 simulaciones por decisión.
+Se volvió a medir el 17/12/2026 con la re-subida de bluff y casi no cambió:
+Media vs Fácil +225 (4 de 4), Difícil vs Media +27 (3 de 4), Difícil vs Fácil
++259 (4 de 4), Nano vs Difícil −21 (1 de 4; una semilla da −83), Nano vs Media
++43 (4 de 4), y contra pagador / maníaco / miedoso Difícil +575 / +619 / +104
+y Nano +763 / +665 / +110. La tabla de abajo es la medición anterior:
 
 | Par | Gana el primero | Semillas a favor |
 |---|---|---|

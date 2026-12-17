@@ -347,6 +347,32 @@ describe("Bots: niveles y Nano", () => {
     expect(d.reason).not.toContain("te vio")
   })
 
+  it("a veces re-sube de bluff contra una apuesta sola; el fácil nunca, y nunca en una guerra de subidas", () => {
+    // Le apuestan 500 en un pozo de 1500 en el flop; tiene 10%: sin bluff se iría siempre.
+    const base = sit({ equity: 0.1, street: "flop", legal: legal({ minTo: 1000, maxTo: 20000 }), raises: 1 })
+    const count = (s: Situation, p: typeof BOT_PROFILES.dificil) => {
+      const rng = seededRng(9)
+      let n = 0
+      for (let i = 0; i < 4000; i++) {
+        const d = decide(s, rng, p)
+        if (d.action.type === "raise") {
+          n++
+          expect(d.reason).toContain("bluff")
+          expect(d.action.to).toBeLessThanOrEqual(10000) // no arriesga más de la mitad
+        }
+      }
+      return n / 4000
+    }
+    const dificil = count(base, BOT_PROFILES.dificil)
+    expect(dificil).toBeGreaterThan(0.03)
+    expect(dificil).toBeLessThan(0.1)
+    expect(count(base, BOT_PROFILES.media)).toBeGreaterThan(0.015)
+    expect(count(base, BOT_PROFILES.facil)).toBe(0)
+    expect(count({ ...base, raises: 2 }, BOT_PROFILES.dificil)).toBe(0)
+    expect(count({ ...base, street: "preflop" }, BOT_PROFILES.dificil)).toBe(0)
+    expect(count({ ...base, opponents: 3 }, BOT_PROFILES.dificil)).toBe(0)
+  })
+
   it("lo que aprende de vos: cuántas veces te fuiste cuando te apostaron, sin contar dos veces la misma mano", () => {
     let t = startHand(createTable({ ...DEFAULT_CONFIG }, names(2)), seededRng(1))
     // Habla primero el 1; el 0 es el que reparte.

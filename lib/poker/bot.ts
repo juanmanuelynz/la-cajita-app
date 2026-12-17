@@ -13,7 +13,8 @@
 // posiciones, como en Entrenar (adaptación nuestra). Los tamaños de las
 // subidas fuera de la apertura (3× la subida, 2,5× la resubida) son nuestros.
 //
-// Para que no sean 100% previsibles: a veces bluffean, a veces juegan lento una
+// Para que no sean 100% previsibles: a veces bluffean (también re-suben de bluff
+// cuando les apuestan, desde el 17/12/2026), a veces juegan lento una
 // mano muy buena y el tamaño de la apuesta varía un poco.
 //
 // Niveles (BOT_PROFILES): fácil (paga todo, casi no bluffea), media, difícil
@@ -246,6 +247,8 @@ export interface BotProfile {
   bluff: number
   /** Apostar con chances (proyecto) en el flop o el turn cuando nadie apostó. */
   semiBluff: number
+  /** Re-subir de bluff (o con chances) cuando le apuestan, después del flop y contra 1 o 2. */
+  bluffRaise: number
   /** Con una mano muy buena, pasar o solo pagar en vez de apostar. */
   slowplay: number
   /** Fuerza (equity sobre su parte justa) para apostar por valor. */
@@ -269,13 +272,13 @@ export interface BotProfile {
 export const BOT_PROFILES: Record<BotLevel, BotProfile> = {
   // Pez: paga casi todo, casi nunca bluffea y apuesta solo con manos buenas.
   // La lección: apostale tus manos buenas y no lo bluffees.
-  facil: { reads: 0, bluffMix: 1, callMargin: -0.08, bluff: 0.03, semiBluff: 0, slowplay: 0.3, valueAt: 1.7, raiseAt: 1.9, sizing: "pez", position: false, ranges: false, adapts: false },
+  facil: { reads: 0, bluffMix: 1, callMargin: -0.08, bluff: 0.03, semiBluff: 0, bluffRaise: 0, slowplay: 0.3, valueAt: 1.7, raiseAt: 1.9, sizing: "pez", position: false, ranges: false, adapts: false },
   // Razonable: lee a medias lo que le apuestan y el tamaño sigue a la mano.
-  media: { reads: 0.6, bluffMix: 0.25, callMargin: 0.02, bluff: 0.1, semiBluff: 0.15, slowplay: 0.15, valueAt: 1.5, raiseAt: 1.8, sizing: "segun", position: false, ranges: true, adapts: false },
+  media: { reads: 0.6, bluffMix: 0.25, callMargin: 0.02, bluff: 0.1, semiBluff: 0.15, bluffRaise: 0.04, slowplay: 0.15, valueAt: 1.5, raiseAt: 1.8, sizing: "segun", position: false, ranges: true, adapts: false },
   // Difícil: lee rangos, apuesta con proyectos, usa la posición y no se le lee el tamaño.
-  dificil: { reads: 1, bluffMix: 0.12, callMargin: 0, bluff: 0.12, semiBluff: 0.15, slowplay: 0.12, valueAt: 1.35, raiseAt: 1.5, sizing: "parejo", position: true, ranges: true, adapts: false },
+  dificil: { reads: 1, bluffMix: 0.12, callMargin: 0, bluff: 0.12, semiBluff: 0.15, bluffRaise: 0.06, slowplay: 0.12, valueAt: 1.35, raiseAt: 1.5, sizing: "parejo", position: true, ranges: true, adapts: false },
   // Nano: como difícil, y además te estudia durante la sesión.
-  nano: { reads: 1, bluffMix: 0.12, callMargin: 0, bluff: 0.12, semiBluff: 0.15, slowplay: 0.12, valueAt: 1.35, raiseAt: 1.5, sizing: "parejo", position: true, ranges: true, adapts: true },
+  nano: { reads: 1, bluffMix: 0.12, callMargin: 0, bluff: 0.12, semiBluff: 0.15, bluffRaise: 0.06, slowplay: 0.12, valueAt: 1.35, raiseAt: 1.5, sizing: "parejo", position: true, ranges: true, adapts: true },
 }
 
 /** Compatibilidad: las frecuencias del bot de siempre (nivel media). */
@@ -393,6 +396,8 @@ export interface Situation {
   inPosition?: boolean
   /** Lo que Nano sabe de los rivales (el que menos se va cuando le apuestan). */
   exploit?: ReturnType<typeof exploitOf>
+  /** Apuestas y subidas que ya hubo en esta calle (1 = le apostaron una vez). */
+  raises?: number
 }
 
 export interface BotDecision {
@@ -476,13 +481,33 @@ export function decide(s: Situation, rng: Rng, profile: BotProfile = BOT_PROFILE
 
   // Le apostaron: ¿le alcanza para pagar?
   const needed = legal.toCall / (pot + legal.toCall)
+  // A veces re-sube de bluff (o con chances, en el flop o el turn) en vez de irse o
+  // pagar: solo contra una apuesta sola (no entra en una guerra de subidas), contra
+  // 1 o 2 y sin arriesgar más de la mitad de lo que tiene. El tamaño es el mismo que
+  // cuando sube con valor, así no se lo lee.
+  const raiseFrac = () => (profile.sizing === "parejo" ? 0.6 : 0.4 + rng() * 0.4)
+  const weak = street === "river" ? strength < 0.5 : strength < 0.9
+  if (
+    legal.canRaise && profile.bluffRaise > 0 && opponents <= 2 && street && street !== "preflop" &&
+    (s.raises ?? 1) <= 1 && weak && equity < needed + 0.2 && rng() < profile.bluffRaise * bluffScale
+  ) {
+    const to = sizeTo(legal, legal.minTo + (pot + legal.toCall) * raiseFrac(), chip)
+    if (to <= legal.maxTo * 0.5) {
+      const draw = street !== "river" && strength >= 0.7
+      return {
+        action: { type: "raise", to },
+        equity,
+        source: "equity",
+        reason: why(draw ? `Re-subió con chances: tenía ${pct} de ganar y además puede hacer que te vayas` : `Re-subió de bluff: tenía solo ${pct} de ganar`),
+      }
+    }
+  }
   if (equity < needed + profile.callMargin) {
     return { action: { type: "fold" }, equity, source: "equity", reason: `Se fue: tenía ${pct} de ganar y para pagar necesitaba ${Math.round(needed * 100)}%` }
   }
   // Muy por encima de lo que necesita: sube (o a veces solo paga para disimular).
   if (legal.canRaise && strength >= profile.raiseAt && equity >= needed + 0.2 && rng() >= profile.slowplay) {
-    const frac = profile.sizing === "parejo" ? 0.6 : 0.4 + rng() * 0.4
-    return { action: { type: "raise", to: sizeTo(legal, legal.minTo + (pot + legal.toCall) * frac, chip) }, equity, source: "equity", reason: `Subió: tenía ${pct} de ganar, mucho más de lo que necesitaba` }
+    return { action: { type: "raise", to: sizeTo(legal, legal.minTo + (pot + legal.toCall) * raiseFrac(), chip) }, equity, source: "equity", reason: `Subió: tenía ${pct} de ganar, mucho más de lo que necesitaba` }
   }
   return { action: { type: "call" }, equity, source: "equity", reason: `Pagó: tenía ${pct} de ganar y le alcanzaba con ${Math.round(needed * 100)}%` }
 }
@@ -562,6 +587,11 @@ function lastToAct(h: HandState, seat: number): boolean {
   return live.length > 0 && live[live.length - 1].seat === seat
 }
 
+/** Apuestas y subidas de esta calle (con monto: las de `to`), sin contar luz ni ciegas. */
+function raisesThisStreet(h: HandState): number {
+  return h.log.filter((x) => x.street === h.street && x.to !== undefined).length
+}
+
 /** Opciones de la decisión: cuántas simulaciones y lo que se sabe de cada asiento. */
 export interface BotOptions {
   trials?: number
@@ -600,7 +630,7 @@ export function botDecide(t: TableState, rng: Rng = Math.random, opts: number | 
   const trials = o.trials ?? BOT_TRIALS[h.variant.game]
   const equity = estimateRangeEquity(me.hole, h.board, h.variant, ranges, trials, rng)
   return decide(
-    { legal, pot: potTotal(h), opponents: rivals.length, equity, chip: t.config.chip, street: h.street, inPosition: h.street === "preflop" ? undefined : lastToAct(h, me.seat), exploit },
+    { legal, pot: potTotal(h), opponents: rivals.length, equity, chip: t.config.chip, street: h.street, inPosition: h.street === "preflop" ? undefined : lastToAct(h, me.seat), exploit, raises: raisesThisStreet(h) },
     rng,
     profile,
   )
