@@ -51,6 +51,19 @@ export interface TableConfig {
   luz: number
   /** Ciegas chica y grande (con ciegas). */
   blinds: { small: number; big: number }
+  /**
+   * Con ciegas: ante que pone cada jugador antes de repartir (torneos). Va al
+   * pozo pero no cuenta como apuesta de la calle. Sin el campo o 0: sin ante.
+   */
+  ante?: number
+  /**
+   * A cuánto se redondean los tamaños de apuesta que se proponen (bots y
+   * botones rápidos). Sin el campo: `chip`. En torneo las ciegas y el ante van
+   * de a 1 ficha, pero apostar 51.501 no lo hace nadie: se redondea a la chica.
+   */
+  betStep?: number
+  /** Cómo se muestran los montos: pesos (mesa de la casa) o fichas de torneo. Sin el campo: pesos. */
+  unit?: "pesos" | "fichas"
   /** Juegos de la mesa: uno (fijo) o varios (se rota una vuelta de cada uno). */
   variants: Variant[]
   /** Ficha más chica: las apuestas son múltiplos (salvo un all-in). */
@@ -190,6 +203,8 @@ export function createTable(config: TableConfig, players: { id: string; name: st
     if (small <= 0 || big < small || small % config.chip !== 0 || big % config.chip !== 0) {
       throw new Error(`Las ciegas van de a ${config.chip} y la grande no puede ser menor que la chica`)
     }
+    const ante = config.ante ?? 0
+    if (ante < 0 || ante % config.chip !== 0) throw new Error(`El ante va de a ${config.chip}`)
   }
   if (config.cajita <= 0 || config.cajita % config.chip !== 0) throw new Error(`La cajita va de a ${config.chip}`)
   return {
@@ -351,6 +366,8 @@ export function startHand(
   if (cfg.structure === "luz") {
     for (const p of players) post(p, cfg.luz, false)
   } else {
+    // El ante primero (si no le alcanza para todo, queda all-in con lo que puso).
+    if (cfg.ante) for (const p of players) post(p, cfg.ante, false)
     // Mano a mano el que reparte (último de la lista) pone la chica.
     const sb = players.length === 2 ? players[1] : players[0]
     const bb = players.length === 2 ? players[0] : players[1]

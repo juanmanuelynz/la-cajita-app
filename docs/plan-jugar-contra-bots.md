@@ -52,6 +52,41 @@ se retoma ese plan; el motor de la mano y los bots de acá se reutilizan tal cua
   ciegas (arrancan en $100 la chica y $200 la grande), sin luz. Todo en
   múltiplos de $100.
 
+### Modo torneo (18/12/2026)
+
+Pedido de Lomba: practicar una mesa final de torneo online (vos contra hasta 7
+bots) con ciegas que suben, para entrenar cada cuánto entrar y cómo apostar
+cuando las ciegas te comen.
+
+- **"Tipo de mesa": Mesa de la casa / Torneo.** El torneo es siempre con
+  ciegas y ante, sin recompra: el que se queda sin fichas queda afuera con su
+  puesto (si caen dos en la misma mano, queda mejor el que tenía más). Termina
+  para vos cuando quedás afuera o ganás; el resumen muestra los puestos.
+- **Estructura copiada, no inventada:** GGPoker "PLO Bounty Hyper $10.80",
+  sacada del lobby (pestaña Estructura) por Lomba el 18/12/2026: 28 niveles,
+  10.000 fichas (100 BB), niveles de 3 minutos (`GG_PLO_HYPER` en
+  `lib/poker/tournament.ts`). Allá es Omaha pot-limit; acá se juega sin
+  límite, como en la casa, y la app lo dice. No hay estructura de Speed Racer:
+  no está publicada y Lomba todavía no la mandó.
+- **Suben por manos o por minutos** (se elige al armar): cada X manos (6 por
+  defecto, nuestro) o cada X minutos (3 por defecto, el del original). Por
+  minutos el reloj corre aunque pienses o salgas de la app. El nivel cambia
+  entre manos; después del 28 se queda en el 28.
+- **Fichas al arrancar:** escenarios nuestros (Parejos, Un bot grande, Vos
+  corto, Vos grande) alrededor de un promedio en ciegas grandes (25 por
+  defecto) y cada asiento se puede cambiar. Nivel inicial por defecto: 18
+  (1.000/2.000, ante 250).
+- **Fichas y BB:** cada stack se ve en fichas y en ciegas grandes; los montos
+  van sin "$" (`config.unit = "fichas"`).
+- Ciegas y ante van de a 1 ficha (`chip: 1`), pero las apuestas que proponen
+  los bots y los botones rápidos se redondean a la ciega chica (`betStep`).
+- **Tarjetas de tiempo** de GGPoker (5 al arrancar, +1 en el nivel 21; Lomba
+  cree que de 10 o 15 s): no están, porque la Mesa de práctica no tiene reloj
+  por jugada.
+- **Los bots no juegan "de torneo":** deciden igual que en la mesa de la casa
+  (chance contra lo que pagan); no ajustan por ICM ni por stack corto más allá
+  de eso.
+
 ### Reglas
 
 Las mismas que la mesa online:

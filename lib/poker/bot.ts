@@ -636,7 +636,7 @@ export function botDecide(t: TableState, rng: Rng = Math.random, opts: number | 
   const trials = o.trials ?? BOT_TRIALS[h.variant.game]
   const equity = estimateRangeEquity(me.hole, h.board, h.variant, ranges, trials, rng)
   return decide(
-    { legal, pot: potTotal(h), opponents: rivals.length, equity, chip: t.config.chip, street: h.street, inPosition: h.street === "preflop" ? undefined : lastToAct(h, me.seat), exploit, raises: raisesThisStreet(h) },
+    { legal, pot: potTotal(h), opponents: rivals.length, equity, chip: t.config.betStep ?? t.config.chip, street: h.street, inPosition: h.street === "preflop" ? undefined : lastToAct(h, me.seat), exploit, raises: raisesThisStreet(h) },
     rng,
     profile,
   )

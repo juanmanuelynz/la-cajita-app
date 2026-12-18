@@ -46,8 +46,27 @@ import type { DeckType } from "@/lib/poker/cards"
 import { CardRow } from "./playing-card"
 import { PotPill, RingTable, type RingSeat } from "./table-view"
 import { pesos } from "./drill-shell"
+import {
+  alive,
+  eliminate,
+  inBB,
+  levelIndex,
+  newTournament,
+  scenarioStacks,
+  SCENARIO_NAMES,
+  structureById,
+  tournamentOver,
+  untilNextLevel,
+  withLevel,
+  GG_PLO_HYPER,
+  type LevelBy,
+  type StackScenario,
+  type TournamentState,
+} from "@/lib/poker/tournament"
 
 const STORAGE_KEY = "la-cajita:bots:mesa"
+/** El torneo de la mesa guardada (niveles y puestos), o nada si es mesa de la casa. */
+const TOUR_KEY = "la-cajita:bots:torneo"
 
 interface Thought {
   seat: number
@@ -67,6 +86,8 @@ const BOT_DELAY_MS = 900
 type Mode = "fijo" | "rota"
 
 interface Setup {
+  /** Mesa de la casa (cajitas, ciegas o luz fijas) o torneo (ciegas que suben, sin recompra). */
+  kind: "cash" | "torneo"
   mode: Mode
   game: GameId
   deck: DeckType
@@ -80,9 +101,20 @@ interface Setup {
   botLevel: "auto" | Difficulty
   /** Desafiar a Nano (solo desde el nivel NANO_UNLOCK_LEVEL). */
   nano: boolean
+  /** Torneo: nivel con el que arranca (índice: 0 = nivel 1). */
+  tLevel: number
+  tLevelBy: LevelBy
+  tEveryHands: number
+  tEveryMinutes: number
+  tScenario: StackScenario
+  /** Fichas promedio al arrancar, en ciegas grandes del nivel inicial. */
+  tAvgBB: number
+  /** Fichas de cada asiento (0 = vos) en ciegas grandes: el escenario, editable. */
+  tStacks: number[]
 }
 
 const DEFAULT_SETUP: Setup = {
+  kind: "cash",
   mode: "fijo",
   game: "holdem",
   deck: "long",
@@ -94,6 +126,14 @@ const DEFAULT_SETUP: Setup = {
   big: 200,
   botLevel: "auto",
   nano: false,
+  // Nivel 18 (1.000/2.000): ciegas de mesa final en el torneo copiado.
+  tLevel: 17,
+  tLevelBy: "hands",
+  tEveryHands: 6,
+  tEveryMinutes: GG_PLO_HYPER.minutesPerLevel,
+  tScenario: "parejos",
+  tAvgBB: 25,
+  tStacks: scenarioStacks("parejos", 5, 25),
 }
 
 const variantsOf = (s: Setup): Variant[] =>
@@ -101,6 +141,11 @@ const variantsOf = (s: Setup): Variant[] =>
 
 /** Bots que entran en la mesa con ese armado (el juego más justo manda). */
 const maxBots = (s: Setup) => Math.min(...variantsOf(s).map((v) => maxSeats(v))) - 1
+
+/** Fichas de torneo: sin el signo de pesos. */
+export const fichas = (n: number) => n.toLocaleString("es-AR")
+/** Cómo se muestran los montos de esta mesa (pesos, o fichas en un torneo). */
+export const moneyOf = (t: TableState) => (t.config.unit === "fichas" ? fichas : pesos)
 
 export const variantLabel = (v: Variant) => `${GAMES[v.game].name} ${v.deck === "short" ? "Short" : "Long"}`
 
@@ -264,14 +309,39 @@ function SetupScreen({
   const set = (patch: Partial<Setup>) =>
     setS((prev) => {
       const next = { ...prev, ...patch }
+      // Torneo: mesa final completa por defecto (los que entren con este juego).
+      if (patch.kind === "torneo" && prev.kind !== "torneo") next.bots = maxBots(next)
       next.bots = Math.max(1, Math.min(next.bots, maxBots(next)))
       if (next.big < next.small) next.big = next.small
+      // Cambió el escenario, el promedio o cuántos son: se vuelven a armar las fichas.
+      if (patch.tScenario !== undefined || patch.tAvgBB !== undefined || next.tStacks.length !== next.bots + 1) {
+        next.tStacks = scenarioStacks(next.tScenario, next.bots + 1, next.tAvgBB)
+      }
       return next
     })
   const limit = maxBots(s)
 
+  const tour = s.kind === "torneo"
+  const tLevel = GG_PLO_HYPER.levels[s.tLevel]
+
   return (
     <div className="space-y-5">
+      <Field title="Tipo de mesa">
+        <Choice
+          value={s.kind}
+          onChange={(kind) => set({ kind })}
+          options={[
+            { id: "cash", label: "Mesa de la casa" },
+            { id: "torneo", label: "Torneo" },
+          ]}
+        />
+        <p className="px-1 text-xs text-muted-foreground">
+          {tour
+            ? "Mesa final: las ciegas suben, no hay recompra y el que se queda sin fichas queda afuera."
+            : "Con cajitas: si te quedás sin fichas pedís otra. Las ciegas o la luz no cambian."}
+        </p>
+      </Field>
+
       <Field title="Juego">
         <Choice
           value={s.mode}
@@ -301,8 +371,84 @@ function SetupScreen({
         <p className="px-1 text-xs text-muted-foreground">
           Hasta {limit} con este juego (no dan las cartas para más).
         </p>
-        <Stepper label="Cajita" value={s.cajita} step={500} min={1000} max={50000} onChange={(cajita) => set({ cajita })} />
+        {!tour && <Stepper label="Cajita" value={s.cajita} step={500} min={1000} max={50000} onChange={(cajita) => set({ cajita })} />}
       </Field>
+
+      {tour && (
+        <>
+          <Field title="Ciegas">
+            <Stepper
+              label="Arranca en el nivel"
+              value={s.tLevel + 1}
+              step={1}
+              min={1}
+              max={GG_PLO_HYPER.levels.length}
+              money={false}
+              onChange={(n) => set({ tLevel: n - 1 })}
+            />
+            <p className="px-1 text-xs text-muted-foreground">
+              Ciegas {fichas(tLevel.small)}/{fichas(tLevel.big)} · ante {fichas(tLevel.ante)}
+            </p>
+            <Choice
+              value={s.tLevelBy}
+              onChange={(tLevelBy) => set({ tLevelBy })}
+              options={[
+                { id: "hands", label: "Suben por manos" },
+                { id: "minutes", label: "Suben por minutos" },
+              ]}
+            />
+            {s.tLevelBy === "hands" ? (
+              <Stepper label="Cada" value={s.tEveryHands} step={1} min={1} max={30} money={false} onChange={(tEveryHands) => set({ tEveryHands })} />
+            ) : (
+              <Stepper label="Cada (minutos)" value={s.tEveryMinutes} step={1} min={1} max={20} money={false} onChange={(tEveryMinutes) => set({ tEveryMinutes })} />
+            )}
+            <p className="px-1 text-xs text-muted-foreground">
+              {s.tLevelBy === "hands"
+                ? `Pasa al nivel siguiente cada ${s.tEveryHands} ${s.tEveryHands === 1 ? "mano" : "manos"}, aunque pienses mucho.`
+                : `Corre el reloj aunque pienses o salgas de la app. En el torneo original, cada ${GG_PLO_HYPER.minutesPerLevel} minutos.`}{" "}
+              Montos de {GG_PLO_HYPER.source}. Allá es Omaha pot-limit; acá se juega sin límite, como en la casa.
+            </p>
+          </Field>
+
+          <Field title="Fichas al arrancar">
+            <div className="grid grid-cols-2 gap-1.5">
+              {(Object.keys(SCENARIO_NAMES) as StackScenario[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => set({ tScenario: k })}
+                  className={cn(
+                    "rounded-full border px-2 py-1.5 text-sm",
+                    s.tScenario === k ? "border-primary bg-primary/15 font-semibold text-primary" : "text-muted-foreground",
+                  )}
+                >
+                  {SCENARIO_NAMES[k]}
+                </button>
+              ))}
+            </div>
+            <Stepper label="Promedio (ciegas grandes)" value={s.tAvgBB} step={5} min={5} max={200} money={false} onChange={(tAvgBB) => set({ tAvgBB })} />
+            <div className="space-y-1.5 rounded-xl border p-3">
+              {s.tStacks.map((bb, i) => (
+                <div key={i} className="space-y-0.5">
+                  <Stepper
+                    label={i === HERO ? "Vos" : `Bot ${i}`}
+                    value={bb}
+                    step={bb >= 50 ? 5 : 1}
+                    min={1}
+                    max={2000}
+                    money={false}
+                    onChange={(v) => set({ tStacks: s.tStacks.map((x, j) => (j === i ? v : x)) })}
+                  />
+                  <p className="text-right text-[11px] text-muted-foreground">{fichas(bb * tLevel.big)} fichas · {bb} BB</p>
+                </div>
+              ))}
+            </div>
+            <p className="px-1 text-xs text-muted-foreground">
+              Los escenarios son puntos de partida nuestros: cambiá las fichas de quien quieras.
+            </p>
+          </Field>
+        </>
+      )}
 
       <Field title="Rivales">
         <Choice
@@ -342,6 +488,7 @@ function SetupScreen({
         )}
       </Field>
 
+      {!tour && (
       <Field title="Para entrar a la mano">
         <Choice
           value={s.structure}
@@ -360,11 +507,12 @@ function SetupScreen({
           </>
         )}
       </Field>
+      )}
 
-      <BotsNote structure={s.structure} variants={variantsOf(s)} players={s.bots + 1} />
+      <BotsNote structure={tour ? "ciegas" : s.structure} variants={variantsOf(s)} players={s.bots + 1} />
 
       <Button className="h-12 w-full text-base font-bold" onClick={() => onStart(s)}>
-        Sentarse a jugar
+        {tour ? "Arrancar el torneo" : "Sentarse a jugar"}
       </Button>
       <p className="text-center text-xs text-muted-foreground">Es de práctica: no se anota en ningún lado.</p>
     </div>
@@ -404,6 +552,9 @@ export function seatsFor(t: TableState, heroName: string, hero: number = HERO): 
   const h = t.hand!
   const r = h.result
   const winning = winningCards(h)
+  const m = moneyOf(t)
+  // En torneo, cada stack también en ciegas grandes.
+  const stack = (n: number) => (t.config.unit === "fichas" ? `${m(n)} (${inBB(n, t.config.blinds.big)})` : m(n))
   return t.seats.map((s, i) => {
     const p = h.players.find((x) => x.seat === i)
     const shown = (i === hero && !!p?.hole.length) || (!!r && r.showdown && !!p && !p.folded)
@@ -412,12 +563,13 @@ export function seatsFor(t: TableState, heroName: string, hero: number = HERO): 
     const name = i === hero ? heroName : s.name
     return {
       key: s.id,
-      label: i === hero ? pesos(s.stack) : `${name} · ${pesos(s.stack)}`,
+      // Torneo: el eliminado queda sentado, sin fichas: solo el nombre.
+      label: s.away && t.config.unit === "fichas" ? name : i === hero ? stack(s.stack) : `${name} · ${stack(s.stack)}`,
       hero: i === hero,
       cards: p && shown ? p.hole : undefined,
       used: winning?.hole[i],
-      action: r && won ? { kind: "bet", text: `Gana ${pesos(won)}` } : actionText(t, i),
-      chip: p && !r && p.streetBet > 0 ? pesos(p.streetBet) : undefined,
+      action: r && won ? { kind: "bet", text: `Gana ${m(won)}` } : actionText(t, i),
+      chip: p && !r && p.streetBet > 0 ? m(p.streetBet) : undefined,
       dealer: h.button === i,
     }
   })
@@ -428,7 +580,7 @@ function quickSizes(t: TableState): { label: string; to: number }[] {
   const l = legalActions(t)!
   const h = t.hand!
   const pot = potTotal(h)
-  const chip = t.config.chip
+  const chip = t.config.betStep ?? t.config.chip
   const base = h.currentBet
   const out: { label: string; to: number }[] = []
   const add = (label: string, raw: number) => {
@@ -447,7 +599,8 @@ export function ActionBar({ t, onAct }: { t: TableState; onAct: (a: Action) => v
   const sizes = quickSizes(t)
   // Arranca en "½ pozo" (se vuelve a montar en cada jugada: ver la key en BotTable).
   const [to, setTo] = useState(sizes[Math.min(1, sizes.length - 1)]?.to ?? l.minTo)
-  const chip = t.config.chip
+  const chip = t.config.betStep ?? t.config.chip
+  const m = moneyOf(t)
   const raiseWord = t.hand!.currentBet === 0 ? "Apostar" : "Subir a"
 
   return (
@@ -502,11 +655,11 @@ export function ActionBar({ t, onAct }: { t: TableState; onAct: (a: Action) => v
           </Button>
         ) : (
           <Button variant="outline" className="h-11" onClick={() => onAct({ type: "call" })}>
-            Pago {pesos(l.toCall)}
+            Pago {m(l.toCall)}
           </Button>
         )}
         <Button className="h-11 font-bold" disabled={!l.canRaise} onClick={() => onAct({ type: "raise", to })}>
-          {to === l.maxTo && l.canRaise ? "All-in" : `${raiseWord} ${pesos(to)}`}
+          {to === l.maxTo && l.canRaise ? "All-in" : `${raiseWord} ${m(to)}`}
         </Button>
       </div>
     </div>
@@ -516,6 +669,7 @@ export function ActionBar({ t, onAct }: { t: TableState; onAct: (a: Action) => v
 /** Cómo se repartieron los pozos al terminar la mano. */
 export function PotsResult({ t, name }: { t: TableState; name: (seat: number) => string }) {
   const r = t.hand!.result!
+  const m = moneyOf(t)
   return (
     <>
       {r.pots.map((pot, k) => {
@@ -526,7 +680,7 @@ export function PotsResult({ t, name }: { t: TableState; name: (seat: number) =>
               <span>
                 A <b className="text-foreground">{name(pot.eligible[0])}</b> le vuelven lo que nadie pagó
               </span>
-              <span className="tabular-nums">{pesos(pot.amount)}</span>
+              <span className="tabular-nums">{m(pot.amount)}</span>
             </div>
           )
         }
@@ -536,7 +690,7 @@ export function PotsResult({ t, name }: { t: TableState; name: (seat: number) =>
           <div key={k} className="space-y-0.5">
             {title && (
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                {title} · {pesos(pot.amount)}
+                {title} · {m(pot.amount)}
               </div>
             )}
             {pot.winners.map((w, j) => (
@@ -546,9 +700,9 @@ export function PotsResult({ t, name }: { t: TableState; name: (seat: number) =>
                   {r.showdown && r.handNames[w] ? ` · ${r.handNames[w]}` : ""}
                 </span>
                 {pot.winners.length === 1 ? (
-                  <span className="font-semibold text-emerald-500">+{pesos(pot.amount)}</span>
+                  <span className="font-semibold text-emerald-500">+{m(pot.amount)}</span>
                 ) : (
-                  j === 0 && <span className="text-xs font-semibold text-emerald-500">reparten {pesos(pot.amount)}</span>
+                  j === 0 && <span className="text-xs font-semibold text-emerald-500">reparten {m(pot.amount)}</span>
                 )}
               </div>
             ))}
@@ -616,6 +770,46 @@ function Summary({ t, heroName, onNew }: { t: TableState; heroName: string; onNe
   )
 }
 
+/** Fin del torneo: los puestos (los que siguen en juego, por fichas). */
+function TournamentSummary({ t, tour, heroName, onNew }: { t: TableState; tour: TournamentState; heroName: string; onNew: () => void }) {
+  const playing = t.seats.map((_, i) => i).filter((i) => !(i in tour.places)).sort((a, b) => t.seats[b].stack - t.seats[a].stack)
+  const rows = [
+    ...playing.map((seat) => ({ seat, place: null as number | null })),
+    ...Object.entries(tour.places)
+      .map(([seat, place]) => ({ seat: Number(seat), place }))
+      .sort((a, b) => a.place - b.place),
+  ].sort((a, b) => (a.place ?? 0) - (b.place ?? 0))
+  const heroPlace = tour.places[HERO] ?? null
+  return (
+    <div className="space-y-4">
+      <div className="text-center">
+        <div className="text-xl font-bold">
+          {heroPlace === 1 ? "¡Ganaste el torneo!" : heroPlace ? `Terminaste ${heroPlace}º` : "Dejaste el torneo"}
+        </div>
+        <div className="text-sm text-muted-foreground">
+          {t.handsPlayed} {t.handsPlayed === 1 ? "mano" : "manos"} · nivel {Math.max(0, structureById(tour.structureId).levels.findIndex((l) => l.big === t.config.blinds.big)) + 1}
+        </div>
+      </div>
+      <div className="divide-y rounded-2xl border">
+        {rows.map((r) => (
+          <div key={r.seat} className={cn("flex items-center justify-between px-3 py-2", r.seat === HERO && "bg-primary/10")}>
+            <span className={cn("flex items-center gap-2", r.seat === HERO && "font-semibold")}>
+              <span className="w-7 text-muted-foreground">{r.place ? `${r.place}º` : "—"}</span>
+              {r.seat === HERO ? heroName : t.seats[r.seat].name}
+            </span>
+            <span className="text-sm text-muted-foreground">
+              {r.place === 1 ? "Campeón" : r.place ? "Afuera" : `Sigue con ${inBB(t.seats[r.seat].stack, t.config.blinds.big)}`}
+            </span>
+          </div>
+        ))}
+      </div>
+      <Button className="h-12 w-full text-base font-bold" onClick={onNew}>
+        Nuevo torneo
+      </Button>
+    </div>
+  )
+}
+
 const VERDICT_STYLE: Record<ReviewedSpot["verdict"], { icon: string; tone: string }> = {
   bien: { icon: "✓", tone: "text-emerald-500" },
   mal: { icon: "✗", tone: "text-rose-500" },
@@ -630,7 +824,7 @@ function verdictText(s: ReviewedSpot): string {
 }
 
 /** Repaso de la mano: en cada momento en que te apostaron, pagar o irte. */
-function HandReview({ spots }: { spots: ReviewedSpot[] }) {
+function HandReview({ spots, m = pesos }: { spots: ReviewedSpot[]; m?: (n: number) => string }) {
   const pct = (x: number) => `${Math.round(x * 100)}%`
   return (
     <div className="space-y-2 rounded-2xl border p-3 text-xs">
@@ -642,7 +836,7 @@ function HandReview({ spots }: { spots: ReviewedSpot[] }) {
               <span className="w-12 shrink-0 text-muted-foreground">{STREET_NAMES[s.street]}</span>
               <span className="min-w-0 flex-1 space-y-0.5">
                 <span className="block">
-                  Pagabas {pesos(s.toCall)} para un pozo de {pesos(s.pot + s.toCall)}: necesitabas <b>{pct(s.needed)}</b>, tenías{" "}
+                  Pagabas {m(s.toCall)} para un pozo de {m(s.pot + s.toCall)}: necesitabas <b>{pct(s.needed)}</b>, tenías{" "}
                   <b className={s.equity >= s.needed ? "text-emerald-500" : "text-rose-500"}>{pct(s.equity)}</b>.
                 </span>
                 <span className={cn("block font-semibold", v.tone)}>
@@ -686,6 +880,8 @@ export function BotTable({
 }) {
   const nanoUnlocked = (level ?? 0) >= NANO_UNLOCK_LEVEL
   const [table, setTable] = useState<TableState | null>(null)
+  /** Torneo en curso (null: mesa de la casa). */
+  const [tour, setTour] = useState<TournamentState | null>(null)
   const [setup, setSetup] = useState<Setup>(DEFAULT_SETUP)
   const [ended, setEnded] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
@@ -701,15 +897,16 @@ export function BotTable({
   const [showReview, setShowReview] = useState(false)
   /** Cómo venís jugando en esta mesa (Nano lo usa para adaptarse). */
   const [reads, setReads] = useState<PlayerReads>(EMPTY_READS)
-  /** Última mano ya contada en Uso (para no contarla dos veces). */
-  const countedHand = useRef<unknown>(null)
+  /** Número de la última mano ya contada en Uso (para no contarla dos veces). */
+  const countedHand = useRef<number | null>(null)
 
   // Retomar la mesa guardada (en useEffect: el reparto es al azar y no puede salir en el servidor).
   useEffect(() => {
     const saved = load<TableState>(STORAGE_KEY)
     if (saved?.hand) setTable(saved)
     // Una mano que ya había terminado antes de cerrar no se cuenta de nuevo.
-    if (saved?.hand?.result) countedHand.current = saved.hand
+    if (saved?.hand?.result) countedHand.current = saved.hand.number
+    if (saved?.hand) setTour(load<TournamentState>(TOUR_KEY))
     const s = load<Setup>(SETUP_KEY)
     if (s) setSetup({ ...DEFAULT_SETUP, ...s })
     const r = load<PlayerReads>(READS_KEY)
@@ -722,6 +919,9 @@ export function BotTable({
   useEffect(() => {
     if (loaded) save(READS_KEY, ended ? null : reads)
   }, [reads, ended, loaded])
+  useEffect(() => {
+    if (loaded) save(TOUR_KEY, ended ? null : tour)
+  }, [tour, ended, loaded])
   // Al terminar cada mano, sumar lo que hiciste (addHandToReads no cuenta dos veces la misma).
   const finished = table?.hand?.result ? table.hand : null
   useEffect(() => {
@@ -729,10 +929,19 @@ export function BotTable({
   }, [finished, table])
   // Contar cada mano terminada (Configuración → Uso).
   useEffect(() => {
-    if (!finished || !table || countedHand.current === finished) return
-    countedHand.current = finished
+    if (!finished || !table || countedHand.current === finished.number) return
+    countedHand.current = finished.number
     track("poker", "bot_hand", table.config.structure)
   }, [finished, table])
+
+  // Torneo: al terminar cada mano, los que se quedaron sin fichas quedan afuera con su puesto.
+  useEffect(() => {
+    if (!tour || !finished || !table) return
+    const r = eliminate(table, tour)
+    if (r.tour === tour) return
+    setTour(r.tour)
+    setTable(r.table)
+  }, [finished, table, tour])
 
   const start = (s: Setup) => {
     save(SETUP_KEY, s)
@@ -754,6 +963,26 @@ export function BotTable({
     setShowThoughts(false)
     setReview(null)
     setShowReview(false)
+    if (s.kind === "torneo") {
+      const st = GG_PLO_HYPER
+      const level = st.levels[s.tLevel]
+      const tConfig: TableConfig = {
+        ...config,
+        structure: "ciegas",
+        unit: "fichas",
+        chip: 1,
+        cajita: st.startStack,
+        blinds: { small: level.small, big: level.big },
+        ante: level.ante,
+        betStep: level.small,
+      }
+      const t = createTable(tConfig, players)
+      t.seats.forEach((seat, i) => (seat.stack = (s.tStacks[i] ?? s.tAvgBB) * level.big))
+      setTour(newTournament(st.id, s.tLevel, s.tLevelBy, s.tLevelBy === "hands" ? s.tEveryHands : s.tEveryMinutes, Date.now()))
+      setTable(startHand(t))
+      return
+    }
+    setTour(null)
     setTable(startHand(createTable(config, players)))
   }
 
@@ -784,8 +1013,13 @@ export function BotTable({
   const nextHand = (sitOut = false) => {
     if (!table) return
     let t = table
+    if (tour) {
+      // Torneo: sin recompra; las ciegas del nivel que toca.
+      if (tournamentOver(tour, HERO) || t.seats.filter((_, i) => alive(t, i)).length < 2) return
+      t = withLevel(t, structureById(tour.structureId).levels[levelIndex(tour, t.handsPlayed, Date.now())])
+    }
     t.seats.forEach((_, i) => {
-      if (i !== HERO && botWantsCajita(t, i)) t = requestCajita(t, i)
+      if (!tour && i !== HERO && botWantsCajita(t, i)) t = requestCajita(t, i)
     })
     const withChips = t.seats.filter((s) => s.stack + s.pending > 0)
     if (t.seats[HERO].stack === 0 && t.seats[HERO].pending === 0) return // tiene que pedir cajita o terminar
@@ -809,15 +1043,37 @@ export function BotTable({
     setShowReview((v) => !v)
   }
 
+  // Torneo por minutos: un reloj para mostrar cuánto falta para que suban las ciegas.
+  const [clock, setClock] = useState(() => Date.now())
+  const ticking = tour?.levelBy === "minutes" && !ended
+  useEffect(() => {
+    if (!ticking) return
+    const id = setInterval(() => setClock(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [ticking])
+
   if (!loaded) return null
   if (!table) return <SetupScreen initial={setup} onStart={start} playerDifficulty={difficulty} nanoUnlocked={nanoUnlocked} />
-  if (ended) return <Summary t={table} heroName={heroName} onNew={() => { setTable(null); setEnded(false) }} />
+  const newTable = () => {
+    setTable(null)
+    setTour(null)
+    setEnded(false)
+  }
+  if (ended && tour) return <TournamentSummary t={table} tour={tour} heroName={heroName} onNew={newTable} />
+  if (ended) return <Summary t={table} heroName={heroName} onNew={newTable} />
 
   const h = table.hand!
   const r = h.result
   const heroTurn = toAct === HERO && !r
   const heroBroke = !!r && table.seats[HERO].stack === 0 && table.seats[HERO].pending === 0
-  const canAsk = canRequestCajita(table, HERO)
+  const canAsk = !tour && canRequestCajita(table, HERO)
+  const m = moneyOf(table)
+  // Torneo: tu puesto si ya terminó para vos (eliminado o campeón).
+  const heroPlace = tour && tournamentOver(tour, HERO) ? tour.places[HERO] : null
+  // El nivel de la mano en juego: el de sus ciegas (con minutos, el reloj puede ir adelante).
+  const levelNow = tour ? Math.max(0, structureById(tour.structureId).levels.findIndex((l) => l.big === table.config.blinds.big)) : 0
+  const levelNext = tour ? levelIndex(tour, table.handsPlayed, clock) : 0
+  const untilNext = tour ? untilNextLevel(tour, table.handsPlayed, clock) : null
   const heroPlayer = h.players.find((p) => p.seat === HERO)
   const winners = r ? Object.keys(r.won).map(Number) : []
   const winning = winningCards(h)
@@ -829,12 +1085,33 @@ export function BotTable({
     <div className="space-y-3">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          Mano {h.number} · {variantLabel(h.variant)} · {table.config.structure === "luz" ? `Luz ${pesos(table.config.luz)}` : `Ciegas ${pesos(table.config.blinds.small)}/${pesos(table.config.blinds.big)}`}
+          Mano {h.number} · {variantLabel(h.variant)} ·{" "}
+          {table.config.structure === "luz"
+            ? `Luz ${m(table.config.luz)}`
+            : `Ciegas ${m(table.config.blinds.small)}/${m(table.config.blinds.big)}${table.config.ante ? ` · ante ${m(table.config.ante)}` : ""}`}
         </span>
         <span className="flex items-center gap-1">
           <Bot className="h-3 w-3" /> Bots {tableLevelLabel(table)}
         </span>
       </div>
+
+      {tour && (
+        <div className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs">
+          <span className="font-semibold">
+            Nivel {levelNow + 1}
+            <span className="font-normal text-muted-foreground"> · quedan {table.seats.filter((_, i) => alive(table, i)).length}</span>
+          </span>
+          <span className="text-muted-foreground">
+            {levelNext > levelNow
+              ? "Suben en la mano siguiente"
+              : untilNext === null
+                ? "Último nivel"
+                : tour.levelBy === "hands"
+                  ? `Suben en ${untilNext} ${untilNext === 1 ? "mano" : "manos"}`
+                  : `Suben en ${Math.floor(untilNext / 60_000)}:${String(Math.floor((untilNext % 60_000) / 1000)).padStart(2, "0")}`}
+          </span>
+        </div>
+      )}
 
       <RingTable
         seats={seats}
@@ -850,7 +1127,7 @@ export function BotTable({
                 className="flex-nowrap justify-center"
               />
             )}
-            <PotPill>Pozo {pesos(r ? r.pots.reduce((s, p) => s + p.amount, 0) : potTotal(h))}</PotPill>
+            <PotPill>Pozo {m(r ? r.pots.reduce((s, p) => s + p.amount, 0) : potTotal(h))}</PotPill>
           </>
         }
       />
@@ -861,6 +1138,16 @@ export function BotTable({
           {r.showdown && heroPlayer && !heroPlayer.folded && !winners.includes(HERO) && r.handNames[HERO] && (
             <div className="text-xs text-muted-foreground">Vos: {r.handNames[HERO]}</div>
           )}
+          {heroPlace !== null ? (
+            <div className="space-y-2 pt-1">
+              <p className={cn("text-center font-semibold", heroPlace === 1 ? "text-amber-400" : "")}>
+                {heroPlace === 1 ? "¡Ganaste el torneo!" : `Quedaste afuera: terminaste ${heroPlace}º.`}
+              </p>
+              <Button className="w-full font-bold" onClick={() => setEnded(true)}>
+                Ver cómo terminó
+              </Button>
+            </div>
+          ) : (
           <div className="flex gap-2 pt-1">
             {canAsk && (
               <Button variant="outline" className="flex-1" onClick={() => setTable(requestCajita(table, HERO))}>
@@ -878,7 +1165,8 @@ export function BotTable({
               </Button>
             )}
           </div>
-          {heroBroke && <p className="text-xs text-muted-foreground">Te quedaste sin fichas: pedí otra cajita o terminá.</p>}
+          )}
+          {heroBroke && !tour && <p className="text-xs text-muted-foreground">Te quedaste sin fichas: pedí otra cajita o terminá.</p>}
           {table.seats[HERO].pending > 0 && <p className="text-xs text-muted-foreground">Tu cajita entra en la mano siguiente.</p>}
         </div>
       ) : heroTurn ? (
@@ -894,7 +1182,7 @@ export function BotTable({
           <Button variant="outline" size="sm" className="w-full" onClick={openReview}>
             {showReview ? "Ocultar repaso" : "Repaso de la mano"}
           </Button>
-          {showReview && review && <HandReview spots={review} />}
+          {showReview && review && <HandReview spots={review} m={m} />}
         </div>
       )}
 
@@ -927,21 +1215,23 @@ export function BotTable({
           <span />
         )}
         <Button variant="outline" size="sm" onClick={() => setConfirmEnd(true)}>
-          Terminar mesa
+          {tour ? "Dejar el torneo" : "Terminar mesa"}
         </Button>
       </div>
 
       <AlertDialog open={confirmEnd} onOpenChange={setConfirmEnd}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Terminar la mesa?</AlertDialogTitle>
+            <AlertDialogTitle>{tour ? "¿Dejar el torneo?" : "¿Terminar la mesa?"}</AlertDialogTitle>
             <AlertDialogDescription>
-              Vas a ver el resumen y la mesa se cierra. No vas a poder seguir jugando esta mesa.
+              {tour
+                ? "Vas a ver cómo iba cada uno y el torneo se cierra. No vas a poder seguirlo."
+                : "Vas a ver el resumen y la mesa se cierra. No vas a poder seguir jugando esta mesa."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Seguir jugando</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setEnded(true)}>Terminar mesa</AlertDialogAction>
+            <AlertDialogAction onClick={() => setEnded(true)}>{tour ? "Dejar el torneo" : "Terminar mesa"}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
