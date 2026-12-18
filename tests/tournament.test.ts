@@ -7,6 +7,7 @@ import {
   alive,
   eliminate,
   GG_PLO_HYPER,
+  GG_SPEED_RACER,
   inBB,
   levelIndex,
   newTournament,
@@ -38,6 +39,15 @@ describe("Torneo", () => {
       expect(L[i].big).toBeGreaterThan(L[i - 1].big)
       expect(L[i].ante).toBeGreaterThan(L[i - 1].ante)
     }
+  })
+
+  it("Speed Racer: 10 BB al arrancar, 7 niveles copiados, y después del 7 se queda en el 7", () => {
+    expect(GG_SPEED_RACER.startStack / GG_SPEED_RACER.levels[0].big).toBe(10)
+    expect(GG_SPEED_RACER.levels).toHaveLength(7)
+    expect(GG_SPEED_RACER.levels[6]).toEqual({ small: 2_500, big: 5_000, ante: 750 })
+    const tour = newTournament("gg-speed-racer", 0, "minutes", 2, 0)
+    expect(levelIndex(tour, 0, 60 * 60_000)).toBe(6)
+    expect(untilNextLevel(tour, 0, 60 * 60_000)).toBeNull()
   })
 
   it("cada uno pone el ante antes de las ciegas; el que no tiene para todo queda all-in", () => {

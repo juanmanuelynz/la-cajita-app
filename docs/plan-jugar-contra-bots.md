@@ -66,8 +66,12 @@ cuando las ciegas te comen.
   sacada del lobby (pestaña Estructura) por Lomba el 18/12/2026: 28 niveles,
   10.000 fichas (100 BB), niveles de 3 minutos (`GG_PLO_HYPER` en
   `lib/poker/tournament.ts`). Allá es Omaha pot-limit; acá se juega sin
-  límite, como en la casa, y la app lo dice. No hay estructura de Speed Racer:
-  no está publicada y Lomba todavía no la mandó.
+  límite, como en la casa, y la app lo dice. Segunda estructura: GGPoker
+  "PLO-5 Speed Racer Bounty $5.40" (también del lobby, por Lomba): 10.000
+  fichas (10 BB), nivel 1 de 20 minutos y después de 2; solo se vieron los
+  niveles 1 a 7, así que después del 7 no sube más (`GG_SPEED_RACER`). Del
+  Hyper también se vieron los niveles 58 a 64, pero faltan del 29 al 57: no
+  se agregan hasta tenerlos (no se rellena el hueco).
 - **Suben por manos o por minutos** (se elige al armar): cada X manos (6 por
   defecto, nuestro) o cada X minutos (3 por defecto, el del original). Por
   minutos el reloj corre aunque pienses o salgas de la app. El nivel cambia

@@ -59,6 +59,7 @@ import {
   untilNextLevel,
   withLevel,
   GG_PLO_HYPER,
+  STRUCTURES,
   type LevelBy,
   type StackScenario,
   type TournamentState,
@@ -101,6 +102,8 @@ interface Setup {
   botLevel: "auto" | Difficulty
   /** Desafiar a Nano (solo desde el nivel NANO_UNLOCK_LEVEL). */
   nano: boolean
+  /** Torneo: de qué torneo real son las ciegas (`STRUCTURES`). */
+  tStructure: string
   /** Torneo: nivel con el que arranca (índice: 0 = nivel 1). */
   tLevel: number
   tLevelBy: LevelBy
@@ -126,6 +129,7 @@ const DEFAULT_SETUP: Setup = {
   big: 200,
   botLevel: "auto",
   nano: false,
+  tStructure: GG_PLO_HYPER.id,
   // Nivel 18 (1.000/2.000): ciegas de mesa final en el torneo copiado.
   tLevel: 17,
   tLevelBy: "hands",
@@ -309,6 +313,13 @@ function SetupScreen({
   const set = (patch: Partial<Setup>) =>
     setS((prev) => {
       const next = { ...prev, ...patch }
+      // Otro torneo: arranca en su nivel 1 y con su duración de nivel.
+      if (patch.tStructure !== undefined && patch.tStructure !== prev.tStructure) {
+        const st = structureById(patch.tStructure)
+        next.tLevel = 0
+        next.tEveryMinutes = st.minutesPerLevel
+      }
+      next.tLevel = Math.min(next.tLevel, structureById(next.tStructure).levels.length - 1)
       // Torneo: mesa final completa por defecto (los que entren con este juego).
       if (patch.kind === "torneo" && prev.kind !== "torneo") next.bots = maxBots(next)
       next.bots = Math.max(1, Math.min(next.bots, maxBots(next)))
@@ -322,7 +333,8 @@ function SetupScreen({
   const limit = maxBots(s)
 
   const tour = s.kind === "torneo"
-  const tLevel = GG_PLO_HYPER.levels[s.tLevel]
+  const tStruct = structureById(s.tStructure)
+  const tLevel = tStruct.levels[s.tLevel]
 
   return (
     <div className="space-y-5">
@@ -377,12 +389,17 @@ function SetupScreen({
       {tour && (
         <>
           <Field title="Ciegas">
+            <Choice
+              value={s.tStructure}
+              onChange={(tStructure) => set({ tStructure })}
+              options={STRUCTURES.map((x) => ({ id: x.id, label: x.name.replace("GGPoker ", "") }))}
+            />
             <Stepper
               label="Arranca en el nivel"
               value={s.tLevel + 1}
               step={1}
               min={1}
-              max={GG_PLO_HYPER.levels.length}
+              max={tStruct.levels.length}
               money={false}
               onChange={(n) => set({ tLevel: n - 1 })}
             />
@@ -405,8 +422,9 @@ function SetupScreen({
             <p className="px-1 text-xs text-muted-foreground">
               {s.tLevelBy === "hands"
                 ? `Pasa al nivel siguiente cada ${s.tEveryHands} ${s.tEveryHands === 1 ? "mano" : "manos"}, aunque pienses mucho.`
-                : `Corre el reloj aunque pienses o salgas de la app. En el torneo original, cada ${GG_PLO_HYPER.minutesPerLevel} minutos.`}{" "}
-              Montos de {GG_PLO_HYPER.source}. Allá es Omaha pot-limit; acá se juega sin límite, como en la casa.
+                : `Corre el reloj aunque pienses o salgas de la app. En el torneo original, cada ${tStruct.minutesPerLevel} minutos${tStruct.id === "gg-speed-racer" ? " (el nivel 1, 20)" : ""}.`}{" "}
+              Montos de {tStruct.source}. Allá es {tStruct.originalGame}; acá se juega sin límite, como en la casa.
+              {s.tLevel === tStruct.levels.length - 1 && " Es el último nivel que tenemos: las ciegas no suben más."}
             </p>
           </Field>
 
@@ -964,7 +982,7 @@ export function BotTable({
     setReview(null)
     setShowReview(false)
     if (s.kind === "torneo") {
-      const st = GG_PLO_HYPER
+      const st = structureById(s.tStructure)
       const level = st.levels[s.tLevel]
       const tConfig: TableConfig = {
         ...config,

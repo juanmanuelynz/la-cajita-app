@@ -19,6 +19,8 @@ export interface TournamentStructure {
   name: string
   /** De dónde salió, tal cual se muestra en la app. */
   source: string
+  /** A qué se juega en el original (acá se juega sin límite, al juego que elijas). */
+  originalGame: string
   /** Fichas iniciales del torneo original. */
   startStack: number
   /** Cuánto dura cada nivel en el original. */
@@ -37,6 +39,7 @@ export const GG_PLO_HYPER: TournamentStructure = {
   id: "gg-plo-hyper",
   name: "GGPoker Hyper",
   source: "GGPoker · PLO Bounty Hyper $10.80 (estructura del lobby, 18/12/2026)",
+  originalGame: "Omaha pot-limit",
   startStack: 10_000,
   minutesPerLevel: 3,
   levels: [
@@ -71,7 +74,31 @@ export const GG_PLO_HYPER: TournamentStructure = {
   ],
 }
 
-export const STRUCTURES: TournamentStructure[] = [GG_PLO_HYPER]
+/**
+ * GGPoker, "PLO-5 Speed Racer Bounty $5.40": copiado del lobby por Lomba el
+ * 18/12/2026. 10.000 fichas (10 BB); el nivel 1 dura 20 minutos y los demás 2.
+ * Solo se vieron los primeros 7 niveles: después del 7 se queda en el 7.
+ * Allá es Omaha de 5 cartas pot-limit.
+ */
+export const GG_SPEED_RACER: TournamentStructure = {
+  id: "gg-speed-racer",
+  name: "GGPoker Speed Racer",
+  source: "GGPoker · PLO-5 Speed Racer Bounty $5.40 (estructura del lobby, 18/12/2026; solo los niveles 1 a 7)",
+  originalGame: "Omaha de 5 cartas pot-limit",
+  startStack: 10_000,
+  minutesPerLevel: 2,
+  levels: [
+    lv(500, 1_000, 150),
+    lv(750, 1_500, 225),
+    lv(1_000, 2_000, 300),
+    lv(1_250, 2_500, 400),
+    lv(1_500, 3_000, 450),
+    lv(2_000, 4_000, 600),
+    lv(2_500, 5_000, 750),
+  ],
+}
+
+export const STRUCTURES: TournamentStructure[] = [GG_PLO_HYPER, GG_SPEED_RACER]
 export const structureById = (id: string) => STRUCTURES.find((s) => s.id === id) ?? GG_PLO_HYPER
 
 /** Cómo se pasa de nivel: cada `every` manos o cada `every` minutos. */
