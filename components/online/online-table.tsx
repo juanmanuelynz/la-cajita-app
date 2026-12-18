@@ -342,6 +342,62 @@ export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
 
 // ── La mesa ─────────────────────────────────────────────────────────────────
 
+/**
+ * Antes de la primera mano: la mesa vacía vista desde arriba, con los que ya
+ * se sentaron, los lugares libres punteados y cuántos faltan para repartir.
+ */
+function WaitingTable({ people, seatLimit }: { people: { id: string; name: string }[]; seatLimit: number }) {
+  // Lugares a la vista: los ocupados y al menos uno libre, hasta 6 (o el
+  // límite de la mesa); con más gente, uno por persona.
+  const slots = Math.min(seatLimit, Math.max(people.length + 1, Math.min(6, seatLimit)))
+  const missing = Math.max(0, 2 - people.length)
+  return (
+    <div className="relative mx-auto aspect-[4/3] w-full max-w-[380px]">
+      {/* Paño con borde de madera, como la tarjeta de la Mesa de práctica. */}
+      <div className="absolute inset-[14%_12%] rounded-[50%] border-[6px] border-amber-900/70 bg-[radial-gradient(ellipse_at_50%_40%,#1f8a5b,#0d4a31_80%)] shadow-[inset_0_4px_16px_rgb(0_0_0/0.55),0_8px_24px_rgb(0_0_0/0.35)]" />
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-[26%] text-center text-white">
+        <p className="text-sm font-semibold">{missing > 0 ? "Esperando jugadores" : "Por repartir…"}</p>
+        <p className="text-xs text-white/70">
+          {missing === 2 ? "Faltan 2 para empezar" : missing === 1 ? "Falta 1 para empezar" : `${people.length} en la mesa`}
+        </p>
+      </div>
+      {Array.from({ length: slots }, (_, i) => {
+        // Sobre el borde, desde abajo al medio y en el sentido de las agujas del reloj.
+        const a = Math.PI / 2 + (i * 2 * Math.PI) / slots
+        const p = people[i]
+        return (
+          <div
+            key={i}
+            className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
+            style={{ left: `${50 + 38 * Math.cos(a)}%`, top: `${50 + 36 * Math.sin(a)}%` }}
+          >
+            {p ? (
+              <span
+                className={cn(
+                  "flex h-11 w-11 items-center justify-center rounded-full border-2 text-base font-bold shadow-lg",
+                  isBotId(p.id) ? "border-zinc-400 bg-zinc-700 text-zinc-200" : "border-emerald-300 bg-emerald-600 text-white",
+                )}
+              >
+                {isBotId(p.id) ? <Bot className="h-5 w-5" /> : p.name.slice(0, 1).toUpperCase()}
+              </span>
+            ) : (
+              <span className="h-11 w-11 animate-pulse rounded-full border-2 border-dashed border-white/40 bg-zinc-900" />
+            )}
+            <span
+              className={cn(
+                "-mt-1.5 max-w-20 truncate rounded-full px-2 py-px text-[11px] font-medium shadow",
+                p ? "bg-background text-foreground" : "bg-background/80 text-muted-foreground",
+              )}
+            >
+              {p ? p.name : "Libre"}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function useNow(ms = 500) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -436,7 +492,6 @@ export function OnlineTableScreen({ id, onExit }: { id: string; onExit: () => vo
   const away = seated && !!t!.seats[me].away
   const r = h?.result ?? null
   const myTurn = !!h && !r && me !== null && h.toAct === me
-  const waitingNames = v.joining.filter((p) => !isBotId(p.id)).map((p) => p.name)
   const bots = t ? t.seats.map((s, i) => ({ s, i })).filter(({ s }) => isBotId(s.id) && !s.away) : []
   const pendingBots = v.joining.filter((p) => isBotId(p.id))
   const people = (t ? t.seats.filter((s) => !s.away).length : 0) + v.joining.length
@@ -525,12 +580,7 @@ export function OnlineTableScreen({ id, onExit }: { id: string; onExit: () => vo
           )}
         </div>
       ) : !h ? (
-        <div className="space-y-2 rounded-2xl border border-dashed p-4 text-center text-sm text-muted-foreground">
-          <ChipSpinner />
-          <p>Esperando que se siente alguien más para repartir.</p>
-          {waitingNames.length > 0 && <p className="text-foreground">Sentados: {waitingNames.join(", ")}</p>}
-          {pendingBots.length > 0 && <p>Bots: {pendingBots.map((b) => b.name).join(", ")}</p>}
-        </div>
+        <WaitingTable people={v.joining} seatLimit={v.seatLimit} />
       ) : (
         <>
           <RingTable
