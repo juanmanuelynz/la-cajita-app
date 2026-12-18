@@ -110,11 +110,15 @@ interface Setup {
   tEveryHands: number
   tEveryMinutes: number
   tScenario: StackScenario
-  /** Fichas promedio al arrancar, en ciegas grandes del nivel inicial. */
-  tAvgBB: number
-  /** Fichas de cada asiento (0 = vos) en ciegas grandes: el escenario, editable. */
-  tStacks: number[]
+  /** Fichas promedio al arrancar (10.000 por defecto, las iniciales de los torneos copiados). */
+  tAvg: number
+  /** Fichas de cada asiento (0 = vos): el escenario, editable. */
+  tChips: number[]
 }
+
+/** Las fichas de arranque se eligen de a 500 (de a más cuando son muchas). */
+const CHIP_STEP = 500
+const chipStep = (n: number) => (n >= 1_000_000 ? 100_000 : n >= 100_000 ? 10_000 : n >= 20_000 ? 1_000 : CHIP_STEP)
 
 const DEFAULT_SETUP: Setup = {
   kind: "cash",
@@ -130,14 +134,14 @@ const DEFAULT_SETUP: Setup = {
   botLevel: "auto",
   nano: false,
   tStructure: GG_PLO_HYPER.id,
-  // Nivel 18 (1.000/2.000): ciegas de mesa final en el torneo copiado.
-  tLevel: 17,
+  // Nivel 1 con 10.000 fichas para todos: como arranca el torneo de verdad.
+  tLevel: 0,
   tLevelBy: "hands",
   tEveryHands: 6,
   tEveryMinutes: GG_PLO_HYPER.minutesPerLevel,
   tScenario: "parejos",
-  tAvgBB: 25,
-  tStacks: scenarioStacks("parejos", 5, 25),
+  tAvg: GG_PLO_HYPER.startStack,
+  tChips: scenarioStacks("parejos", 5, GG_PLO_HYPER.startStack, CHIP_STEP),
 }
 
 const variantsOf = (s: Setup): Variant[] =>
@@ -212,6 +216,7 @@ export function Stepper({
   min,
   max,
   money = true,
+  format,
   onChange,
 }: {
   label: string
@@ -220,6 +225,8 @@ export function Stepper({
   min: number
   max: number
   money?: boolean
+  /** Cómo se muestra el número (si no: pesos, o tal cual con money=false). */
+  format?: (n: number) => string
   onChange: (v: number) => void
 }) {
   return (
@@ -237,7 +244,7 @@ export function Stepper({
         >
           <Minus className="h-4 w-4" />
         </Button>
-        <span className="w-16 text-center font-semibold tabular-nums">{money ? pesos(value) : value}</span>
+        <span className="w-16 text-center font-semibold tabular-nums">{format ? format(value) : money ? pesos(value) : value}</span>
         <Button
           type="button"
           variant="outline"
@@ -325,8 +332,8 @@ function SetupScreen({
       next.bots = Math.max(1, Math.min(next.bots, maxBots(next)))
       if (next.big < next.small) next.big = next.small
       // Cambió el escenario, el promedio o cuántos son: se vuelven a armar las fichas.
-      if (patch.tScenario !== undefined || patch.tAvgBB !== undefined || next.tStacks.length !== next.bots + 1) {
-        next.tStacks = scenarioStacks(next.tScenario, next.bots + 1, next.tAvgBB)
+      if (patch.tScenario !== undefined || patch.tAvg !== undefined || next.tChips.length !== next.bots + 1) {
+        next.tChips = scenarioStacks(next.tScenario, next.bots + 1, next.tAvg, CHIP_STEP)
       }
       return next
     })
@@ -444,20 +451,20 @@ function SetupScreen({
                 </button>
               ))}
             </div>
-            <Stepper label="Promedio (ciegas grandes)" value={s.tAvgBB} step={5} min={5} max={200} money={false} onChange={(tAvgBB) => set({ tAvgBB })} />
+            <Stepper label="Promedio" value={s.tAvg} step={chipStep(s.tAvg)} min={CHIP_STEP} max={5_000_000} format={fichas} onChange={(tAvg) => set({ tAvg })} />
             <div className="space-y-1.5 rounded-xl border p-3">
-              {s.tStacks.map((bb, i) => (
+              {s.tChips.map((chips, i) => (
                 <div key={i} className="space-y-0.5">
                   <Stepper
                     label={i === HERO ? "Vos" : `Bot ${i}`}
-                    value={bb}
-                    step={bb >= 50 ? 5 : 1}
-                    min={1}
-                    max={2000}
-                    money={false}
-                    onChange={(v) => set({ tStacks: s.tStacks.map((x, j) => (j === i ? v : x)) })}
+                    value={chips}
+                    step={chipStep(chips)}
+                    min={CHIP_STEP}
+                    max={50_000_000}
+                    format={fichas}
+                    onChange={(v) => set({ tChips: s.tChips.map((x, j) => (j === i ? v : x)) })}
                   />
-                  <p className="text-right text-[11px] text-muted-foreground">{fichas(bb * tLevel.big)} fichas · {bb} BB</p>
+                  <p className="text-right text-[11px] text-muted-foreground">{inBB(chips, tLevel.big)}</p>
                 </div>
               ))}
             </div>
@@ -926,7 +933,12 @@ export function BotTable({
     if (saved?.hand?.result) countedHand.current = saved.hand.number
     if (saved?.hand) setTour(load<TournamentState>(TOUR_KEY))
     const s = load<Setup>(SETUP_KEY)
-    if (s) setSetup({ ...DEFAULT_SETUP, ...s })
+    if (s) {
+      const merged = { ...DEFAULT_SETUP, ...s }
+      // Armados guardados de antes (fichas en BB) o con otra cantidad de bots: se rearman las fichas.
+      if (merged.tChips.length !== merged.bots + 1) merged.tChips = scenarioStacks(merged.tScenario, merged.bots + 1, merged.tAvg, CHIP_STEP)
+      setSetup(merged)
+    }
     const r = load<PlayerReads>(READS_KEY)
     if (saved?.hand && r) setReads({ ...EMPTY_READS, ...r })
     setLoaded(true)
@@ -995,7 +1007,7 @@ export function BotTable({
         betStep: level.small,
       }
       const t = createTable(tConfig, players)
-      t.seats.forEach((seat, i) => (seat.stack = (s.tStacks[i] ?? s.tAvgBB) * level.big))
+      t.seats.forEach((seat, i) => (seat.stack = s.tChips[i] ?? s.tAvg))
       setTour(newTournament(st.id, s.tLevel, s.tLevelBy, s.tLevelBy === "hands" ? s.tEveryHands : s.tEveryMinutes, Date.now()))
       setTable(startHand(t))
       return

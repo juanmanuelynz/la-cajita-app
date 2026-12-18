@@ -76,10 +76,11 @@ cuando las ciegas te comen.
   defecto, nuestro) o cada X minutos (3 por defecto, el del original). Por
   minutos el reloj corre aunque pienses o salgas de la app. El nivel cambia
   entre manos; después del 28 se queda en el 28.
-- **Fichas al arrancar:** escenarios nuestros (Parejos, Un bot grande, Vos
-  corto, Vos grande) alrededor de un promedio en ciegas grandes (25 por
-  defecto) y cada asiento se puede cambiar. Nivel inicial por defecto: 18
-  (1.000/2.000, ante 250).
+- **Fichas al arrancar:** por defecto 10.000 para todos, el stack inicial de
+  los torneos copiados (pedido del 18/12/2026), y nivel inicial 1. Los
+  escenarios nuestros (Parejos, Un bot grande, Vos corto, Vos grande) reparten
+  alrededor de un promedio en fichas (10.000 por defecto) y cada asiento se
+  puede cambiar; al lado se ve cuántas BB son en el nivel elegido.
 - **Fichas y BB:** cada stack se ve en fichas y en ciegas grandes; los montos
   van sin "$" (`config.unit = "fichas"`).
 - Ciegas y ante van de a 1 ficha (`chip: 1`), pero las apuestas que proponen

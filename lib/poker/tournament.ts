@@ -207,13 +207,13 @@ export const SCENARIO_NAMES: Record<StackScenario, string> = {
 }
 
 /**
- * Fichas de cada asiento (0 = vos) en ciegas grandes, alrededor de un promedio.
- * Son puntos de partida para editar, no datos de un torneo real.
+ * Fichas de cada asiento (0 = vos) alrededor de un promedio, redondeadas a
+ * `step`. Son puntos de partida para editar, no datos de un torneo real.
  */
-export function scenarioStacks(kind: StackScenario, players: number, averageBB: number): number[] {
-  const avg = Math.max(1, averageBB)
+export function scenarioStacks(kind: StackScenario, players: number, average: number, step = 1): number[] {
+  const avg = Math.max(step, average)
   const out = Array.from({ length: players }, () => avg)
-  const round = (x: number) => Math.max(1, Math.round(x))
+  const round = (x: number) => Math.max(step, Math.round(x / step) * step)
   if (kind === "lider" && players > 1) {
     out[1] = round(avg * 3)
     // El resto se reparte lo que queda para que el promedio siga igual.
