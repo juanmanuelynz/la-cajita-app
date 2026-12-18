@@ -30,6 +30,7 @@ import {
   requestClose,
   seatLimit,
   setSkip,
+  startTable,
   viewFor,
   type OnlinePerson,
   type OnlineState,
@@ -314,6 +315,15 @@ export async function onlineRemoveBot(id: string, botId: string): Promise<Online
   return withTable(id, p, (s) => {
     assertHost(s, p)
     return removeBot(s, botId)
+  })
+}
+
+/** "Arrancar": la primera mano se reparte recién cuando el que creó la mesa decide. */
+export async function onlineStart(id: string): Promise<OnlineResult> {
+  const p = await me()
+  return withTable(id, p, (s) => {
+    assertHost(s, p)
+    return startTable(s)
   })
 }
 

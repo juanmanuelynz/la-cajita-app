@@ -82,6 +82,10 @@ Agregado el 17/12/2026, a pedido:
 - **Se entra y se sale entre manos** (17/12/2026): la mesa arranca con 2 o más
   y cualquiera se sienta o se levanta entre una mano y otra, como en la mesa
   real. El que se levanta conserva sus fichas; si vuelve, sigue con ellas.
+- **La arranca el que la creó** (18/12/2026): con 2 o más sentados (bots
+  incluidos) le aparece "Arrancar" y la primera mano se reparte recién cuando
+  lo toca. Antes arrancaba sola, y al agregar un bot estando solo ya repartía
+  sin preguntar. Las mesas creadas antes de este cambio siguen arrancando solas.
 - **Botón "Me salteo"** (17/12/2026): un interruptor que dejás prendido;
   mientras está prendido no entrás a las manos que vienen (no ponés luz ni
   ciegas). Por defecto entrás a todas. No hay espera antes de cada mano.

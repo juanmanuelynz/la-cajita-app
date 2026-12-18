@@ -85,8 +85,14 @@ export interface OnlineState {
   choice?: GameChoice | null
   /** Jugador que creó la mesa: agrega bots y la cierra. */
   hostId: string
-  /** null hasta que hay 2 sentados. */
+  /** null hasta que arranca la primera mano. */
   table: TableState | null
+  /**
+   * El que creó la mesa tocó "Arrancar": recién ahí se reparte la primera mano
+   * (si no, al agregar un bot estando solo arrancaba sin preguntar). Sin el
+   * campo (mesas de antes): arranca sola con 2 sentados, como antes.
+   */
+  started?: boolean
   /** Se sientan al empezar la mano siguiente. */
   joining: OnlinePerson[]
   /** Hora (ms) en que le tocó hablar al que habla ahora. */
@@ -124,6 +130,7 @@ export function newOnlineState(
     choice: null,
     hostId: host.id,
     table: null,
+    started: false,
     joining: [host],
     turnAt: now,
     doneAt: null,
@@ -152,6 +159,14 @@ export function join(s: OnlineState, person: OnlinePerson): OnlineState {
   if (s.joining.some((p) => p.id === person.id)) return s
   assertRoom(s)
   return { ...s, joining: [...s.joining, person] }
+}
+
+/** "Arrancar": reparte la primera mano en cuanto se pueda (lo hace el que creó la mesa). */
+export function startTable(s: OnlineState): OnlineState {
+  if (s.closed || s.closing) throw new Error("La mesa se está cerrando")
+  if (s.table || s.started !== false) throw new Error("La mesa ya arrancó")
+  if (s.joining.length < 2) throw new Error("Hace falta alguien más (o un bot) para arrancar")
+  return { ...s, started: true }
 }
 
 /** Agrega un bot (lo hace el que creó la mesa). */
@@ -276,11 +291,12 @@ export function advance(s: OnlineState, now: number, rng: Rng = Math.random, bot
       o.joining = []
       break
     }
+    // Antes de la primera mano: espera a que haya 2 y a que la arranquen.
+    if (!out.table && (out.joining.length < 2 || out.started === false)) break
     // Se sientan los que esperaban.
     if (out.joining.length > 0) {
       const o = edit()
       if (!o.table) {
-        if (o.joining.length < 2) break
         o.table = createTable(o.config, o.joining)
         // Se sortea el primero que reparte; después rota mano a mano.
         o.table.button = Math.floor(rng() * o.table.seats.length) - 1
@@ -346,6 +362,8 @@ export interface OnlineView {
   waiting: boolean
   hostId: string
   host: boolean
+  /** Ya arrancó (o arranca en cuanto haya 2): si no, espera el "Arrancar" del que la creó. */
+  started: boolean
   /** Hasta cuándo tiene para hablar el que habla (ms, hora del servidor), o null. */
   deadline: number | null
   /** Cuándo se reparte la mano siguiente (ms), o null. */
@@ -394,6 +412,7 @@ export function viewFor(s: OnlineState, playerId: string | null, now: number): O
     waiting: s.joining.some((p) => p.id === playerId),
     hostId: s.hostId,
     host: s.hostId === playerId,
+    started: s.started !== false,
     deadline: running ? s.turnAt + (isBotId(s.table!.seats[h!.toAct!].id) ? BOT_MS : TURN_MS) : null,
     nextHandAt: !running && s.doneAt !== null && !s.closed ? s.doneAt + NEXT_HAND_MS : null,
     serverNow: now,

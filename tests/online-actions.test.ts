@@ -132,7 +132,15 @@ describe("Mesa online: acciones del servidor", () => {
     expect(created.view.waiting).toBe(true)
 
     as(BETO)
-    const joined = await actions.onlineJoin(id)
+    // Ya son 2, pero no arranca hasta que la arranca el que la creó.
+    const sat = await actions.onlineJoin(id)
+    expect(sat.view.table).toBeNull()
+    expect(sat.view.started).toBe(false)
+    await expect(actions.onlineStart(id)).rejects.toThrow("creó la mesa")
+    as(ANA)
+    await actions.onlineStart(id)
+    as(BETO)
+    const joined = await actions.getOnlineTable(id)
     const t = joined.view.table!
     expect(t.hand!.number).toBe(1)
     expect(joined.view.me).toBe(1)
@@ -196,9 +204,12 @@ describe("Mesa online: acciones del servidor", () => {
     as(ANA)
     const { id } = await actions.createOnlineTable({ ...base, bots: null })
     as(BETO)
+    await actions.onlineJoin(id)
+    as(ANA)
     db.interfere = 1
-    const r = await actions.onlineJoin(id)
+    const r = await actions.onlineStart(id)
     expect(r.view.table!.hand!.number).toBe(1)
+    as(BETO)
     db.interfere = 10
     await expect(actions.onlineSkip(id, true)).rejects.toThrow("muy movida")
   })
@@ -227,6 +238,8 @@ describe("Mesa online: acciones del servidor", () => {
     const { id } = await actions.createOnlineTable({ ...base, bots: null })
     as(BETO)
     await actions.onlineJoin(id)
+    as(ANA)
+    await actions.onlineStart(id)
     await playOut(id)
     expect(await actions.listOnlineTables()).toHaveLength(1)
     vi.useFakeTimers({ now: Date.now() + 13 * 60 * 60 * 1000, toFake: ["Date"] })
@@ -243,7 +256,9 @@ describe("Mesa online: acciones del servidor", () => {
     ]
     const { id } = await actions.createOnlineTable({ ...base, mode: "elige", variants, bots: null })
     as(BETO)
-    const r = await actions.onlineJoin(id)
+    await actions.onlineJoin(id)
+    as(ANA)
+    const r = await actions.onlineStart(id)
     const c = r.view.choosing!
     expect(c.options).toEqual(variants)
     const dealer = r.view.table!.seats[c.seat].id

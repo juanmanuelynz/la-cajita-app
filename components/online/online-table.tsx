@@ -346,7 +346,21 @@ export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
  * Antes de la primera mano: la mesa vacía vista desde arriba, con los que ya
  * se sentaron, los lugares libres punteados y cuántos faltan para repartir.
  */
-function WaitingTable({ people, seatLimit }: { people: { id: string; name: string }[]; seatLimit: number }) {
+function WaitingTable({
+  people,
+  seatLimit,
+  started,
+  hostName,
+  host,
+}: {
+  people: { id: string; name: string }[]
+  seatLimit: number
+  /** Ya tocaron Arrancar (o es una mesa de antes, que arranca sola). */
+  started: boolean
+  hostName: string
+  /** Sos el que la creó: arrancás vos. */
+  host: boolean
+}) {
   // Lugares a la vista: los ocupados y al menos uno libre, hasta 6 (o el
   // límite de la mesa); con más gente, uno por persona.
   const slots = Math.min(seatLimit, Math.max(people.length + 1, Math.min(6, seatLimit)))
@@ -356,9 +370,17 @@ function WaitingTable({ people, seatLimit }: { people: { id: string; name: strin
       {/* Paño con borde de madera, como la tarjeta de la Mesa de práctica. */}
       <div className="absolute inset-[14%_12%] rounded-[50%] border-[6px] border-amber-900/70 bg-[radial-gradient(ellipse_at_50%_40%,#1f8a5b,#0d4a31_80%)] shadow-[inset_0_4px_16px_rgb(0_0_0/0.55),0_8px_24px_rgb(0_0_0/0.35)]" />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-[26%] text-center text-white">
-        <p className="text-sm font-semibold">{missing > 0 ? "Esperando jugadores" : "Por repartir…"}</p>
+        <p className="text-sm font-semibold">{missing > 0 ? "Esperando jugadores" : started ? "Por repartir…" : "Listos para arrancar"}</p>
         <p className="text-xs text-white/70">
-          {missing === 2 ? "Faltan 2 para empezar" : missing === 1 ? "Falta 1 para empezar" : `${people.length} en la mesa`}
+          {missing === 2
+            ? "Faltan 2 para empezar"
+            : missing === 1
+              ? "Falta 1 para empezar"
+              : started
+                ? `${people.length} en la mesa`
+                : host
+                  ? "Arrancá cuando quieras"
+                  : `Arranca ${hostName} cuando quiera`}
         </p>
       </div>
       {Array.from({ length: slots }, (_, i) => {
@@ -580,7 +602,31 @@ export function OnlineTableScreen({ id, onExit }: { id: string; onExit: () => vo
           )}
         </div>
       ) : !h ? (
-        <WaitingTable people={v.joining} seatLimit={v.seatLimit} />
+        <div className="space-y-3">
+          <WaitingTable
+            people={v.joining}
+            seatLimit={v.seatLimit}
+            started={v.started}
+            host={v.host}
+            hostName={v.joining.find((p) => p.id === v.hostId)?.name ?? "el que la creó"}
+          />
+          {v.host && !v.started && (
+            <div className="space-y-1.5">
+              <Button
+                className="h-12 w-full text-base font-bold"
+                disabled={busy || v.closing || v.joining.length < 2}
+                onClick={() => run(() => online.onlineStart(id))}
+              >
+                Arrancar
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                {v.joining.length < 2
+                  ? "Esperá que se siente alguien o agregá un bot."
+                  : "Podés esperar a que se sienten más: los que lleguen después entran en la mano siguiente."}
+              </p>
+            </div>
+          )}
+        </div>
       ) : (
         <>
           <RingTable

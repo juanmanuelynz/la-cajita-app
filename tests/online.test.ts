@@ -10,12 +10,13 @@ import {
   chooseGame,
   finalResults,
   join,
-  newOnlineState,
+  newOnlineState as freshState,
   NEXT_HAND_MS,
   playerAct,
   removeBot,
   requestClose,
   setSkip,
+  startTable,
   TURN_MS,
   viewFor,
   type OnlineState,
@@ -25,6 +26,8 @@ const ana = { id: "ana", name: "Ana" }
 const beto = { id: "beto", name: "Beto" }
 const cami = { id: "cami", name: "Cami" }
 const config: TableConfig = { ...DEFAULT_CONFIG }
+/** Una mesa a la que ya le tocaron "Arrancar" (arranca en cuanto haya 2), como las de antes. */
+const newOnlineState = (...a: Parameters<typeof freshState>): OnlineState => ({ ...freshState(...a), started: true })
 
 const total = (s: OnlineState) => s.table!.seats.reduce((sum, _, i) => sum + chipsOf(s.table!, i), 0)
 const pos = (s: OnlineState) => ({ hand: s.table!.hand!.number, log: s.table!.hand!.log.length })
@@ -213,5 +216,18 @@ describe("Mesa online", () => {
     }
     expect(s.table!.hand!.number).toBeGreaterThanOrEqual(12)
     expect(games).toEqual(new Set(["holdem", "omaha"]))
+  })
+  it("no arranca hasta que el que la creó toca Arrancar, aunque haya un bot", () => {
+    let s = advance(freshState(config, ana, { level: "media", count: 1 }, 0), 60_000, seededRng(4))
+    expect(s.table).toBeNull()
+    expect(viewFor(s, "ana", 60_000).started).toBe(false)
+    expect(() => startTable(freshState(config, ana, null, 0))).toThrow("alguien más")
+    s = advance(startTable(s), 60_000, seededRng(4))
+    expect(s.table!.hand!.number).toBe(1)
+    expect(() => startTable(s)).toThrow("ya arrancó")
+    // Las mesas de antes (sin el campo) arrancan solas con 2, como siempre.
+    const old = { ...join(freshState(config, ana, null, 0), beto) } as OnlineState
+    delete old.started
+    expect(advance(old, 0, seededRng(4)).table).not.toBeNull()
   })
 })
