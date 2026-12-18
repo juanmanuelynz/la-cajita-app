@@ -16,10 +16,11 @@ import {
   Zap,
 } from "lucide-react"
 import { ActiveMatchCard } from "@/components/active-match-card"
-import { ChipSpinner } from "@/components/poker-chip"
+import { CHIP_COLORS, ChipSpinner, PokerChip } from "@/components/poker-chip"
 import { HoleCards } from "@/components/hole-cards"
 import { CasualBadge, OnlineBadge } from "@/components/casual-badge"
 import { formatAmount, formatDate } from "@/lib/formatters"
+import { cn } from "@/lib/utils"
 import type { ActiveMatch, MatchWithPlayers } from "@/lib/types"
 import { OnlineLobby } from "@/components/online/online-table"
 import * as online from "@/lib/online-actions"
@@ -73,7 +74,8 @@ export function PartidasTab({
   header,
   onOpenOnline,
 }: PartidasTabProps) {
-  const [subtab, setSubtab] = useState<PartidasSubtab>("partida")
+  // El invitado solo juega sueltas: arranca ahí.
+  const [subtab, setSubtab] = useState<PartidasSubtab>(guest ? "sueltas" : "partida")
   // Mesas online abiertas: para el puntito y el aviso. Se pregunta al abrir y al
   // volver a la app (no cada tanto: cada consulta despierta la base).
   const [onlineTables, setOnlineTables] = useState<OnlineTableSummary[]>([])
@@ -307,36 +309,20 @@ export function PartidasTab({
               Nueva partida
             </Button>
           )}
-          {/* Sueltas en curso: no son del torneo, se ven siempre. */}
-          {casualActiveMatches.map((match) => (
-            <ActiveMatchCard
-              key={match.id}
-              match={match}
-              loading={loading}
-              onContinue={onContinueActive}
-              onDelete={onDeleteActive}
-            />
-          ))}
-          {/* Suelta: para seguir jugando después de la fecha del torneo.
-              Se anota igual pero no suma, así que va aunque el torneo esté cerrado. */}
-          <Button
-            onClick={onCreateCasual}
-            disabled={loading}
-            className="w-full h-auto py-3 mt-2 flex-col gap-0.5 border-dashed"
-            variant="outline"
-          >
-            <span className="flex items-center font-semibold">
-              {loading ? (
-                <ChipSpinner className="w-4 h-4 mr-2" />
-              ) : (
-                <Zap className="w-4 h-4 mr-2" />
-              )}
-              Partida suelta
-            </span>
-            <span className="text-xs font-normal text-muted-foreground">
-              {guest ? "Se anota igual, pero no es de ningún torneo" : "Se anota igual, pero no suma al torneo"}
-            </span>
-          </Button>
+          {/* Sueltas en curso: se juegan en Sueltas, acá solo el aviso. */}
+          {casualActiveMatches.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSubtab("sueltas")}
+              className="flex w-full items-center gap-3 rounded-2xl border border-sky-500/40 bg-sky-500/10 p-3 text-left text-sm"
+            >
+              <Zap className="h-4 w-4 shrink-0 text-sky-400" />
+              <span className="flex-1">
+                {casualActiveMatches.length === 1 ? "Hay una suelta en curso" : `Hay ${casualActiveMatches.length} sueltas en curso`}
+              </span>
+              <span className="font-semibold text-sky-400">Ver</span>
+            </button>
+          )}
         </div>
         {/* Historial del torneo: es del torneo, así que va acá y no en una pestaña aparte. */}
         {!guest && (
@@ -358,8 +344,25 @@ export function PartidasTab({
       </TabsContent>
 
       <TabsContent value="sueltas" className="pt-4 pb-8 mt-0">
-        <div className="space-y-1">
-          <h2 className="text-xl font-normal mb-1">Partidas sueltas</h2>
+        <div className="space-y-4">
+          {casualActiveMatches.map((match) => (
+            <ActiveMatchCard
+              key={match.id}
+              match={match}
+              loading={loading}
+              onContinue={onContinueActive}
+              onDelete={onDeleteActive}
+            />
+          ))}
+          <NewCasualButton
+            compact={casualActiveMatches.length > 0}
+            loading={loading}
+            guest={guest}
+            onClick={onCreateCasual}
+          />
+        </div>
+        <div className="mt-8 space-y-1">
+          <h2 className="text-xl font-normal mb-1">Sueltas jugadas</h2>
           <p className="text-sm text-muted-foreground mb-4">No son de ningún torneo: no suman puntos.</p>
           <div className="space-y-2">
             {casualMatches.length === 0 ? (
@@ -374,3 +377,79 @@ export function PartidasTab({
   )
 }
 
+
+/** Fichas tiradas sobre la mesa, para la tarjeta de Nueva suelta. */
+const CASUAL_CHIPS = [
+  { color: CHIP_COLORS[3], size: 64, x: -58, y: 6, rot: -18 },
+  { color: CHIP_COLORS[1], size: 56, x: 52, y: 14, rot: 22 },
+  { color: CHIP_COLORS[2], size: 52, x: -14, y: 30, rot: 8 },
+  { color: CHIP_COLORS[4], size: 72, x: 4, y: -8, rot: -6 },
+] as const
+
+/**
+ * "Nueva suelta": grande y con fichas cuando no hay ninguna en curso; una
+ * barra más chica cuando ya hay (para abrir otra mesa en paralelo).
+ */
+function NewCasualButton({
+  compact,
+  loading,
+  guest,
+  onClick,
+}: {
+  compact: boolean
+  loading: boolean
+  guest: boolean
+  onClick: () => void
+}) {
+  const note = guest ? "Se anota igual, pero no es de ningún torneo" : "Se anota igual, pero no suma al torneo"
+  const label = (
+    <>
+      {loading ? <ChipSpinner className="h-4 w-4" /> : <Zap className="h-4 w-4" />}
+      {loading ? "Creando..." : "Nueva suelta"}
+    </>
+  )
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={loading}
+        className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-sky-500/40 bg-sky-500/5 py-3 text-sm font-semibold text-sky-400 transition-colors hover:bg-sky-500/10 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-70"
+      >
+        {label}
+      </button>
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={loading}
+      className="group relative w-full overflow-hidden rounded-2xl border-2 border-sky-500/50 bg-gradient-to-b from-sky-500/15 via-sky-500/5 to-transparent px-6 py-10 text-center shadow-lg shadow-sky-500/20 transition-all duration-200 hover:border-sky-400 hover:shadow-xl hover:shadow-sky-500/30 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-70"
+    >
+      <div aria-hidden className="pointer-events-none absolute -top-20 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-sky-500/25 blur-3xl" />
+      <div className="relative flex flex-col items-center gap-4">
+        <div className="relative h-32 w-56 transition-transform duration-200 group-hover:scale-105" aria-hidden>
+          {CASUAL_CHIPS.map((c, i) => (
+            <PokerChip
+              key={i}
+              body={c.color.body}
+              edge={c.color.edge}
+              className={cn("absolute left-1/2 top-1/2 drop-shadow-lg", loading && "animate-pulse")}
+              style={{
+                width: c.size,
+                height: c.size,
+                transform: `translate(calc(-50% + ${c.x}px), calc(-50% + ${c.y}px)) rotate(${c.rot}deg)`,
+              }}
+            />
+          ))}
+        </div>
+        <p className="text-2xl font-bold tracking-tight">¿Una más?</p>
+        <span className="inline-flex items-center gap-2 rounded-full bg-sky-500 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-sky-500/30">
+          {label}
+        </span>
+        <span className="text-xs text-muted-foreground">{note}</span>
+      </div>
+    </button>
+  )
+}
