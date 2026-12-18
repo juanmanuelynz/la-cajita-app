@@ -43,14 +43,14 @@ export function UsableDrill(props: DrillProps<UsableData>) {
           <p>
             Tenés <b>{hand.name}</b>: {cuantas(ownInHand)} de tu mano y {cuantas(5 - ownInHand)} de la mesa.
           </p>
-          <CardRow cards={hand.cards} size="xs" />
+          <CardRow sort cards={hand.cards} size="xs" />
           {trap && (
             <div className="space-y-1 pt-1">
               <p>
                 <b>La trampa:</b> parece que tenés {trap.name}, pero para armarla usarías {cuantas(ownInTrap)} de tu mano
                 y {cuantas(5 - ownInTrap)} de la mesa.
               </p>
-              <CardRow cards={trap.cards} size="xs" className="opacity-60" />
+              <CardRow sort cards={trap.cards} size="xs" className="opacity-60" />
             </div>
           )}
           <p className="text-muted-foreground">{game.rule}</p>

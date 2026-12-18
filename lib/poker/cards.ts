@@ -42,6 +42,12 @@ export function makeDeck(deck: DeckType): Card[] {
   return cards
 }
 
+/**
+ * Una mano ordenada de mayor a menor (el As arriba), como se acomoda en la
+ * mano. A igual valor, ♣ ♦ ♥ ♠. No cambia el arreglo que recibe.
+ */
+export const sortHigh = (cards: readonly Card[]): Card[] => [...cards].sort((a, b) => b - a)
+
 export const deckSize = (deck: DeckType) => (deck === "short" ? 36 : 52)
 
 export function cardLabel(c: Card): string {

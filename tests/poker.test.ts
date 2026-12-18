@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { makeDeck, parseCards as P, seededRng, cardLabel } from "../lib/poker/cards"
+import { makeDeck, parseCards as P, seededRng, cardLabel, sortHigh } from "../lib/poker/cards"
 import { bestHand, bestScore, Cat, categoryOf, eval5 } from "../lib/poker/evaluator"
 import { computeEquity, countOuts, equityExact, equityMonteCarlo } from "../lib/poker/equity"
 import { callEv, makeOuts, makePotOdds, makeWhoWins } from "../lib/poker/drills"
@@ -866,4 +866,9 @@ describe("¿Qué le queda? (tres apuestas seguidas)", () => {
     }
   })
 
+  it("sortHigh: la mano de mayor a menor, sin tocar la original", () => {
+    const hand = P("7d As Td 7s Kc")
+    expect(sortHigh(hand).map(cardLabel)).toEqual(["A♠", "K♣", "10♦", "7♦", "7♠"])
+    expect(hand.map(cardLabel)).toEqual(["7♦", "A♠", "10♦", "7♠", "K♣"])
+  })
 })

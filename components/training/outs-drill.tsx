@@ -73,7 +73,7 @@ export function OutsMath({
         Tenés <b>{n} outs</b>: cartas que te ponen adelante en {nextCard}.
         {ties.length > 0 && ` Además ${ties.length} te dejan empatado.`}
       </p>
-      <CardRow cards={outs} size="xs" />
+      <CardRow sort cards={outs} size="xs" />
       <p>
         Quedan {unseen} cartas en el mazo, así que la chance de ligar en {nextCard} es {n} ÷ {unseen} ={" "}
         <b>{pct(n / unseen)}</b>.

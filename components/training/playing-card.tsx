@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react"
-import { RANK_LABELS, SUITS, rankOf, suitOf, type Card } from "@/lib/poker/cards"
+import { RANK_LABELS, SUITS, rankOf, sortHigh, suitOf, type Card } from "@/lib/poker/cards"
 import { cn } from "@/lib/utils"
 import { LeafMark } from "@/components/leaf-mark"
 
@@ -133,6 +133,7 @@ export function CardRow({
   className,
   deal,
   overlap,
+  sort,
   style,
 }: {
   cards: readonly Card[]
@@ -144,12 +145,15 @@ export function CardRow({
   deal?: number
   /** Abanicar las cartas, cada una tapando el costado derecho de la anterior (manos de 4–5). */
   overlap?: boolean
+  /** Es una mano: de mayor a menor. La mesa no (va en el orden en que salió). */
+  sort?: boolean
   style?: CSSProperties
 }) {
+  const shown = sort ? sortHigh(cards) : cards
   // La key con las cartas hace que una mano nueva se vuelva a repartir.
   return (
-    <div key={cards.join("-")} style={style} className={cn("flex flex-wrap [perspective:600px]", overlap ? "gap-0" : "gap-1", className)}>
-      {cards.map((c, i) => (
+    <div key={shown.join("-")} style={style} className={cn("flex flex-wrap [perspective:600px]", overlap ? "gap-0" : "gap-1", className)}>
+      {shown.map((c, i) => (
         <PlayingCard
           key={c}
           card={c}

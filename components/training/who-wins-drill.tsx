@@ -74,7 +74,7 @@ export function WhoWinsDrill(props: DrillProps<WhoWinsData>) {
           {drill.hands.map((hand, i) => (
             <div key={i} className="flex items-center gap-2">
               <span className="w-20 shrink-0 text-xs text-muted-foreground">Jugador {i + 1}</span>
-              <CardRow cards={hand.cards} size="xs" />
+              <CardRow sort cards={hand.cards} size="xs" />
             </div>
           ))}
         </div>

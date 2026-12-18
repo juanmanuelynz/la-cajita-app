@@ -135,7 +135,7 @@ export function QuickScene() {
   return (
     <div className="flex items-center gap-1.5">
       <Chips colors={[4, 0, 1]} />
-      <Fan cards="Tc Jd Qh Ks As" tilt={7} />
+      <Fan cards="As Ks Qh Jd Tc" tilt={7} />
     </div>
   )
 }

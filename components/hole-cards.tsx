@@ -30,7 +30,8 @@ function dealHand(): [Card, Card] {
   let b = Math.floor(Math.random() * 51)
   if (b >= a) b++
   const card = (i: number): Card => ({ rank: RANKS[i % 13], suit: SUITS[Math.floor(i / 13)] })
-  return [card(a), card(b)]
+  // De mayor a menor, como en todos lados (RANKS va del As al 2: índice menor, carta más alta).
+  return a % 13 <= b % 13 ? [card(a), card(b)] : [card(b), card(a)]
 }
 
 const isRed = (s: Suit) => s === "♥" || s === "♦"

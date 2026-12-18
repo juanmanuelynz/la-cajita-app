@@ -26,7 +26,7 @@ function Example({ hole, board, children }: { hole: string; board?: string; chil
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <div className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Tu mano</div>
-          <CardRow cards={parseCards(hole)} size="sm" className="flex-nowrap" />
+          <CardRow sort cards={parseCards(hole)} size="sm" className="flex-nowrap" />
         </div>
         {board && (
           <div>

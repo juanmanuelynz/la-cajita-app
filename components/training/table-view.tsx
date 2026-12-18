@@ -67,6 +67,7 @@ function SeatView({ seat, side, compact }: { seat: TableSeat; side: "top" | "bot
     <div className={cn("flex flex-col items-center gap-1.5", side === "top" && "flex-col-reverse")}>
       {seat.bet && <BetChip amount={seat.bet} className="my-1" />}
       <CardRow
+        sort
         cards={seat.cards}
         size={size}
         used={seat.used}
@@ -356,6 +357,7 @@ export function RingTable({
             {s.hero ? (
               s.cards && (
                 <CardRow
+                  sort
                   cards={s.cards}
                   size={heroCardSize}
                   used={s.used}
@@ -366,6 +368,7 @@ export function RingTable({
               )
             ) : s.cards ? (
               <CardRow
+                sort
                 cards={s.cards}
                 size="sm"
                 used={s.used}
