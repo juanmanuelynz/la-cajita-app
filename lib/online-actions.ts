@@ -95,6 +95,8 @@ export interface OnlineTableSummary {
   mine: boolean
   /** La creaste vos. */
   hosted: boolean
+  /** Sos el admin: la podés borrar. */
+  canDelete: boolean
   createdAt: string
 }
 
@@ -223,6 +225,7 @@ export async function listOnlineTables(): Promise<OnlineTableSummary[]> {
       cajita: c.cajita,
       mine: people.some((p) => p.id === session.playerId),
       hosted: r.created_by === session.playerId,
+      canDelete: session.role === "admin",
       createdAt: r.created_at,
     }
   })
@@ -322,4 +325,16 @@ export async function onlineClose(id: string, localDate: string): Promise<Online
     assertHost(s, p)
     return requestClose(s, date)
   })
+}
+
+/**
+ * Admin: borra una mesa abierta sin anotar nada (para las que quedaron vacías
+ * o trabadas). No la hace avanzar: así se puede borrar aunque su estado no
+ * permita jugar ni cerrarla.
+ */
+export async function deleteOnlineTable(id: string): Promise<void> {
+  const session = await getSession()
+  if (session.role !== "admin") throw new Error("Solo el admin puede borrar mesas")
+  IdSchema.parse(id)
+  await sql`DELETE FROM online_tables WHERE id = ${id} AND is_open AND match_id IS NULL`
 }

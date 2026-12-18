@@ -69,6 +69,11 @@ vi.mock("../lib/sql", () => ({
           last_day: r.updated_at.slice(0, 10),
         }))
     }
+    if (q.startsWith("DELETE FROM online_tables")) {
+      const r = db.tables.get(values[0] as string)
+      if (r && r.is_open && r.match_id === null) db.tables.delete(r.id)
+      return []
+    }
     if (q.startsWith("SELECT id FROM online_tables WHERE created_by")) {
       return [...db.tables.values()].filter((r) => r.is_open && r.created_by === values[0]).map((r) => ({ id: r.id }))
     }
@@ -248,5 +253,17 @@ describe("Mesa online: acciones del servidor", () => {
     const after = await actions.onlineChooseGame(id, variants[1])
     expect(after.view.table!.hand!.variant).toEqual(variants[1])
     expect(after.view.choosing).toBeNull()
+  })
+  it("el admin borra una mesa (aunque nadie la pueda cerrar) y nadie más puede", async () => {
+    as(ANA)
+    const { id } = await actions.createOnlineTable({ ...base, bots: null })
+    expect((await actions.listOnlineTables())[0].canDelete).toBe(false)
+    await expect(actions.deleteOnlineTable(id)).rejects.toThrow("Solo el admin")
+    // Un estado roto (no se puede avanzar ni cerrar) no impide borrarla.
+    db.tables.get(id)!.state = { roto: true }
+    as(CAMI, "admin")
+    await actions.deleteOnlineTable(id)
+    expect(db.tables.has(id)).toBe(false)
+    expect(db.matches).toEqual([])
   })
 })

@@ -7,7 +7,7 @@
 // Mesa de práctica (bot-table.tsx): la mesa ovalada, los botones y los pozos.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, Bot, Globe, Users, X } from "lucide-react"
+import { ArrowLeft, Bot, Globe, Trash2, Users, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -205,6 +205,8 @@ export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
   const [tables, setTables] = useState<OnlineTableSummary[] | null>(null)
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Admin: la mesa que va a borrar (pide confirmación). */
+  const [toDelete, setToDelete] = useState<OnlineTableSummary | null>(null)
 
   const refresh = useCallback(async () => {
     try {
@@ -271,7 +273,22 @@ export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
                   {t.people.join(", ") || "Nadie sentado"}
                   {t.bots > 0 && <span className="text-muted-foreground"> · {t.bots} bot{t.bots > 1 ? "s" : ""}</span>}
                 </div>
-                <div className="pt-1 text-xs font-semibold text-primary">{t.mine ? "Volver a la mesa" : "Ver / Sentarme"}</div>
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-xs font-semibold text-primary">{t.mine ? "Volver a la mesa" : "Ver / Sentarme"}</span>
+                  {t.canDelete && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="-my-1 -mr-2 h-8 text-xs text-destructive hover:text-destructive"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setToDelete(t)
+                      }}
+                    >
+                      <Trash2 className="mr-1 h-3.5 w-3.5" /> Borrar
+                    </Button>
+                  )}
+                </div>
               </CardContent>
             </Card>
           ))}
@@ -285,6 +302,40 @@ export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
         </Button>
       )}
       <p className="text-center text-xs text-muted-foreground">Una mesa sin movimiento por 12 horas se cierra sola.</p>
+
+      <AlertDialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Borrar la mesa de {toDelete?.hostName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {toDelete && toDelete.people.length > 0
+                ? `Están sentados: ${toDelete.people.join(", ")}. `
+                : "No hay nadie sentado. "}
+              Se borra sin anotar nada.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                const t = toDelete
+                setToDelete(null)
+                if (!t) return
+                try {
+                  await online.deleteOnlineTable(t.id)
+                  setError(null)
+                } catch (e) {
+                  setError(isNetwork(e) ? "Sin señal: probá de nuevo" : errorText(e))
+                }
+                refresh()
+              }}
+            >
+              Borrar mesa
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
