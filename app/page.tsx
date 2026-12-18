@@ -1002,16 +1002,22 @@ function LaCajitaPoker() {
         />
       )}
 
-      {/* Partida en vivo: pantalla completa encima de la app. */}
+      {/* Antes de las pantallas completas: si hay una abierta, la tapa. */}
+      <PWAInstall />
+
+      {/* Partida en vivo: pantalla completa encima de la app. Es z-50 (no más):
+          los diálogos de shadcn también son z-50 y, como Radix los agrega al
+          final del body, quedan encima. Con z-[60] se abrían por detrás, sin
+          verse, y bloqueaban todos los toques (la página parecía congelada). */}
       {openMatchId && (
-        <div className="fixed inset-0 z-[60] overflow-y-auto bg-background">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-background">
           <ActiveMatchEditor key={openMatchId} matchId={openMatchId} onExit={onEditorExit} />
         </div>
       )}
 
       {/* Mesa online: pantalla completa encima de la app. */}
       {openOnlineId && (
-        <div className="fixed inset-0 z-[60] overflow-y-auto bg-background">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-background">
           <OnlineTableScreen
             key={openOnlineId}
             id={openOnlineId}
@@ -1035,7 +1041,6 @@ function LaCajitaPoker() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <PWAInstall />
       <OfflineIndicator />
       {!splashDone && <SplashScreen leaving={splashLeaving} />}
     </div>
