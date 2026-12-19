@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { cn } from "@/lib/utils"
 import { track } from "@/lib/track"
+import { playSound, preloadSounds } from "@/lib/sounds"
 import { addHandToReads, botAct, botLevelOf, botWantsCajita, EMPTY_READS, makeBots, NANO_NAME, type BotDecision, type PlayerReads } from "@/lib/poker/bot"
 import { DIFFICULTY_NAMES, type Difficulty } from "@/lib/poker/difficulty"
 import { reviewHand, reviewSpots, type ReviewedSpot } from "@/lib/poker/review"
@@ -37,6 +38,7 @@ import {
   act,
   type Action,
   type BettingStreet,
+  type HandState,
   type Structure,
   type TableConfig,
   type TableState,
@@ -596,8 +598,38 @@ export function seatsFor(t: TableState, heroName: string, hero: number = HERO): 
       action: r && won ? { kind: "bet", text: `Gana ${m(won)}` } : actionText(t, i),
       chip: p && !r && p.streetBet > 0 ? m(p.streetBet) : undefined,
       dealer: h.button === i,
+      acting: !r && h.toAct === i,
     }
   })
+}
+
+/**
+ * Sonidos de la mesa, comparando la mano con la de antes: reparto al empezar,
+ * fichas al apostar o pagar, una carta por cada una que sale a la mesa y el
+ * pozo al ganador. Respeta el silencio de Ajustes (lo mira playSound).
+ */
+export function useTableSounds(hand: HandState | null | undefined, hero: number) {
+  const prev = useRef<HandState | null>(null)
+  useEffect(() => preloadSounds(["cardDeal", "chipLay", "chipsTap", "chipsPush", "chipsStack"]), [])
+  useEffect(() => {
+    const before = prev.current
+    prev.current = hand ?? null
+    if (!hand || !before) return
+    if (hand.number !== before.number) {
+      const cards = Math.min(8, hand.players.length * 2)
+      for (let i = 0; i < cards; i++) playSound("cardDeal", { delay: i * 0.09 })
+      return
+    }
+    for (const a of hand.log.slice(before.log.length)) {
+      if (a.action === "raise" || a.action === "call" || a.action === "allIn") playSound("chipLay")
+      else if (a.action === "check") playSound("chipsTap", { volume: 0.5 })
+    }
+    const dealt = hand.board.length - before.board.length
+    for (let i = 0; i < dealt; i++) playSound("cardDeal", { delay: 0.25 + i * 0.12 })
+    if (hand.result && !before.result) {
+      playSound(hand.result.won[hero] ? "chipsPush" : "chipsStack", { delay: 0.3, volume: hand.result.won[hero] ? 0.8 : 0.5 })
+    }
+  }, [hand, hero])
 }
 
 /** Montos rápidos para apostar o subir: fracciones del pozo, recortadas a lo permitido. */
@@ -1052,6 +1084,7 @@ export function BotTable({
   }, [table, toAct, reads, confirmEnd])
 
   const onAct = useCallback((a: Action) => setTable((t) => (t ? act(t, a) : t)), [])
+  useTableSounds(table?.hand, HERO)
 
   /** `sitOut`: con luz, no entrás a la mano (no ponés la luz y mirás). Los bots entran siempre. */
   const nextHand = (sitOut = false) => {
@@ -1258,7 +1291,12 @@ export function BotTable({
         ) : (
           <span />
         )}
-        <Button variant="outline" size="sm" onClick={() => setConfirmEnd(true)}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="border-destructive/60 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          onClick={() => setConfirmEnd(true)}
+        >
           {tour ? "Dejar el torneo" : "Terminar mesa"}
         </Button>
       </div>
@@ -1275,7 +1313,7 @@ export function BotTable({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Seguir jugando</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setEnded(true)}>{tour ? "Dejar el torneo" : "Terminar mesa"}</AlertDialogAction>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => setEnded(true)}>{tour ? "Dejar el torneo" : "Terminar mesa"}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

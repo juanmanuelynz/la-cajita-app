@@ -233,6 +233,8 @@ export interface RingSeat {
   /** Ficha sobre el paño, delante del lugar (con el monto, si hay). */
   chip?: string | true
   dealer?: boolean
+  /** Le toca hablar: el cartelito brilla (dorado en los demás, verde en el tuyo). */
+  acting?: boolean
 }
 
 /** Para medir sin parpadeo antes de pintar (en el servidor no hace falta). */
@@ -384,16 +386,26 @@ export function RingTable({
               </div>
             )}
             <div className={cn("flex items-center gap-1", folded && "opacity-40")}>
-              <div
-                className={cn(
-                  "whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] leading-4",
-                  s.hero
-                    ? "border-primary bg-primary font-semibold text-primary-foreground"
-                    : "bg-background font-medium",
-                  !s.hero && bettor && "border-rose-500 text-rose-400",
+              <div className="relative">
+                {/* A quién le toca: un halo que late detrás del cartelito. */}
+                {s.acting && (
+                  <span
+                    aria-hidden
+                    className={cn("absolute -inset-1 animate-pulse rounded-full blur-[6px]", s.hero ? "bg-primary/70" : "bg-amber-400/60")}
+                  />
                 )}
-              >
-                {s.hero ? `Vos · ${s.label}` : s.label}
+                <div
+                  className={cn(
+                    "relative whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] leading-4",
+                    s.hero
+                      ? "border-primary bg-primary font-semibold text-primary-foreground"
+                      : "bg-background font-medium",
+                    !s.hero && bettor && "border-rose-500 text-rose-400",
+                    !s.hero && s.acting && "border-amber-400 text-amber-200",
+                  )}
+                >
+                  {s.hero ? `Vos · ${s.label}` : s.label}
+                </div>
               </div>
               {s.dealer && <DealerButton />}
             </div>
