@@ -6,12 +6,13 @@ import { getTodayLocalDate } from "@/lib/formatters"
 import { enqueue, flushPending } from "@/lib/offline"
 import { sendPending } from "@/lib/offline-send"
 import type { Player } from "@/lib/types"
-import { MASTERY, isGameFree, isHidden, isMastered, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
+import { isGameFree, isHidden, isMastered, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
 import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
 import { TrainingContext } from "@/components/training/drill-shell"
 import { TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
 import { PracticeSession, QuickSession } from "@/components/training/practice-session"
 import { DrillScene, Felt, QuickScene, TableScene } from "@/components/training/drill-scenes"
+import { MasteryBadge, MasteryLegend, masteryLine } from "@/components/training/mastery"
 import { PreflopVsDrill } from "@/components/training/preflop-vs-drill"
 import { DailyChallenge } from "@/components/training/daily-challenge"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
@@ -38,7 +39,6 @@ import { useBackToClose } from "@/hooks/use-back-to-close"
 import { Button } from "@/components/ui/button"
 import {
   ArrowUp,
-  Star,
   Zap,
   GraduationCap,
   ChevronLeft,
@@ -225,14 +225,6 @@ function DrillMenu({
                 >
                   <Felt className={wide ? "w-[46%] shrink-0 py-3" : "h-[76px]"}>
                     <DrillScene drill={toDrillId(d.id)} />
-                    {mastered && (
-                      <span
-                        title={`Dominado: ${MASTERY.min}+ respuestas con ${MASTERY.ratio * 100}% o más`}
-                        className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 shadow-[0_2px_0_0] shadow-amber-700"
-                      >
-                        <Star className="h-3.5 w-3.5 fill-black text-black" />
-                      </span>
-                    )}
                   </Felt>
                   <div className={cn("min-w-0 flex-1 px-2.5 pb-3", wide ? "flex flex-col justify-center pt-2" : "pt-1.5")}>
                     <div className="text-sm font-bold leading-tight">{d.label}</div>
@@ -248,16 +240,10 @@ function DrillMenu({
                             <FlaskConical className="h-2.5 w-2.5" /> Beta
                           </span>
                         )}
+                        {mastered && <MasteryBadge />}
                         <span className="truncate">
-                          {mastered
-                            ? "Dominado"
-                            : free
-                              ? "Todos los juegos"
-                              : d.id === "vsOpen" || d.id === "vs3bet"
-                                ? "Solo Hold'em Long"
-                                : t?.total
-                                  ? `${t.total} respuestas`
-                                  : "Sin jugar"}
+                          {masteryLine(t) ??
+                            (free ? "Todos los juegos" : d.id === "vsOpen" || d.id === "vs3bet" ? "Solo Hold'em Long" : "Sin jugar")}
                         </span>
                       </span>
                       {t && t.total > 0 && (
@@ -287,6 +273,7 @@ function DrillMenu({
           </div>
         </section>
       ))}
+      <MasteryLegend />
     </div>
   )
 }

@@ -5,7 +5,7 @@
 // de localStorage); el nivel, la meta del día y la racha son propios de Truco.
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Check, ChevronLeft, ChevronRight, Flame, Star, Zap } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight, Flame, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { AnswerButton, answerTone } from "@/components/training/drill-shell"
@@ -15,7 +15,8 @@ import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
 import { enqueue, flushPending, loadMe, loadProgress, onPendingChange, pendingFor, saveMe, saveProgress, withPendingTruco } from "@/lib/offline"
 import { sendPending } from "@/lib/offline-send"
-import { MASTERY, dayStreak, isMastered } from "@/lib/poker/training"
+import { dayStreak, isMastered } from "@/lib/poker/training"
+import { MasteryBadge, MasteryLegend, masteryLine } from "@/components/training/mastery"
 import { MAKERS, QUIZ_TITLES, type Quiz } from "@/lib/truco/quizzes"
 import { TRUCO_QUIZ_IDS, type TrucoQuizId } from "@/lib/truco/quiz-ids"
 import { TRUCO_DAILY_GOAL, TRUCO_QUICK_LENGTH, trucoLevelFor, trucoQuickOrder } from "@/lib/truco/training"
@@ -426,20 +427,15 @@ export function Practicar({ onPlay }: { onPlay?: () => void }) {
               >
                 <TrucoFelt className={wide ? "w-[46%] shrink-0 py-3" : "h-[84px]"}>
                   <QuizScene quiz={id} />
-                  {mastered && (
-                    <span
-                      title={`Dominado: ${MASTERY.min}+ respuestas con ${MASTERY.ratio * 100}% o más`}
-                      className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 shadow-[0_2px_0_0] shadow-amber-700"
-                    >
-                      <Star className="h-3.5 w-3.5 fill-black text-black" />
-                    </span>
-                  )}
                 </TrucoFelt>
                 <div className={cn("min-w-0 flex-1 px-2.5 pb-3", wide ? "flex flex-col justify-center pt-2" : "pt-1.5")}>
                   <div className="text-sm font-bold leading-tight">{QUIZ_TITLES[id]}</div>
                   <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{QUIZ_DESC[id]}</div>
                   <div className="mt-0.5 flex items-center justify-between gap-1 text-[11px] leading-tight text-muted-foreground">
-                    <span className="truncate">{mastered ? "Dominado" : t?.total ? `${t.total} respuestas` : "Sin jugar"}</span>
+                    <span className="flex min-w-0 items-center gap-1">
+                      {mastered && <MasteryBadge />}
+                      <span className="truncate">{masteryLine(t) ?? "Sin jugar"}</span>
+                    </span>
                     {t && t.total > 0 && (
                       <span
                         className={cn(
@@ -465,6 +461,7 @@ export function Practicar({ onPlay }: { onPlay?: () => void }) {
           })}
         </div>
       </section>
+      <MasteryLegend />
     </div>
   )
 }
