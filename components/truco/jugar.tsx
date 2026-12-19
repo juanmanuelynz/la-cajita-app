@@ -469,9 +469,9 @@ export function Jugar({ active }: { active: boolean }) {
     if (newLog.some((x) => x.kind === "play")) playSound("cardDeal")
     else if (newLog.some((x) => x.kind === "call")) playSound("latchClick")
     // Puntos: los fósforos (como en el anotador), uno por cada lado que sumó.
-    if (next.score[0] > prev.score[0]) playSound("fosforoA", { delay: 250 })
-    if (next.score[1] > prev.score[1]) playSound("fosforoB", { delay: 400 })
-    if (next.over && !prev.over && next.winner === 0) playSound("jingleMatch", { delay: 600 })
+    if (next.score[0] > prev.score[0]) playSound("fosforoA", { delay: 0.25 })
+    if (next.score[1] > prev.score[1]) playSound("fosforoB", { delay: 0.4 })
+    if (next.over && !prev.over && next.winner === 0) playSound("jingleMatch", { delay: 0.6 })
     if (next.over && !prev.over) track("truco", "truco_game", next.winner === 0 ? "gano" : "perdio")
   }, [])
 
@@ -496,7 +496,7 @@ export function Jugar({ active }: { active: boolean }) {
 
   const dealSounds = () => {
     playSound("cardShuffle", { volume: 0.6 })
-    for (let i = 0; i < 6; i++) playSound("cardDeal", { delay: 500 + i * 110 })
+    for (let i = 0; i < 6; i++) playSound("cardDeal", { delay: 0.5 + i * 0.11 })
   }
 
   const start = () => {
@@ -512,7 +512,7 @@ export function Jugar({ active }: { active: boolean }) {
   const nextHand = () => {
     if (!game) return
     advance(game, dealHand(game))
-    for (let i = 0; i < 6; i++) playSound("cardDeal", { delay: i * 110 })
+    for (let i = 0; i < 6; i++) playSound("cardDeal", { delay: i * 0.11 })
     topRef.current?.scrollIntoView({ block: "start" })
   }
   const newGameFromEnd = () => {

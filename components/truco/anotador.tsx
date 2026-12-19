@@ -270,7 +270,7 @@ export function Anotador({ active }: { active: boolean }) {
     setS(next)
     playSound(sound)
     if (scorerWinner(next) !== null && scorerWinner(s) === null) {
-      playSound("jingleMatch", { delay: 150 })
+      playSound("jingleMatch", { delay: 0.15 })
       track("truco", "anotador", "partida")
     }
     // Uso del anotador: una vez al empezar a anotar y otra si vuelve después de media hora.
