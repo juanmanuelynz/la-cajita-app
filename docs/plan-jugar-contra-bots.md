@@ -92,6 +92,31 @@ cuando las ciegas te comen.
   (chance contra lo que pagan); no ajustan por ICM ni por stack corto más allá
   de eso.
 
+#### Pendiente del modo torneo (al 19/12/2026)
+
+Publicado en main el 18/12/2026. Le pedimos a Lomba (lo manda en capturas del
+lobby de GGPoker, pestaña Estructura):
+
+1. **Speed Racer después del nivel 7.** Hoy las ciegas se quedan en
+   2.500/5.000 (ante 750). Agregarlos a `GG_SPEED_RACER.levels` tal cual.
+2. **Hyper, niveles 29 al 57.** Tenemos 1 a 28 en `GG_PLO_HYPER` y, aparte,
+   del 58 al 64 (abajo). No agregar el 58–64 hasta tener el 29–57: no se
+   rellena el hueco.
+3. **Tarjetas de tiempo:** cuántos segundos da cada una y cuánto tiempo hay
+   para actuar antes de que empiecen a gastarse (Lomba: "15 o 10 s", sin
+   confirmar; sin tarjetas, pasa o se va solo). Solo haría falta si sumamos un
+   reloj por jugada (por ejemplo, en el modo por minutos).
+
+Ya visto del Hyper, para cuando llegue lo que falta (ciegas · ante, 3 minutos
+cada nivel; el 61 suma +1 tarjeta de tiempo):
+58 2.000.000/4.000.000 · 500.000 — 59 2.500.000/5.000.000 · 600.000 —
+60 3.000.000/6.000.000 · 750.000 — 61 4.000.000/8.000.000 · 1.000.000 —
+62 5.000.000/10.000.000 · 1.250.000 — 63 6.000.000/12.000.000 · 1.500.000 —
+64 8.000.000/16.000.000 · 2.000.000.
+
+Mejora posible, sin pedir todavía: que los bots jueguen "de torneo" (push/fold
+con stack corto); Lomba todavía no lo probó.
+
 ### Reglas
 
 Las mismas que la mesa online:
