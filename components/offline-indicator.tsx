@@ -1,47 +1,81 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { WifiOff, X } from "lucide-react"
+import { WifiOff, Wifi, X } from "lucide-react"
+import { cn } from "@/lib/utils"
+
+type Status = "online" | "offline" | "back"
 
 /**
- * Aviso de que no hay señal. Se cierra con la X y no vuelve hasta la próxima
- * vez que se corte la conexión (antes tapaba la pantalla y no se podía sacar).
+ * Franja fina debajo del encabezado (Poker y Truco) cuando no hay señal. Va en
+ * el flujo de la página, así no tapa nada; se cierra con la X y vuelve la
+ * próxima vez que se corte. Al volver la señal avisa un momento y se va sola.
  */
 export function OfflineIndicator() {
-  const [show, setShow] = useState(false)
+  const [status, setStatus] = useState<Status>("online")
+  const [dismissed, setDismissed] = useState(false)
 
   useEffect(() => {
     // Si la app abre ya sin señal no llega ningún evento "offline".
-    if (!navigator.onLine) setShow(true)
-    const handleOnline = () => setShow(false)
-    const handleOffline = () => setShow(true)
+    if (!navigator.onLine) setStatus("offline")
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const handleOffline = () => {
+      clearTimeout(timer)
+      setDismissed(false)
+      setStatus("offline")
+    }
+    const handleOnline = () => {
+      setStatus((s) => (s === "offline" ? "back" : s))
+      clearTimeout(timer)
+      timer = setTimeout(() => setStatus("online"), 2500)
+    }
     window.addEventListener("online", handleOnline)
     window.addEventListener("offline", handleOffline)
     return () => {
+      clearTimeout(timer)
       window.removeEventListener("online", handleOnline)
       window.removeEventListener("offline", handleOffline)
     }
   }, [])
 
-  if (!show) return null
+  if (status === "online" || (status === "offline" && dismissed)) return null
+  const back = status === "back"
 
   return (
     <div
       role="status"
-      className="fixed top-20 left-4 right-4 z-50 flex items-center gap-2 rounded-xl border border-orange-600/50 bg-orange-900/95 py-2 pl-3 pr-1 shadow-lg backdrop-blur-sm md:left-auto md:w-80"
+      className={cn(
+        "flex-shrink-0 border-b text-xs",
+        back ? "border-primary/30 bg-primary/10" : "border-amber-400/25 bg-amber-400/10",
+      )}
     >
-      <WifiOff className="h-4 w-4 shrink-0 text-orange-400" />
-      <p className="flex-1 text-sm leading-snug text-orange-100">
-        <b className="text-orange-400">Sin conexión.</b> Lo que hagas se sube cuando vuelva la señal.
-      </p>
-      <button
-        type="button"
-        onClick={() => setShow(false)}
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-orange-200 active:bg-orange-800"
-        aria-label="Cerrar aviso"
-      >
-        <X className="h-4 w-4" />
-      </button>
+      <div className="container mx-auto flex items-center gap-2 px-4">
+        {back ? (
+          <Wifi className="h-3.5 w-3.5 shrink-0 text-primary" />
+        ) : (
+          <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+        )}
+        <p className="flex-1 py-2 leading-snug">
+          {back ? (
+            <span className="font-semibold text-primary">Volvió la señal</span>
+          ) : (
+            <>
+              <span className="font-semibold text-amber-400">Sin señal</span>
+              <span className="text-muted-foreground"> · lo que hagas se sube cuando vuelva</span>
+            </>
+          )}
+        </p>
+        {!back && (
+          <button
+            type="button"
+            onClick={() => setDismissed(true)}
+            className="-mr-2 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground active:bg-muted"
+            aria-label="Cerrar aviso"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
     </div>
   )
 }

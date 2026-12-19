@@ -382,7 +382,7 @@ function NewOnlineButton({ compact, onClick }: { compact: boolean; onClick: () =
         <button
           type="button"
           onClick={onClick}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-violet-500/40 bg-violet-500/5 py-3 text-sm font-semibold text-violet-300 transition-colors hover:bg-violet-500/10 active:scale-[0.98]"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-amber-500/40 bg-amber-500/5 py-3 text-sm font-semibold text-amber-300 transition-colors hover:bg-amber-500/10 active:scale-[0.98]"
         >
           <Plus className="h-4 w-4" /> Crear otra mesa
         </button>
@@ -394,12 +394,12 @@ function NewOnlineButton({ compact, onClick }: { compact: boolean; onClick: () =
     <button
       type="button"
       onClick={onClick}
-      className="group relative w-full overflow-hidden rounded-2xl border-2 border-violet-500/50 bg-gradient-to-b from-violet-500/15 via-violet-500/5 to-transparent px-6 py-10 text-center shadow-lg shadow-violet-500/20 transition-all duration-200 hover:border-violet-400 hover:shadow-xl hover:shadow-violet-500/30 active:scale-[0.98]"
+      className="group relative w-full overflow-hidden rounded-2xl border-2 border-amber-500/50 bg-gradient-to-b from-amber-500/15 via-amber-500/5 to-transparent px-6 py-10 text-center shadow-lg shadow-amber-500/20 transition-all duration-200 hover:border-amber-400 hover:shadow-xl hover:shadow-amber-500/30 active:scale-[0.98]"
     >
-      <div aria-hidden className="pointer-events-none absolute -top-20 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-violet-500/25 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -top-20 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-amber-500/25 blur-3xl" />
       <div className="relative flex flex-col items-center gap-4">
         <div className="relative h-32 w-56 transition-transform duration-200 group-hover:scale-105" aria-hidden>
-          <Globe className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 text-violet-300/90" strokeWidth={1.25} />
+          <Globe className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 text-amber-300/90" strokeWidth={1.25} />
           {ONLINE_CHIPS.map((c, i) => (
             <PokerChip
               key={i}
@@ -415,7 +415,7 @@ function NewOnlineButton({ compact, onClick }: { compact: boolean; onClick: () =
           ))}
         </div>
         <p className="text-2xl font-bold tracking-tight">¿Cada uno desde su casa?</p>
-        <span className="inline-flex items-center gap-2 rounded-full bg-violet-500 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-violet-500/30">
+        <span className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-6 py-2.5 text-sm font-bold text-black shadow-md shadow-amber-500/30">
           <Globe className="h-4 w-4" /> Crear mesa
         </span>
         <span className="text-xs text-muted-foreground">{note}</span>

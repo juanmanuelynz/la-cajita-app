@@ -882,6 +882,8 @@ function LaCajitaPoker() {
         </div>
       </div>
 
+      <OfflineIndicator />
+
       <div className="container mx-auto px-4 flex-1 min-h-0 flex flex-col">
         {error && (
           <Card className="mb-6">
@@ -1041,7 +1043,6 @@ function LaCajitaPoker() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <OfflineIndicator />
       {!splashDone && <SplashScreen leaving={splashLeaving} />}
     </div>
   )

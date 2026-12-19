@@ -104,6 +104,8 @@ export default function TrucoPage() {
         </div>
       </div>
 
+      <OfflineIndicator />
+
       <div className="container mx-auto flex-1 min-h-0">
         {/* Todas montadas (se esconden) para no perder una partida o un ejercicio al cambiar de pestaña. */}
         {TABS.map((t) => (
@@ -119,7 +121,6 @@ export default function TrucoPage() {
 
       <DockNav tabs={TABS} active={tab} centerId="anotar" onSelect={select} />
       <PWAInstall />
-      <OfflineIndicator />
       {splash !== "off" && <TrucoSplash leaving={splash === "leaving"} />}
     </div>
   )
