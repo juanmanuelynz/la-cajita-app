@@ -619,6 +619,9 @@ function quickSizes(t: TableState): { label: string; to: number }[] {
   return out
 }
 
+/** Botón con la palabra arriba y el monto abajo: "Apostar $2.200" no entraba en una línea. */
+const TWO_LINE = "h-auto min-h-11 flex-col gap-0 px-1 py-1 leading-tight"
+
 export function ActionBar({ t, onAct }: { t: TableState; onAct: (a: Action) => void }) {
   const l = legalActions(t)!
   const sizes = quickSizes(t)
@@ -671,20 +674,31 @@ export function ActionBar({ t, onAct }: { t: TableState; onAct: (a: Action) => v
         </>
       )}
       <div className="grid grid-cols-3 gap-2">
-        <Button variant="outline" className="h-11" disabled={l.canCheck} onClick={() => onAct({ type: "fold" })}>
+        <Button variant="outline" className="h-auto min-h-11" disabled={l.canCheck} onClick={() => onAct({ type: "fold" })}>
           Me voy
         </Button>
         {l.canCheck ? (
-          <Button variant="outline" className="h-11" onClick={() => onAct({ type: "check" })}>
+          <Button variant="outline" className="h-auto min-h-11" onClick={() => onAct({ type: "check" })}>
             Paso
           </Button>
         ) : (
-          <Button variant="outline" className="h-11" onClick={() => onAct({ type: "call" })}>
-            Pago {m(l.toCall)}
+          <Button variant="outline" className={TWO_LINE} onClick={() => onAct({ type: "call" })}>
+            <span className="text-xs font-normal">Pago</span>
+            <span className="font-semibold tabular-nums">{m(l.toCall)}</span>
           </Button>
         )}
-        <Button className="h-11 font-bold" disabled={!l.canRaise} onClick={() => onAct({ type: "raise", to })}>
-          {to === l.maxTo && l.canRaise ? "All-in" : `${raiseWord} ${m(to)}`}
+        <Button className={cn(TWO_LINE, "font-bold")} disabled={!l.canRaise} onClick={() => onAct({ type: "raise", to })}>
+          {to === l.maxTo && l.canRaise ? (
+            <>
+              <span className="text-xs font-normal">All-in</span>
+              <span className="tabular-nums">{m(to)}</span>
+            </>
+          ) : (
+            <>
+              <span className="text-xs font-normal">{raiseWord}</span>
+              <span className="tabular-nums">{m(to)}</span>
+            </>
+          )}
         </Button>
       </div>
     </div>

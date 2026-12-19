@@ -1,47 +1,47 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Card, CardContent } from "@/components/ui/card"
-import { WifiOff } from "lucide-react"
+import { WifiOff, X } from "lucide-react"
 
+/**
+ * Aviso de que no hay señal. Se cierra con la X y no vuelve hasta la próxima
+ * vez que se corte la conexión (antes tapaba la pantalla y no se podía sacar).
+ */
 export function OfflineIndicator() {
-  const [showOfflineMessage, setShowOfflineMessage] = useState(false)
+  const [show, setShow] = useState(false)
 
   useEffect(() => {
-    const handleOnline = () => {
-      setShowOfflineMessage(false)
-    }
-
-    const handleOffline = () => {
-      setShowOfflineMessage(true)
-    }
-
+    // Si la app abre ya sin señal no llega ningún evento "offline".
+    if (!navigator.onLine) setShow(true)
+    const handleOnline = () => setShow(false)
+    const handleOffline = () => setShow(true)
     window.addEventListener("online", handleOnline)
     window.addEventListener("offline", handleOffline)
-
     return () => {
       window.removeEventListener("online", handleOnline)
       window.removeEventListener("offline", handleOffline)
     }
   }, [])
 
-  if (!showOfflineMessage) {
-    return null
-  }
+  if (!show) return null
 
   return (
-    <Card className="fixed top-20 left-4 right-4 z-50 bg-orange-900/95 border-orange-600/50 backdrop-blur-sm md:left-auto md:right-4 md:w-80">
-      <CardContent className="p-3">
-        <div className="flex items-center gap-2">
-          <WifiOff className="w-5 h-5 text-orange-400" />
-          <div>
-            <p className="font-semibold text-orange-400">Sin conexión</p>
-            <p className="text-sm text-orange-200">
-              Trabajando en modo offline. Los datos se sincronizarán cuando vuelvas a conectarte.
-            </p>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <div
+      role="status"
+      className="fixed top-20 left-4 right-4 z-50 flex items-center gap-2 rounded-xl border border-orange-600/50 bg-orange-900/95 py-2 pl-3 pr-1 shadow-lg backdrop-blur-sm md:left-auto md:w-80"
+    >
+      <WifiOff className="h-4 w-4 shrink-0 text-orange-400" />
+      <p className="flex-1 text-sm leading-snug text-orange-100">
+        <b className="text-orange-400">Sin conexión.</b> Lo que hagas se sube cuando vuelva la señal.
+      </p>
+      <button
+        type="button"
+        onClick={() => setShow(false)}
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-orange-200 active:bg-orange-800"
+        aria-label="Cerrar aviso"
+      >
+        <X className="h-4 w-4" />
+      </button>
+    </div>
   )
 }

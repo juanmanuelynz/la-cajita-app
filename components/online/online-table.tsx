@@ -7,7 +7,7 @@
 // Mesa de práctica (bot-table.tsx): la mesa ovalada, los botones y los pozos.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, Bot, Globe, Trash2, Users, X } from "lucide-react"
+import { ArrowLeft, Bot, Globe, Plus, Trash2, Users, WifiOff, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -20,7 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { ChipSpinner } from "@/components/poker-chip"
+import { CHIP_COLORS, ChipSpinner, PokerChip } from "@/components/poker-chip"
 import { CardRow } from "@/components/training/playing-card"
 import { PotPill, RingTable } from "@/components/training/table-view"
 import { pesos } from "@/components/training/drill-shell"
@@ -207,21 +207,35 @@ export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
   const [error, setError] = useState<string | null>(null)
   /** Admin: la mesa que va a borrar (pide confirmación). */
   const [toDelete, setToDelete] = useState<OnlineTableSummary | null>(null)
+  /** Sin señal: la mesa online es lo único de Partidas que no anda offline. */
+  const [offline, setOffline] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
       setTables(await online.listOnlineTables())
       setError(null)
+      setOffline(false)
     } catch (e) {
-      if (!isNetwork(e)) setError(errorText(e))
+      if (isNetwork(e)) {
+        setOffline(true)
+        setError(null)
+      } else setError(errorText(e))
     }
   }, [])
   useEffect(() => {
+    if (!navigator.onLine) setOffline(true)
     refresh()
     const id = setInterval(() => {
       if (!document.hidden) refresh()
     }, 5000)
-    return () => clearInterval(id)
+    const goOffline = () => setOffline(true)
+    window.addEventListener("offline", goOffline)
+    window.addEventListener("online", refresh)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener("offline", goOffline)
+      window.removeEventListener("online", refresh)
+    }
   }, [refresh])
 
   if (creating) {
@@ -247,61 +261,70 @@ export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
         <p className="text-sm text-muted-foreground">Cada uno desde su celular, en la misma mano. Te sentás y te levantás entre manos.</p>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {tables === null ? (
+      {offline ? (
+        <div className="rounded-2xl border-2 border-dashed border-muted-foreground/25 px-6 py-10 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <WifiOff className="h-7 w-7 text-muted-foreground" />
+          </div>
+          <p className="text-xl font-bold">Sin señal</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            La mesa online necesita conexión. Las partidas y las sueltas sí se pueden cargar sin señal.
+          </p>
+        </div>
+      ) : tables === null ? (
         <div className="flex justify-center py-6">
           <ChipSpinner />
         </div>
-      ) : tables.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No hay ninguna mesa abierta.</p>
       ) : (
-        <div className="space-y-2">
-          {tables.map((t) => (
-            <Card key={t.id} className="cursor-pointer transition-colors hover:bg-muted" onClick={() => onOpen(t.id)}>
-              <CardContent className="space-y-1 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 font-semibold">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" /> Mesa de {t.hostName}
-                  </span>
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Users className="h-3.5 w-3.5" /> {t.people.length + t.bots}/{t.seatLimit}
-                  </span>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {t.games} · {t.structure} · Cajita {pesos(t.cajita)}
-                </div>
-                <div className="text-xs">
-                  {t.people.join(", ") || "Nadie sentado"}
-                  {t.bots > 0 && <span className="text-muted-foreground"> · {t.bots} bot{t.bots > 1 ? "s" : ""}</span>}
-                </div>
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-xs font-semibold text-primary">{t.mine ? "Volver a la mesa" : "Ver / Sentarme"}</span>
-                  {t.canDelete && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="-my-1 -mr-2 h-8 text-xs text-destructive hover:text-destructive"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setToDelete(t)
-                      }}
-                    >
-                      <Trash2 className="mr-1 h-3.5 w-3.5" /> Borrar
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <>
+          {tables.length > 0 && (
+            <div className="space-y-2">
+              {tables.map((t) => (
+                <Card key={t.id} className="cursor-pointer transition-colors hover:bg-muted" onClick={() => onOpen(t.id)}>
+                  <CardContent className="space-y-1 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 font-semibold">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" /> Mesa de {t.hostName}
+                      </span>
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Users className="h-3.5 w-3.5" /> {t.people.length + t.bots}/{t.seatLimit}
+                      </span>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {t.games} · {t.structure} · Cajita {pesos(t.cajita)}
+                    </div>
+                    <div className="text-xs">
+                      {t.people.join(", ") || "Nadie sentado"}
+                      {t.bots > 0 && <span className="text-muted-foreground"> · {t.bots} bot{t.bots > 1 ? "s" : ""}</span>}
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-xs font-semibold text-primary">{t.mine ? "Volver a la mesa" : "Ver / Sentarme"}</span>
+                      {t.canDelete && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="-my-1 -mr-2 h-8 text-xs text-destructive hover:text-destructive"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setToDelete(t)
+                          }}
+                        >
+                          <Trash2 className="mr-1 h-3.5 w-3.5" /> Borrar
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+          {tables.some((t) => t.hosted) ? (
+            <p className="text-center text-xs text-muted-foreground">Ya tenés una mesa abierta: cerrala para crear otra.</p>
+          ) : (
+            <NewOnlineButton compact={tables.length > 0} onClick={() => setCreating(true)} />
+          )}
+        </>
       )}
-      {tables?.some((t) => t.hosted) ? (
-        <p className="text-center text-xs text-muted-foreground">Ya tenés una mesa abierta: cerrala para crear otra.</p>
-      ) : (
-        <Button className="h-12 w-full font-bold" onClick={() => setCreating(true)}>
-          <Globe className="mr-2 h-4 w-4" /> Crear mesa
-        </Button>
-      )}
-      <p className="text-center text-xs text-muted-foreground">Una mesa sin movimiento por 12 horas se cierra sola.</p>
 
       <AlertDialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
         <AlertDialogContent>
@@ -337,6 +360,67 @@ export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  )
+}
+
+/** Fichas alrededor del globo, para la tarjeta de Crear mesa. */
+const ONLINE_CHIPS = [
+  { color: CHIP_COLORS[2], size: 52, x: -78, y: 18, rot: -16 },
+  { color: CHIP_COLORS[4], size: 46, x: 76, y: 22, rot: 20 },
+  { color: CHIP_COLORS[1], size: 40, x: 58, y: -38, rot: -8 },
+] as const
+
+/**
+ * "Crear mesa", con el mismo formato que Nueva partida y Nueva suelta: grande
+ * cuando no hay mesas abiertas, una barra más chica cuando ya hay.
+ */
+function NewOnlineButton({ compact, onClick }: { compact: boolean; onClick: () => void }) {
+  const note = "Una mesa sin movimiento por 12 horas se cierra sola"
+  if (compact) {
+    return (
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={onClick}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-violet-500/40 bg-violet-500/5 py-3 text-sm font-semibold text-violet-300 transition-colors hover:bg-violet-500/10 active:scale-[0.98]"
+        >
+          <Plus className="h-4 w-4" /> Crear otra mesa
+        </button>
+        <p className="text-center text-xs text-muted-foreground">{note}.</p>
+      </div>
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group relative w-full overflow-hidden rounded-2xl border-2 border-violet-500/50 bg-gradient-to-b from-violet-500/15 via-violet-500/5 to-transparent px-6 py-10 text-center shadow-lg shadow-violet-500/20 transition-all duration-200 hover:border-violet-400 hover:shadow-xl hover:shadow-violet-500/30 active:scale-[0.98]"
+    >
+      <div aria-hidden className="pointer-events-none absolute -top-20 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-violet-500/25 blur-3xl" />
+      <div className="relative flex flex-col items-center gap-4">
+        <div className="relative h-32 w-56 transition-transform duration-200 group-hover:scale-105" aria-hidden>
+          <Globe className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 text-violet-300/90" strokeWidth={1.25} />
+          {ONLINE_CHIPS.map((c, i) => (
+            <PokerChip
+              key={i}
+              body={c.color.body}
+              edge={c.color.edge}
+              className="absolute left-1/2 top-1/2 drop-shadow-lg"
+              style={{
+                width: c.size,
+                height: c.size,
+                transform: `translate(calc(-50% + ${c.x}px), calc(-50% + ${c.y}px)) rotate(${c.rot}deg)`,
+              }}
+            />
+          ))}
+        </div>
+        <p className="text-2xl font-bold tracking-tight">¿Cada uno desde su casa?</p>
+        <span className="inline-flex items-center gap-2 rounded-full bg-violet-500 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-violet-500/30">
+          <Globe className="h-4 w-4" /> Crear mesa
+        </span>
+        <span className="text-xs text-muted-foreground">{note}</span>
+      </div>
+    </button>
   )
 }
 
