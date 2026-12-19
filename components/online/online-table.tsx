@@ -6,7 +6,7 @@
 // cada POLL_MS cómo está y le manda lo que hacés. Reutiliza las piezas de la
 // Mesa de práctica (bot-table.tsx): la mesa ovalada, los botones y los pozos.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ArrowLeft, Bot, Globe, Plus, Trash2, Users, WifiOff, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -21,7 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { CHIP_COLORS, ChipSpinner, PokerChip } from "@/components/poker-chip"
-import { CardRow } from "@/components/training/playing-card"
+import { CardBack, CardRow, PlayingCard } from "@/components/training/playing-card"
 import { PotPill, RingTable } from "@/components/training/table-view"
 import { pesos } from "@/components/training/drill-shell"
 import { ActionBar, Choice, Field, PotsResult, seatsFor, Stepper, variantLabel } from "@/components/training/bot-table"
@@ -32,7 +32,7 @@ import type { OnlineResult, OnlineTableSummary } from "@/lib/online-actions"
 import { canAskCajita, isBotId, type OnlineBotLevel } from "@/lib/poker/online"
 import { maxSeats, potTotal, winningCards, type Action, type BettingStreet, type Structure } from "@/lib/poker/table"
 import { GAMES, GAME_IDS, type GameId, type Variant } from "@/lib/poker/variants"
-import type { DeckType } from "@/lib/poker/cards"
+import { parseCards, type DeckType } from "@/lib/poker/cards"
 import { DIFFICULTY_NAMES } from "@/lib/poker/difficulty"
 
 /** Cada cuánto se pregunta cómo está la mesa. */
@@ -363,12 +363,51 @@ export function OnlineLobby({ onOpen }: { onOpen: (id: string) => void }) {
   )
 }
 
-/** Fichas alrededor del globo, para la tarjeta de Crear mesa. */
-const ONLINE_CHIPS = [
-  { color: CHIP_COLORS[2], size: 52, x: -78, y: 18, rot: -16 },
-  { color: CHIP_COLORS[4], size: 46, x: 76, y: 22, rot: 20 },
-  { color: CHIP_COLORS[1], size: 40, x: 58, y: -38, rot: -8 },
-] as const
+/** Un celular con su pantalla de paño verde (para la tarjeta de Crear mesa). */
+function Phone({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("absolute rounded-[16px] bg-zinc-900 p-[3px] shadow-[0_10px_24px_-6px_rgb(0_0_0/0.7)] ring-1 ring-white/15", className)}>
+      <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[13px] bg-[radial-gradient(ellipse_at_50%_35%,#1f8a5b,#0d4a31_85%)]">
+        <span className="absolute top-[3px] h-[4px] w-1/3 rounded-full bg-black/60" />
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Tres celulares en la misma mano: en el tuyo ves tus cartas, en los de los
+ * otros solo el dorso (así funciona la mesa online: nadie ve las del otro).
+ */
+function OnlineScene() {
+  return (
+    <div className="relative h-36 w-64" aria-hidden>
+      <Phone className="left-3 top-7 h-[104px] w-[60px] -rotate-[14deg]">
+        <div className="flex">
+          <CardBack size="xs" className="-rotate-6" />
+          <CardBack size="xs" className="-ml-3 rotate-6" />
+        </div>
+      </Phone>
+      <Phone className="right-3 top-7 h-[104px] w-[60px] rotate-[14deg]">
+        <div className="flex">
+          <CardBack size="xs" className="-rotate-6" />
+          <CardBack size="xs" className="-ml-3 rotate-6" />
+        </div>
+      </Phone>
+      <Phone className="left-1/2 top-0 z-10 h-[136px] w-[78px] -translate-x-1/2">
+        <div className="flex flex-col items-center gap-1.5">
+          <div className="flex">
+            <PlayingCard card={parseCards("As")[0]} size="xs" className="-rotate-6" />
+            <PlayingCard card={parseCards("Kh")[0]} size="xs" className="-ml-2 rotate-6" />
+          </div>
+          <span className="rounded-full bg-amber-400 px-1.5 py-[1px] text-[8px] font-bold leading-tight text-black">Tu turno</span>
+        </div>
+      </Phone>
+      <PokerChip body={CHIP_COLORS[4].body} edge={CHIP_COLORS[4].edge} className="absolute bottom-0 left-[38%] z-20 h-9 w-9 -rotate-12 drop-shadow-lg" />
+      <PokerChip body={CHIP_COLORS[1].body} edge={CHIP_COLORS[1].edge} className="absolute bottom-1 left-[52%] z-20 h-7 w-7 rotate-12 drop-shadow-lg" />
+    </div>
+  )
+}
 
 /**
  * "Crear mesa", con el mismo formato que Nueva partida y Nueva suelta: grande
@@ -398,21 +437,8 @@ function NewOnlineButton({ compact, onClick }: { compact: boolean; onClick: () =
     >
       <div aria-hidden className="pointer-events-none absolute -top-20 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-amber-500/25 blur-3xl" />
       <div className="relative flex flex-col items-center gap-4">
-        <div className="relative h-32 w-56 transition-transform duration-200 group-hover:scale-105" aria-hidden>
-          <Globe className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 text-amber-300/90" strokeWidth={1.25} />
-          {ONLINE_CHIPS.map((c, i) => (
-            <PokerChip
-              key={i}
-              body={c.color.body}
-              edge={c.color.edge}
-              className="absolute left-1/2 top-1/2 drop-shadow-lg"
-              style={{
-                width: c.size,
-                height: c.size,
-                transform: `translate(calc(-50% + ${c.x}px), calc(-50% + ${c.y}px)) rotate(${c.rot}deg)`,
-              }}
-            />
-          ))}
+        <div className="transition-transform duration-200 group-hover:scale-105">
+          <OnlineScene />
         </div>
         <p className="text-2xl font-bold tracking-tight">¿Cada uno desde su casa?</p>
         <span className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-6 py-2.5 text-sm font-bold text-black shadow-md shadow-amber-500/30">
