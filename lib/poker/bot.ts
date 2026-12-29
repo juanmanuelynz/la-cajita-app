@@ -569,6 +569,9 @@ export function seatPositions(h: HandState): Map<number, Seat6> | null {
   return new Map(h.players.map((p, i) => [p.seat, names[i]]))
 }
 
+/** Como se llaman en la mesa (positions.ts): PokerStrategy les dice MP y BU a los mismos lugares. */
+const shownPos = (p: Seat6) => (p === "MP" ? "HJ" : p === "BU" ? "BTN" : p)
+
 /** Antes del flop con ciegas en Hold'em Long: lo que dicen los rangos de PokerStrategy, o null si no hay rango para la situación. */
 export function rangeDecision(t: TableState, legal: Legal): BotDecision | null {
   const h = t.hand!
@@ -596,9 +599,9 @@ export function rangeDecision(t: TableState, legal: Legal): BotDecision | null {
   // Nadie entró antes: abrir o no (la grande no abre: ya puso).
   if (raises.length === 0 && callsBefore(-1).length === 0 && mine !== "BB") {
     const p = mine as Position
-    if (!openRange(p).has(cls)) return out("fold", 0, `No abrió ${cls} desde ${mine}: no está en el rango de PokerStrategy`)
+    if (!openRange(p).has(cls)) return out("fold", 0, `No abrió ${cls} desde ${shownPos(mine)}: no está en el rango de PokerStrategy`)
     const size = Number(OPEN_RANGES[p].openSize.replace(",", "."))
-    return out("raise", size * big, `Abrió ${cls} desde ${mine}: está en el rango de PokerStrategy`)
+    return out("raise", size * big, `Abrió ${cls} desde ${shownPos(mine)}: está en el rango de PokerStrategy`)
   }
   // Las situaciones contra una subida son solo de mesas de 6.
   if (h.players.length !== 6) return null
@@ -610,7 +613,7 @@ export function rangeDecision(t: TableState, legal: Legal): BotDecision | null {
     const spot = vsSpots().find((s) => s.kind === "vsOpen" && s.hero === mine && s.villain === pos.get(r.seat))
     if (!spot) return null
     const a = vsAction(spot, me.hole)
-    return out(a, 3 * r.to!, `${a === "raise" ? "Resubió" : a === "call" ? "Pagó" : "Se fue"} con ${cls} contra la subida de ${spot.villain}, como dice PokerStrategy`)
+    return out(a, 3 * r.to!, `${a === "raise" ? "Resubió" : a === "call" ? "Pagó" : "Se fue"} con ${cls} contra la subida de ${shownPos(spot.villain)}, como dice PokerStrategy`)
   }
   // Abrí, me resubieron y nadie más entró: contestar a la resubida.
   if (raises.length === 2 && raises[0].seat === me.seat && myActs.length === 1) {
@@ -620,7 +623,7 @@ export function rangeDecision(t: TableState, legal: Legal): BotDecision | null {
     const spot = vsSpots().find((s) => s.kind === "vs3bet" && s.hero === mine && s.villain === pos.get(r.seat))
     if (!spot || idx < 0) return null
     const a = vsAction(spot, me.hole)
-    return out(a, 2.5 * r.to!, `${a === "raise" ? "Volvió a subir" : a === "call" ? "Pagó" : "Se fue"} con ${cls} contra la resubida de ${spot.villain}, como dice PokerStrategy`)
+    return out(a, 2.5 * r.to!, `${a === "raise" ? "Volvió a subir" : a === "call" ? "Pagó" : "Se fue"} con ${cls} contra la resubida de ${shownPos(spot.villain)}, como dice PokerStrategy`)
   }
   return null
 }

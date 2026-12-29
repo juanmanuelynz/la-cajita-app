@@ -40,6 +40,7 @@ import { addHandToReads, BOT_TRIALS, botAct, botLevelOf, botStyleOf, botWantsCaj
 import { BOT_STYLES, STYLE_INFO, type BotStyle } from "@/lib/poker/bot-styles"
 import { DIFFICULTY_NAMES, type Difficulty } from "@/lib/poker/difficulty"
 import { handStats, type HandPlace, type HandStats } from "@/lib/poker/player-type"
+import { POSITION_INFO, positionsOf, type PositionName } from "@/lib/poker/positions"
 import { reviewHand, reviewSpots, type ReviewedSpot } from "@/lib/poker/review"
 import {
   canRequestCajita,
@@ -403,6 +404,39 @@ function StylePicker({ value, onChange, suggested }: { value: StyleChoice; onCha
             ? `${STYLE_INFO[value].does} ${STYLE_INFO[value].lesson}`
             : "Todos los del mismo nivel juegan igual."}
       </p>
+    </div>
+  )
+}
+
+/** Torneo: qué quiere decir cada sigla de la mesa, en el orden en que hablan; la tuya, marcada. */
+function PositionsHelp({ h }: { h: HandState }) {
+  const [open, setOpen] = useState(false)
+  const positions = positionsOf(h)
+  const mine = positions.get(HERO)
+  const present = new Set(positions.values())
+  return (
+    <div className="space-y-2">
+      <Button variant="ghost" size="sm" className="w-full text-muted-foreground" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {open ? "Ocultar posiciones" : mine ? `Tu posición: ${mine} · ${POSITION_INFO[mine].name}` : "Qué es cada posición"}
+      </Button>
+      {open && (
+        <ul className="space-y-1.5 rounded-2xl border p-3 text-xs">
+          {(Object.keys(POSITION_INFO) as PositionName[])
+            .filter((p) => present.has(p))
+            .map((p) => (
+              <li key={p} className={cn("flex gap-2 rounded-lg px-1.5 py-1", p === mine && "bg-primary/10")}>
+                <b className="w-12 shrink-0">{p}</b>
+                <span>
+                  <b>{POSITION_INFO[p].name}</b>
+                  {p === mine && <span className="font-semibold text-primary"> · vos</span>}
+                  <span className="block text-muted-foreground">
+                    {positions.size === 2 && p === "BTN" ? "Mano a mano también pone la ciega chica: habla primero antes del flop y último después." : POSITION_INFO[p].hint}
+                  </span>
+                </span>
+              </li>
+            ))}
+        </ul>
+      )}
     </div>
   )
 }
@@ -826,6 +860,7 @@ export function seatsFor(t: TableState, heroName: string, hero: number = HERO): 
   const r = h.result
   const winning = winningCards(h)
   const m = moneyOf(t)
+  const positions = t.config.unit === "fichas" ? positionsOf(h) : null
   // En torneo, cada stack también en ciegas grandes.
   const stack = (n: number) => (t.config.unit === "fichas" ? `${m(n)} (${inBB(n, t.config.blinds.big)})` : m(n))
   return t.seats.map((s, i) => {
@@ -845,6 +880,7 @@ export function seatsFor(t: TableState, heroName: string, hero: number = HERO): 
       used: winning?.hole[i],
       action: r && won ? { kind: "bet", text: `Gana ${m(won)}` } : actionText(t, i),
       chip: p && !r && p.streetBet > 0 ? m(p.streetBet) : undefined,
+      pos: positions?.get(i),
       dealer: h.button === i,
       acting: !r && h.toAct === i,
     }
@@ -1659,6 +1695,7 @@ export function BotTable({
         </div>
       )}
 
+      {tour && <PositionsHelp h={h} />}
       <WhoIsWho t={table} />
 
       <div className="flex items-center justify-between gap-2 pt-1">

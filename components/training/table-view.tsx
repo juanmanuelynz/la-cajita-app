@@ -223,6 +223,8 @@ export interface RingSeat {
   label: string
   /** Segundo renglón del cartelito (torneo: las fichas y las BB, que al lado del nombre no entran). */
   sub?: string
+  /** Posición en la mano ("BTN", "UTG"…), solo en torneo: reemplaza a la D del que reparte. */
+  pos?: string
   /** Tu lugar: tus cartas boca arriba y cartelito verde. */
   hero?: boolean
   /** Tus cartas; en otro lugar, sus cartas boca arriba (la mano del que apostó). */
@@ -406,11 +408,23 @@ export function RingTable({
                     !s.hero && s.acting && "border-amber-400 text-amber-200",
                   )}
                 >
-                  {s.hero ? `Vos · ${s.label}` : <span className="block max-w-[140px] truncate">{s.label}</span>}
+                  <span className="flex items-center justify-center gap-1">
+                    {s.pos && (
+                      <span
+                        className={cn(
+                          "rounded px-1 text-[10px] font-black leading-[14px]",
+                          s.dealer ? "bg-amber-400 text-black" : s.hero ? "bg-black/25" : "bg-muted text-foreground",
+                        )}
+                      >
+                        {s.pos}
+                      </span>
+                    )}
+                    {s.hero ? `Vos · ${s.label}` : <span className="max-w-[120px] truncate">{s.label}</span>}
+                  </span>
                   {s.sub && <span className="block text-[10px] leading-3 tabular-nums text-muted-foreground">{s.sub}</span>}
                 </div>
               </div>
-              {s.dealer && <DealerButton />}
+              {s.dealer && !s.pos && <DealerButton />}
             </div>
             {!s.hero && (
               <div

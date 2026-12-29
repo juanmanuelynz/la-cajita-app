@@ -111,6 +111,10 @@ y las tuyas. Está en Entrenar → "Últimos 20 de un torneo" y en Mesa de prác
   uno de diferencia, y se desarma una cuando entran en menos.
 - **Simplificaciones:** a vos no te cambian de mesa; todas las mesas juegan a la
   par; a quién mueven y a qué silla va es al azar.
+- **Posiciones** (pedido el 29/12, en todo el modo torneo): cada lugar lleva su
+  sigla (UTG, UTG+1, LJ, HJ, CO, BTN, SB, BB; nombres de Upswing Poker) y abajo
+  de la mesa se ve la tuya y qué es cada una. En la mesa de la casa no van: ahí
+  las habíamos sacado y no se usan (`lib/poker/positions.ts`).
 - **Falta:** premios. No tenemos una tabla publicada, así que no se muestran, y
   los bots no aflojan cerca de los premios (como en la mesa final).
 
