@@ -17,7 +17,7 @@ function Segmented<T extends string>({
   label,
 }: {
   value: T
-  options: { id: T; label: ReactNode; active?: string }[]
+  options: { id: T; label: ReactNode }[]
   onChange: (v: T) => void
   label: string
 }) {
@@ -32,7 +32,7 @@ function Segmented<T extends string>({
           onClick={() => onChange(o.id)}
           className={cn(
             "flex-1 rounded-full px-2 py-1.5 transition-all whitespace-nowrap",
-            value === o.id ? cn("bg-background shadow font-semibold text-foreground", o.active) : "text-muted-foreground",
+            value === o.id ? "bg-background shadow font-semibold text-foreground" : "text-muted-foreground",
           )}
         >
           {o.label}
@@ -72,8 +72,6 @@ export function GameDeckPicker({
         onChange={onDeck}
         options={DECKS.map((d) => ({
           id: d.id,
-          // El mismo dorado que la mesa y las cartas de Short.
-          active: d.id === "short" ? "bg-[#f5b82e] text-[#1c1300]" : undefined,
           label: (
             <>
               {d.name} <span className="text-xs font-normal opacity-70">· {d.note}</span>
