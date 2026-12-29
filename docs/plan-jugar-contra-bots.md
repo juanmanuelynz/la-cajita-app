@@ -146,8 +146,9 @@ Las mismas que la mesa online:
 
 ### Plata y progreso
 
-- **Es de práctica:** no se anota en ningún lado (ni partida, ni suelta, ni
-  ranking).
+- **Es de práctica:** no se anota como partida (ni suelta, ni ranking). Desde
+  el 29/12/2026 se guarda cómo jugaste cada mano, sin cartas, para "Qué
+  jugador sos" (ver abajo).
 - La sesión se guarda en el celular (localStorage): si cerrás la app, al volver
   seguís en la misma mano.
 - Al terminar, un resumen: manos jugadas, cajitas pedidas y cómo terminaste.
@@ -316,6 +317,19 @@ En este orden. Cada paso se puede probar solo antes de seguir.
    se vieron al final, al lado va la chance real contra ellas, de dato. No
    cuenta lo que puedas ganar después (como "¿Call o fold?"). Se calcula al
    tocar el botón.
+6. ✅ **Qué jugador sos** (29/12/2026; `lib/poker/player-type.ts`): tarjeta en
+   Entrenar con tu tipo (roca, sólido, pagador, agresivo), tu error más
+   repetido y ejercicios para trabajarlo, al lado de tu perfil de los torneos.
+   Pide 60 manos sin contar torneos. "Muchas" o "pocas" manos es contra lo que
+   juega un bot Difícil en la misma mesa. Medido con
+   `scripts/lab/player-type.ts tipos` (900 manos, Hold'em Long de 5, con luz y
+   con ciegas): Difícil y Media salen sólidos, Fácil y el que paga todo,
+   pagadores; el que nunca apuesta, roca; el maníaco, agresivo. Con 60 manos el
+   tipo coincide con el de las 900 entre 87% y 100% de las veces, salvo Fácil
+   con ciegas (67%) y el maníaco con ciegas (80%), que quedan cerca del límite.
+   Omaha, Manhattan y Short tienen su referencia, pero ahí no se midió cuánto
+   acierta el tipo.
+7. **Bots con personalidad** (pendiente): cada uno castiga una falla distinta.
 
 ## Riesgos
 

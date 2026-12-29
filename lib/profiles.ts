@@ -188,6 +188,9 @@ const SWING_TEXT: Record<Level, string> = {
   alto: "tiene noches muy buenas y muy malas",
 }
 export const styleText = (s: NonNullable<PlayerProfile["style"]>) => `${RISK_TEXT[s.risk]} y ${SWING_TEXT[s.swing]}`
+/** Lo mismo, hablándole a la persona. */
+export const ownStyleText = (s: NonNullable<PlayerProfile["style"]>) =>
+  styleText(s).replace(/^pone /, "ponés ").replace("sus noches", "tus noches").replace("y tiene noches", "y tenés noches")
 
 /**
  * Cómo sería un bot con este estilo. Es una suposición: poner muchas cajitas no

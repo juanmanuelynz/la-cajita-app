@@ -127,3 +127,18 @@ describe("mergeActiveMatches", () => {
     expect(out[1].caji_value).toBe(3000)
   })
 })
+
+describe("manos de la Mesa de práctica", () => {
+  it("esperan en la misma cola y se mandan solo las de quien entró", async () => {
+    const hand = (id: string, playerId: string) => ({
+      id, playerId, kind: "luz" as const, game: "holdem" as const, deck: "long" as const, players: 5, played: true, raises: 1, calls: 0,
+      judgedCalls: 0, badCalls: 0, judgedFolds: 0, badFolds: 0, localDate: "2026-12-29",
+    })
+    enqueue({ kind: "mesa", input: hand(P, P) })
+    enqueue({ kind: "mesa", input: hand(Q, Q) })
+    expect(pendingFor("mesa", P)).toHaveLength(1)
+    expect(await flushPending(P, async () => {})).toBe(1)
+    expect(pendingFor("mesa", P)).toHaveLength(0)
+    expect(pendingFor("mesa", Q)).toHaveLength(1)
+  })
+})

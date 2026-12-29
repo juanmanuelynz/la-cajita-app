@@ -30,6 +30,8 @@ import { GameDeckPicker } from "@/components/training/game-picker"
 import { LessonsMenu } from "@/components/lessons-menu"
 import { GtoDrill } from "@/components/training/gto-drill"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "@/components/training/ev-drills"
+import { PlayerTypeCard } from "@/components/training/player-type-card"
+import type { HandPlace, HandStats } from "@/lib/poker/player-type"
 import { BotTable, savedTableInfo } from "@/components/training/bot-table"
 import type { DeckType } from "@/lib/poker/cards"
 import { GAMES, type GameId, type Variant } from "@/lib/poker/variants"
@@ -175,7 +177,7 @@ function DrillMenu({
               <div className="text-xs text-muted-foreground">
                 {openTable
                   ? `Sigue abierta tu mesa${openTable.handsPlayed > 0 ? ` (${openTable.handsPlayed} ${openTable.handsPlayed === 1 ? "mano jugada" : "manos jugadas"})` : ""}. Tocá para seguir.`
-                  : "Manos completas contra bots, con luz o ciegas. No se anota."}
+                  : "Manos completas contra bots, con luz o ciegas. Cuenta para ver qué jugador sos."}
               </div>
             </div>
             <span className="flex h-10 shrink-0 items-center rounded-full bg-primary px-5 text-base font-black text-primary-foreground shadow-[0_3px_0_0] shadow-primary/40">
@@ -350,6 +352,15 @@ export function EntrenarTab({
     },
     [playerId, flush],
   )
+  // Cada mano de la Mesa de práctica también (para "Qué jugador sos").
+  const onHand = useCallback(
+    (place: HandPlace, stats: HandStats) => {
+      if (!playerId) return
+      const input = { id: crypto.randomUUID(), playerId, ...place, ...stats, localDate: getTodayLocalDate() }
+      db.recordPracticeHand(input).then(flush, () => enqueue({ kind: "mesa", input }))
+    },
+    [playerId, flush],
+  )
   const progress = useTrainingProgress(playerId, version)
   // Tu nivel (aciertos acumulados; null sin nombre elegido) y la dificultad que le toca (sin nivel: media).
   // El nivel también desbloquea a Nano en "Mesa de práctica".
@@ -432,7 +443,7 @@ export function EntrenarTab({
                 </Button>
                 <div className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">Mesa de práctica</div>
               </div>
-              <BotTable heroName={heroName} difficulty={difficulty} level={playerLevel} />
+              <BotTable heroName={heroName} difficulty={difficulty} level={playerLevel} onHand={onHand} />
             </div>
           ) : (
             <>
@@ -482,6 +493,16 @@ export function EntrenarTab({
                     />
                   )}
                   <DailyChallenge playerId={playerId} onActiveChange={setChallengeActive} />
+                  {!challengeActive && playerId && (
+                    <PlayerTypeCard
+                      playerId={playerId}
+                      version={version}
+                      onPlay={() => setBots(true)}
+                      onQuick={() => setQuick(true)}
+                      drillLabel={(d) => ENTRIES.find((e) => e.id === d)!.label}
+                      onDrill={setDrill}
+                    />
+                  )}
                   {!challengeActive && <DrillMenu onOpen={setDrill} onPlay={() => setBots(true)} onQuick={() => setQuick(true)} progress={progress} />}
                 </>
               )}

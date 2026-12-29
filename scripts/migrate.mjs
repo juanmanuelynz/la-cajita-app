@@ -114,6 +114,25 @@ const MIGRATIONS = [
     first_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     locked_until TIMESTAMPTZ
   )`,
+  // 23-practice-hands.sql: manos de la Mesa de práctica (Qué jugador sos).
+  `CREATE TABLE IF NOT EXISTS practice_hands (
+    id           UUID PRIMARY KEY,
+    player_id    UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    kind         TEXT NOT NULL CHECK (kind IN ('luz', 'ciegas', 'torneo')),
+    game         TEXT NOT NULL,
+    deck         TEXT NOT NULL,
+    players      INTEGER NOT NULL,
+    played       BOOLEAN,
+    raises       INTEGER NOT NULL,
+    calls        INTEGER NOT NULL,
+    judged_calls INTEGER NOT NULL,
+    bad_calls    INTEGER NOT NULL,
+    judged_folds INTEGER NOT NULL,
+    bad_folds    INTEGER NOT NULL,
+    local_date   DATE NOT NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  "CREATE INDEX IF NOT EXISTS practice_hands_player ON practice_hands (player_id, created_at DESC)",
 ]
 
 const url = process.env.DATABASE_URL

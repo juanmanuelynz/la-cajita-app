@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildProfiles, correlation, MIN_MATCHES, type ProfileRow } from "../lib/profiles"
+import { buildProfiles, correlation, MIN_MATCHES, ownStyleText, type ProfileRow } from "../lib/profiles"
 
 /** Partidas armadas a mano: por noche, [jugador, cajitas, resultado en cajitas]. El puesto sale del resultado. */
 function rows(nights: [string, number, number][][], cajiValue: (i: number) => number = () => 1000): ProfileRow[] {
@@ -66,4 +66,10 @@ it("correlation", () => {
   expect(correlation([1, 2, 3], [2, 4, 6])).toBeCloseTo(1)
   expect(correlation([1, 2, 3], [3, 2, 1])).toBeCloseTo(-1)
   expect(correlation([1, 1, 1], [1, 2, 3])).toBeNull()
+})
+
+it("ownStyleText le habla a la persona", () => {
+  const levels = ["bajo", "medio", "alto"] as const
+  for (const risk of levels)
+    for (const swing of levels) expect(ownStyleText({ name: "", risk, swing })).not.toMatch(/\b(pone|sus|tiene)\b/)
 })

@@ -3,7 +3,8 @@
 // "Mesa de práctica" (docs/plan-jugar-contra-bots.md): armar la mesa, jugar
 // manos completas contra bots y ver cómo terminaste. Todo corre en el celular;
 // la mesa se guarda en localStorage para seguir en la misma mano si se cierra.
-// Es de práctica: no se anota en ningún lado.
+// Es de práctica: no se anota como partida. De cada mano se guarda solo cómo
+// jugaste (`onHand`), para "Qué jugador sos" (lib/poker/player-type.ts).
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Bot, Crown, Minus, Plus } from "lucide-react"
@@ -21,8 +22,9 @@ import {
 import { cn } from "@/lib/utils"
 import { track } from "@/lib/track"
 import { playSound, preloadSounds } from "@/lib/sounds"
-import { addHandToReads, botAct, botLevelOf, botWantsCajita, EMPTY_READS, makeBots, NANO_NAME, type BotDecision, type PlayerReads } from "@/lib/poker/bot"
+import { addHandToReads, BOT_TRIALS, botAct, botLevelOf, botWantsCajita, EMPTY_READS, makeBots, NANO_NAME, type BotDecision, type PlayerReads } from "@/lib/poker/bot"
 import { DIFFICULTY_NAMES, type Difficulty } from "@/lib/poker/difficulty"
+import { handStats, type HandPlace, type HandStats } from "@/lib/poker/player-type"
 import { reviewHand, reviewSpots, type ReviewedSpot } from "@/lib/poker/review"
 import {
   canRequestCajita,
@@ -541,7 +543,7 @@ function SetupScreen({
       <Button className="h-12 w-full text-base font-bold" onClick={() => onStart(s)}>
         {tour ? "Arrancar el torneo" : "Sentarse a jugar"}
       </Button>
-      <p className="text-center text-xs text-muted-foreground">Es de práctica: no se anota en ningún lado.</p>
+      <p className="text-center text-xs text-muted-foreground">Es de práctica: no se anota como partida. Cuenta para ver qué jugador sos.</p>
     </div>
   )
 }
@@ -942,12 +944,15 @@ export function BotTable({
   heroName = "Vos",
   difficulty = "media",
   level = null,
+  onHand,
 }: {
   heroName?: string
   /** Dificultad de Entrenar según tu nivel (la de los bots por defecto). */
   difficulty?: Difficulty
   /** Tu nivel de Entrenar (null sin nombre elegido): desbloquea a Nano. */
   level?: number | null
+  /** Al terminar cada mano: dónde fue y cómo la jugaste. */
+  onHand?: (place: HandPlace, stats: HandStats) => void
 }) {
   const nanoUnlocked = (level ?? 0) >= NANO_UNLOCK_LEVEL
   const [table, setTable] = useState<TableState | null>(null)
@@ -1008,7 +1013,18 @@ export function BotTable({
     if (!finished || !table || countedHand.current === finished.number) return
     countedHand.current = finished.number
     track("poker", "bot_hand", table.config.structure)
-  }, [finished, table])
+    if (!onHand) return
+    const inHand = finished.players.some((p) => p.seat === HERO)
+    const { structure, blinds } = table.config
+    const place: HandPlace = {
+      kind: tour ? "torneo" : structure,
+      ...finished.variant,
+      players: finished.players.length + (inHand ? 0 : 1),
+    }
+    // Simula para juzgar tus decisiones: después de mostrar el resultado, sin
+    // trabar la pantalla. No se cancela si pasás rápido a la mano siguiente.
+    setTimeout(() => onHand(place, handStats(finished, HERO, structure, blinds.big, Math.random, BOT_TRIALS[finished.variant.game])), 400)
+  }, [finished, table, tour, onHand])
 
   // Torneo: al terminar cada mano, los que se quedaron sin fichas quedan afuera con su puesto.
   useEffect(() => {
@@ -1034,6 +1050,7 @@ export function BotTable({
     track("poker", "bot_table", s.nano && nanoUnlocked ? "nano" : botLevel)
     const players = [{ id: "vos", name: heroName }, ...makeBots(botLevel, s.bots, s.nano && nanoUnlocked)]
     setReads(EMPTY_READS)
+    countedHand.current = null // las manos vuelven a empezar en 1
     setEnded(false)
     setThoughts([])
     setShowThoughts(false)

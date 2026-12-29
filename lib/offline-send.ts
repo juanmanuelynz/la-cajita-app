@@ -3,7 +3,11 @@ import { getLocalMatch, loadLocalMatches, putLocalMatch, removeLocalMatch, type 
 
 /** Manda una respuesta de la cola offline (ver lib/offline.ts). */
 export const sendPending = (p: PendingAnswer): Promise<void> =>
-  p.kind === "poker" ? db.recordTrainingAnswer(p.input) : db.recordTrucoAnswer(p.input)
+  p.kind === "poker"
+    ? db.recordTrainingAnswer(p.input)
+    : p.kind === "truco"
+      ? db.recordTrucoAnswer(p.input)
+      : db.recordPracticeHand(p.input)
 
 /** ¿Falló por la red (el pedido ni llegó)? */
 export const isNetworkError = (err: unknown) =>

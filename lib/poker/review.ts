@@ -108,6 +108,8 @@ export function reviewHand(
   bigBlind: number,
   rng: Rng = Math.random,
   trials = BOT_TRIALS[h.variant.game] * 2,
+  /** Calcular también la chance contra las cartas que se vieron. */
+  withActual = true,
 ): ReviewedSpot[] {
   const me = h.players.find((p) => p.seat === seat)
   if (!me) return []
@@ -120,7 +122,7 @@ export function reviewHand(
     const ranges = s.opponents.map((o) => ({ keep: Math.pow(keepFor(before, o), read.reads), bluffMix: read.bluffMix }))
     const equity = estimateRangeEquity(me.hole, board, h.variant, ranges, trials, rng)
     let actual: number | null = null
-    if (s.opponents.length > 0 && s.opponents.every((o) => shown.has(o))) {
+    if (withActual && s.opponents.length > 0 && s.opponents.every((o) => shown.has(o))) {
       const holes = [me.hole, ...s.opponents.map((o) => h.players.find((p) => p.seat === o)!.hole)]
       actual = computeEquity(holes, board, h.variant, { trials: 4000, rng }).equity[0]
     }

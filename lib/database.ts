@@ -31,13 +31,16 @@ import {
   UuidSchema,
   TrainingAnswerSchema,
   TrucoAnswerSchema,
+  PracticeHandSchema,
   type DailyResultInput,
   type TrainingAnswerInput,
+  type PracticeHandInput,
   type TrucoAnswerInput,
 } from "./validators"
 import { POINTS_DISTRIBUTION } from "./constants"
 import { rankMatchPlayers } from "./ranking"
-import { buildProfiles, type ProfileReport, type ProfileRow } from "./profiles"
+import { buildProfiles, type PlayerProfile, type ProfileReport, type ProfileRow } from "./profiles"
+import { STYLE_WINDOW, type HandGroup } from "./poker/player-type"
 import { NOT_IN_USERS, sql } from "./sql"
 import { getSession, requireAdmin, requireMember, requirePoker, requireSelf } from "./session"
 import { hashPin, type AuthRole } from "./auth"
@@ -533,9 +536,14 @@ export async function getAllTimeStats(): Promise<PlayerStats[]> {
   }))
 }
 
-/** Perfiles de estilo con todos los torneos (lib/profiles.ts). A prueba: solo el admin. */
+/** Perfiles de estilo con todos los torneos (lib/profiles.ts): los de todos, solo el admin. */
 export async function getPlayerProfiles(): Promise<ProfileReport> {
   await requireAdmin()
+  return tournamentProfiles()
+}
+
+// Sin export: devuelve los de todos y no mira quién llama.
+async function tournamentProfiles(): Promise<ProfileReport> {
   const rows = await sql`
     SELECT m.id AS match_id, m.date::text AS date, m.caji_value, p.id AS player_id, p.name,
            mp.cajitas, mp.money_won, mp.position
@@ -726,6 +734,42 @@ export async function recordTrainingAnswer(input: TrainingAnswerInput): Promise<
     INSERT INTO training_answers (player_id, drill, game, deck, correct, local_date, street, seat)
     VALUES (${a.playerId}, ${a.drill}, ${a.game}, ${a.deck}, ${a.correct}, ${a.localDate}, ${a.street ?? null}, ${a.seat ?? null})
   `
+}
+
+/** Una mano terminada de la Mesa de práctica. Repetir el mismo id no la duplica. */
+export async function recordPracticeHand(input: PracticeHandInput): Promise<void> {
+  const h = PracticeHandSchema.parse(input)
+  await requireSelf(h.playerId)
+  await sql`
+    INSERT INTO practice_hands (id, player_id, kind, game, deck, players, played, raises, calls,
+                                judged_calls, bad_calls, judged_folds, bad_folds, local_date)
+    VALUES (${h.id}, ${h.playerId}, ${h.kind}, ${h.game}, ${h.deck}, ${h.players}, ${h.played}, ${h.raises}, ${h.calls},
+            ${h.judgedCalls}, ${h.badCalls}, ${h.judgedFolds}, ${h.badFolds}, ${h.localDate})
+    ON CONFLICT (id) DO NOTHING
+  `
+}
+
+/**
+ * "Qué jugador sos" de quien llama: sus últimas manos de la Mesa de práctica y
+ * su perfil de los torneos (solo el suyo; el invitado no ve nada del torneo).
+ */
+export async function getMyStyle(): Promise<{ groups: HandGroup[]; tour: PlayerProfile | null }> {
+  const session = await requirePoker()
+  const id = session.playerId
+  if (!id) return { groups: [], tour: null }
+  const [rows, report] = await Promise.all([
+    sql`
+      SELECT kind, game, deck, players, COUNT(*)::int AS hands,
+             COUNT(*) FILTER (WHERE played)::int AS played, COUNT(*) FILTER (WHERE NOT played)::int AS "left",
+             SUM(raises)::int AS raises, SUM(calls)::int AS calls,
+             SUM(judged_calls)::int AS "judgedCalls", SUM(bad_calls)::int AS "badCalls",
+             SUM(judged_folds)::int AS "judgedFolds", SUM(bad_folds)::int AS "badFolds"
+      FROM (SELECT * FROM practice_hands WHERE player_id = ${id} ORDER BY created_at DESC LIMIT ${STYLE_WINDOW}) h
+      GROUP BY kind, game, deck, players
+    `,
+    session.role === "guest" ? null : tournamentProfiles(),
+  ])
+  return { groups: rows as HandGroup[], tour: report?.profiles.find((p) => p.id === id) ?? null }
 }
 
 export async function getTrainingProgress(playerId: string, today: string): Promise<TrainingProgress> {

@@ -138,6 +138,27 @@ export const TrainingAnswerSchema = z.object({
   seat: z.enum(["primero", "medio", "reparte", "ciega"]).nullish(),
 })
 
+/** Una mano de la Mesa de práctica (lib/poker/player-type.ts). */
+const count = z.number().int().min(0).max(100)
+export const PracticeHandSchema = z
+  .object({
+    id: z.string().uuid(),
+    playerId: z.string().uuid(),
+    kind: z.enum(["luz", "ciegas", "torneo"]),
+    game: z.enum(["holdem", "omaha", "manhattan"]),
+    deck: z.enum(["long", "short"]),
+    players: z.number().int().min(2).max(10),
+    played: z.boolean().nullable(),
+    raises: count,
+    calls: count,
+    judgedCalls: count,
+    badCalls: count,
+    judgedFolds: count,
+    badFolds: count,
+    localDate: z.string().regex(dateRegex),
+  })
+  .refine((h) => h.badCalls <= h.judgedCalls && h.badFolds <= h.judgedFolds, "Hay más errores que decisiones")
+
 export const DailyResultSchema = z
   .object({
     playerId: z.string().uuid(),
@@ -157,4 +178,5 @@ export const TrucoAnswerSchema = z.object({
 
 export type TrainingAnswerInput = z.infer<typeof TrainingAnswerSchema>
 export type TrucoAnswerInput = z.infer<typeof TrucoAnswerSchema>
+export type PracticeHandInput = z.infer<typeof PracticeHandSchema>
 export type DailyResultInput = z.infer<typeof DailyResultSchema>

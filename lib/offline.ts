@@ -9,15 +9,17 @@
  */
 import type { AuthRole } from "@/lib/auth"
 import type { ActiveMatch, MatchWithPlayers, Player, PlayerStats, TrainingProgress, Tournament, TrucoProgress } from "@/lib/types"
-import type { TrainingAnswerInput, TrucoAnswerInput } from "@/lib/validators"
+import type { PracticeHandInput, TrainingAnswerInput, TrucoAnswerInput } from "@/lib/validators"
 
 const ME_KEY = "la-cajita:yo"
 const QUEUE_KEY = "la-cajita:pendientes"
-const progressKey = (app: "poker" | "truco", playerId: string) => `la-cajita:progreso:${app}:${playerId}`
+type ProgressKind = "poker" | "truco" | "mesa"
+const progressKey = (app: ProgressKind, playerId: string) => `la-cajita:progreso:${app}:${playerId}`
 
 export type PendingAnswer =
   | { kind: "poker"; input: TrainingAnswerInput; tries?: number }
   | { kind: "truco"; input: TrucoAnswerInput; tries?: number }
+  | { kind: "mesa"; input: PracticeHandInput; tries?: number }
 
 /** Después de tantos rechazos de la base (no de la red), la respuesta se descarta. */
 const MAX_TRIES = 5
@@ -55,8 +57,8 @@ export const clearMe = () => {
 
 // ── Último progreso que llegó de la base ───────────────────────────────────
 
-export const saveProgress = (app: "poker" | "truco", playerId: string, p: unknown) => write(progressKey(app, playerId), p)
-export const loadProgress = <T>(app: "poker" | "truco", playerId: string) => read<T>(progressKey(app, playerId))
+export const saveProgress = (app: ProgressKind, playerId: string, p: unknown) => write(progressKey(app, playerId), p)
+export const loadProgress = <T>(app: ProgressKind, playerId: string) => read<T>(progressKey(app, playerId))
 
 // ── Cola ───────────────────────────────────────────────────────────────────
 
@@ -71,6 +73,7 @@ export function enqueue(item: PendingAnswer) {
 /** Las de esta persona y este juego (para sumarlas al progreso en pantalla). */
 export function pendingFor(kind: "poker", playerId: string): TrainingAnswerInput[]
 export function pendingFor(kind: "truco", playerId: string): TrucoAnswerInput[]
+export function pendingFor(kind: "mesa", playerId: string): PracticeHandInput[]
 export function pendingFor(kind: PendingAnswer["kind"], playerId: string) {
   return loadPending()
     .filter((p) => p.kind === kind && p.input.playerId === playerId)
