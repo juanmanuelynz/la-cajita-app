@@ -7,6 +7,7 @@
 // (PLAYER_TYPE_REF, medido con scripts/lab/player-type.ts). Los márgenes y el
 // mínimo de manos salen del mismo laboratorio.
 
+import type { BotStyle } from "./bot-styles"
 import type { DeckType, Rng } from "./cards"
 import type { DrillId } from "./drill-ids"
 import { PLAYER_TYPE_REF } from "./player-type-data"
@@ -63,8 +64,8 @@ export function handActions(h: HandState, seat: number): Pick<HandStats, "played
 }
 
 /** Todo lo de la mano. Las subidas no se juzgan: pueden ser un bluff bien hecho. */
-export function handStats(h: HandState, seat: number, structure: Structure, bigBlind: number, rng?: Rng, trials?: number): HandStats {
-  const spots = reviewHand(h, seat, structure, bigBlind, rng, trials, false)
+export function handStats(h: HandState, seat: number, structure: Structure, bigBlind: number, rng?: Rng, trials?: number, bluffMixOf?: (seat: number) => number | undefined): HandStats {
+  const spots = reviewHand(h, seat, structure, bigBlind, rng, trials, false, bluffMixOf)
   const calls = spots.filter((s) => s.played === "call")
   const folds = spots.filter((s) => s.played === "fold")
   return {
@@ -226,6 +227,21 @@ export function adviceFor(s: PlayStyle, tourRisk: "bajo" | "medio" | "alto" | nu
   }
   if (tourRisk === "alto") return { text: "En los torneos ponés más cajitas que la mesa. Una pista para empezar: elegir mejor cuándo entrar y cuándo pagar.", drills: ["luz", "potOdds"] }
   return { text: "Mientras juntás manos, seguí mezclando ejercicios.", drills: [] }
+}
+
+/** Los bots que castigan tu falla: primero el error medido, después lo que va con el tipo. null: mezclados. */
+export function rivalFor(s: PlayStyle): BotStyle | null {
+  if (s.leak) return s.leak === "pagaDeMas" ? "cobrador" : "apretador"
+  switch (s.type) {
+    case "pagador":
+      return "cobrador"
+    case "agresivo":
+      return "trampero"
+    case "roca":
+      return "candado"
+    default:
+      return null
+  }
 }
 
 /** Torneos contra Mesa de práctica. null: falta uno de los dos o no hay nada claro que comparar. */

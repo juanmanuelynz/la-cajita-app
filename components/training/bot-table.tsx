@@ -22,7 +22,8 @@ import {
 import { cn } from "@/lib/utils"
 import { track } from "@/lib/track"
 import { playSound, preloadSounds } from "@/lib/sounds"
-import { addHandToReads, BOT_TRIALS, botAct, botLevelOf, botWantsCajita, EMPTY_READS, makeBots, NANO_NAME, type BotDecision, type PlayerReads } from "@/lib/poker/bot"
+import { addHandToReads, BOT_TRIALS, botAct, botLevelOf, botStyleOf, botWantsCajita, EMPTY_READS, makeBots, NANO_NAME, type BotDecision, type PlayerReads, type StyleChoice } from "@/lib/poker/bot"
+import { BOT_STYLES, STYLE_INFO, type BotStyle } from "@/lib/poker/bot-styles"
 import { DIFFICULTY_NAMES, type Difficulty } from "@/lib/poker/difficulty"
 import { handStats, type HandPlace, type HandStats } from "@/lib/poker/player-type"
 import { reviewHand, reviewSpots, type ReviewedSpot } from "@/lib/poker/review"
@@ -104,6 +105,8 @@ interface Setup {
   big: number
   /** Qué tan fuertes juegan los bots: "auto" = según tu nivel de Entrenar. */
   botLevel: "auto" | Difficulty
+  /** Personalidad de los bots: mezclados, todos de una, o null (sin estilo). */
+  style: StyleChoice
   /** Desafiar a Nano (solo desde el nivel NANO_UNLOCK_LEVEL). */
   nano: boolean
   /** Torneo: de qué torneo real son las ciegas (`STRUCTURES`). */
@@ -136,6 +139,7 @@ const DEFAULT_SETUP: Setup = {
   small: 100,
   big: 200,
   botLevel: "auto",
+  style: "mezcla",
   nano: false,
   tStructure: GG_PLO_HYPER.id,
   // Nivel 1 con 10.000 fichas para todos: como arranca el torneo de verdad.
@@ -309,16 +313,91 @@ const LEVEL_HINTS: Record<Difficulty, string> = {
   dificil: "Leen lo que les apostás, apuestan con proyectos, usan la posición y apuestan igual con valor y con bluff.",
 }
 
+/** Con qué personalidad juegan los bots. */
+function StylePicker({ value, onChange, suggested }: { value: StyleChoice; onChange: (s: StyleChoice) => void; suggested: BotStyle | null }) {
+  const options: { id: StyleChoice; label: string }[] = [
+    { id: "mezcla", label: "Mezclados" },
+    ...BOT_STYLES.map((id) => ({ id, label: STYLE_INFO[id].name })),
+    { id: null, label: "Sin estilo" },
+  ]
+  return (
+    <div className="space-y-2 pt-1">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Estilo de los bots">
+        {options.map((o) => (
+          <button
+            key={o.id ?? "ninguno"}
+            type="button"
+            aria-pressed={value === o.id}
+            onClick={() => onChange(o.id)}
+            className={cn(
+              "rounded-full border px-3 py-1.5 text-sm transition-colors",
+              value === o.id ? "border-primary bg-primary/15 font-semibold" : "border-border text-muted-foreground",
+            )}
+          >
+            {o.label}
+            {o.id !== null && o.id === suggested && <span className="ml-1 text-xs font-semibold text-primary">· para vos</span>}
+          </button>
+        ))}
+      </div>
+      <p className="px-1 text-xs text-muted-foreground">
+        {value === "mezcla"
+          ? "Cada bot tiene su estilo. En la mesa podés ver cómo juega cada uno."
+          : value
+            ? `${STYLE_INFO[value].does} ${STYLE_INFO[value].lesson}`
+            : "Todos los del mismo nivel juegan igual."}
+      </p>
+    </div>
+  )
+}
+
+/** Cómo juega cada bot de la mesa y cómo se le gana. */
+function WhoIsWho({ t }: { t: TableState }) {
+  const [open, setOpen] = useState(false)
+  const bots = t.seats.map((s, i) => ({ key: i, name: s.name, style: botStyleOf(s.id) })).filter((b) => b.style !== null)
+  if (bots.length === 0) return null
+  return (
+    <div className="space-y-2">
+      <Button variant="ghost" size="sm" className="w-full text-muted-foreground" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {open ? "Ocultar" : "Cómo juega cada uno"}
+      </Button>
+      {open && (
+        <ul className="space-y-2 rounded-2xl border p-3 text-xs">
+          {bots.map((b) => {
+            const info = STYLE_INFO[b.style!]
+            return (
+              <li key={b.key}>
+                <b>{b.name}</b>
+                {b.name.toLowerCase() !== info.name.toLowerCase() && <span className="text-muted-foreground"> · como {info.name.toLowerCase()}</span>}
+                <span className="block">{info.does}</span>
+                <span className="block text-muted-foreground">{info.lesson}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Cuánto farolea cada asiento según su estilo (para el Repaso). */
+const bluffMixAt = (t: TableState) => (seat: number) => {
+  const style = botStyleOf(t.seats[seat]?.id ?? "")
+  return style ? STYLE_INFO[style].bluffMix : undefined
+}
+
 function SetupScreen({
   initial,
   onStart,
   playerDifficulty,
   nanoUnlocked,
+  suggested,
 }: {
   initial: Setup
   onStart: (s: Setup) => void
   playerDifficulty: Difficulty
   nanoUnlocked: boolean
+  /** El estilo que entrena tu falla ("Qué jugador sos"). */
+  suggested: BotStyle | null
 }) {
   const [s, setS] = useState<Setup>(initial)
   const set = (patch: Partial<Setup>) =>
@@ -494,6 +573,7 @@ function SetupScreen({
           {s.botLevel === "auto" && <>Según tu nivel en Entrenar: <b className="text-foreground">{DIFFICULTY_NAMES[playerDifficulty]}</b>. </>}
           {LEVEL_HINTS[s.botLevel === "auto" ? playerDifficulty : s.botLevel]}
         </p>
+        <StylePicker value={s.style} onChange={(style) => set({ style })} suggested={suggested} />
         {/* Nano no se anuncia: aparece de sorpresa al llegar al nivel NANO_UNLOCK_LEVEL. */}
         {nanoUnlocked && (
           <button
@@ -924,7 +1004,7 @@ function HandReview({ spots, m = pesos }: { spots: ReviewedSpot[]; m?: (n: numbe
         })}
       </ol>
       <p className="text-muted-foreground">
-        Tu chance se calcula con lo que sabías: contra las manos que podía tener cada uno según cómo apostó. Como en
+        Tu chance se calcula con lo que sabías: contra las manos que podía tener cada uno según cómo apostó y cuánto farolea su estilo. Como en
         &quot;¿Call o fold?&quot;, no cuenta lo que puedas ganar después.
       </p>
     </div>
@@ -944,6 +1024,7 @@ export function BotTable({
   heroName = "Vos",
   difficulty = "media",
   level = null,
+  suggested = null,
   onHand,
 }: {
   heroName?: string
@@ -951,6 +1032,8 @@ export function BotTable({
   difficulty?: Difficulty
   /** Tu nivel de Entrenar (null sin nombre elegido): desbloquea a Nano. */
   level?: number | null
+  /** Estilo que entrena tu falla: la mesa nueva arranca con ese. */
+  suggested?: BotStyle | null
   /** Al terminar cada mano: dónde fue y cómo la jugaste. */
   onHand?: (place: HandPlace, stats: HandStats) => void
 }) {
@@ -1023,7 +1106,7 @@ export function BotTable({
     }
     // Simula para juzgar tus decisiones: después de mostrar el resultado, sin
     // trabar la pantalla. No se cancela si pasás rápido a la mano siguiente.
-    setTimeout(() => onHand(place, handStats(finished, HERO, structure, blinds.big, Math.random, BOT_TRIALS[finished.variant.game])), 400)
+    setTimeout(() => onHand(place, handStats(finished, HERO, structure, blinds.big, Math.random, BOT_TRIALS[finished.variant.game], bluffMixAt(table))), 400)
   }, [finished, table, tour, onHand])
 
   // Torneo: al terminar cada mano, los que se quedaron sin fichas quedan afuera con su puesto.
@@ -1048,7 +1131,7 @@ export function BotTable({
     }
     const botLevel = s.botLevel === "auto" ? difficulty : s.botLevel
     track("poker", "bot_table", s.nano && nanoUnlocked ? "nano" : botLevel)
-    const players = [{ id: "vos", name: heroName }, ...makeBots(botLevel, s.bots, s.nano && nanoUnlocked)]
+    const players = [{ id: "vos", name: heroName }, ...makeBots(botLevel, s.bots, s.nano && nanoUnlocked, Math.random, s.style)]
     setReads(EMPTY_READS)
     countedHand.current = null // las manos vuelven a empezar en 1
     setEnded(false)
@@ -1133,7 +1216,7 @@ export function BotTable({
   )
   const openReview = () => {
     if (!table?.hand) return
-    if (!review) setReview(reviewHand(table.hand, HERO, table.config.structure, table.config.blinds.big))
+    if (!review) setReview(reviewHand(table.hand, HERO, table.config.structure, table.config.blinds.big, Math.random, undefined, true, bluffMixAt(table)))
     setShowReview((v) => !v)
   }
 
@@ -1147,7 +1230,10 @@ export function BotTable({
   }, [ticking])
 
   if (!loaded) return null
-  if (!table) return <SetupScreen initial={setup} onStart={start} playerDifficulty={difficulty} nanoUnlocked={nanoUnlocked} />
+  if (!table)
+    return loaded ? (
+      <SetupScreen initial={suggested ? { ...setup, style: suggested } : setup} onStart={start} playerDifficulty={difficulty} nanoUnlocked={nanoUnlocked} suggested={suggested} />
+    ) : null
   const newTable = () => {
     setTable(null)
     setTour(null)
@@ -1299,6 +1385,8 @@ export function BotTable({
           )}
         </div>
       )}
+
+      <WhoIsWho t={table} />
 
       <div className="flex items-center justify-between gap-2 pt-1">
         {!r && canAsk ? (

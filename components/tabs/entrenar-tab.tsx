@@ -31,6 +31,7 @@ import { LessonsMenu } from "@/components/lessons-menu"
 import { GtoDrill } from "@/components/training/gto-drill"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "@/components/training/ev-drills"
 import { PlayerTypeCard } from "@/components/training/player-type-card"
+import type { BotStyle } from "@/lib/poker/bot-styles"
 import type { HandPlace, HandStats } from "@/lib/poker/player-type"
 import { BotTable, savedTableInfo } from "@/components/training/bot-table"
 import type { DeckType } from "@/lib/poker/cards"
@@ -385,7 +386,12 @@ export function EntrenarTab({
   useBackToClose(quick, closeQuick, "entrenar-ahora")
   // "Mesa de práctica" también (la mesa queda guardada: al volver se retoma).
   const [bots, setBots] = useState(false)
-  const closeBots = useCallback(() => setBots(false), [])
+  /** Estilo de bots para tu falla, si entraste desde "Qué jugador sos". */
+  const [rival, setRival] = useState<BotStyle | null>(null)
+  const closeBots = useCallback(() => {
+    setBots(false)
+    setRival(null)
+  }, [])
   useBackToClose(bots, closeBots, "entrenar-bots")
   // Al entrar o salir de un ejercicio, arrancar desde arriba.
   const firstScroll = useRef(true)
@@ -443,7 +449,7 @@ export function EntrenarTab({
                 </Button>
                 <div className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">Mesa de práctica</div>
               </div>
-              <BotTable heroName={heroName} difficulty={difficulty} level={playerLevel} onHand={onHand} />
+              <BotTable heroName={heroName} difficulty={difficulty} level={playerLevel} suggested={rival} onHand={onHand} />
             </div>
           ) : (
             <>
@@ -497,7 +503,11 @@ export function EntrenarTab({
                     <PlayerTypeCard
                       playerId={playerId}
                       version={version}
-                      onPlay={() => setBots(true)}
+                      onPlay={(style) => {
+                        setRival(style)
+                        setBots(true)
+                      }}
+                      tableOpen={savedTableInfo() !== null}
                       onQuick={() => setQuick(true)}
                       drillLabel={(d) => ENTRIES.find((e) => e.id === d)!.label}
                       onDrill={setDrill}

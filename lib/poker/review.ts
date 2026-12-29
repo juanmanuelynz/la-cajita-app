@@ -110,6 +110,8 @@ export function reviewHand(
   trials = BOT_TRIALS[h.variant.game] * 2,
   /** Calcular también la chance contra las cartas que se vieron. */
   withActual = true,
+  /** Cuánto farolea cada rival, si se sabe (los bots con estilo). Sin dato, como lee un bot Difícil. */
+  bluffMixOf: (seat: number) => number | undefined = () => undefined,
 ): ReviewedSpot[] {
   const me = h.players.find((p) => p.seat === seat)
   if (!me) return []
@@ -119,7 +121,7 @@ export function reviewHand(
   return reviewSpots(h, seat, structure, bigBlind).map((s) => {
     const board = h.board.slice(0, BOARD_AT[s.street])
     const before = { ...h, street: s.street, log: h.log.slice(0, s.index) }
-    const ranges = s.opponents.map((o) => ({ keep: Math.pow(keepFor(before, o), read.reads), bluffMix: read.bluffMix }))
+    const ranges = s.opponents.map((o) => ({ keep: Math.pow(keepFor(before, o), read.reads), bluffMix: bluffMixOf(o) ?? read.bluffMix }))
     const equity = estimateRangeEquity(me.hole, board, h.variant, ranges, trials, rng)
     let actual: number | null = null
     if (withActual && s.opponents.length > 0 && s.opponents.every((o) => shown.has(o))) {

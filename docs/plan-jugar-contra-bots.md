@@ -329,7 +329,33 @@ En este orden. Cada paso se puede probar solo antes de seguir.
    con ciegas (67%) y el maníaco con ciegas (80%), que quedan cerca del límite.
    Omaha, Manhattan y Short tienen su referencia, pero ahí no se midió cuánto
    acierta el tipo.
-7. **Bots con personalidad** (pendiente): cada uno castiga una falla distinta.
+7. ✅ **Bots con personalidad** (29/12/2026; `lib/poker/bot-styles.ts`): el nivel
+   dice qué tan bien juega y el estilo, contra qué falla te entrena. Se elige al
+   armar la mesa (mezclados por defecto) y "Qué jugador sos" propone el tuyo.
+
+   | Estilo | Qué hace | Qué se practica |
+   |---|---|---|
+   | El cobrador | Apuesta grande con lo bueno, casi no farolea | No pagar de más |
+   | El apretador | Farolea seguido, también contra tres | No irse siempre |
+   | El trampero | Pasa con manos muy buenas y después sube | No farolear de más |
+   | El candado | Juega poco y se va fácil | Animarse a apostar |
+
+   Medido con `scripts/lab/bot-styles.ts 4000` (Hold'em Long con luz, 5
+   jugadores, nivel Media, 4.000 manos por caso). Luces cada 100 manos que saca
+   un jugador con cada falla (± error estándar):
+
+   | Jugador | Sin estilo | Cobrador | Apretador | Trampero | Candado |
+   |---|---|---|---|---|---|
+   | Paga todo | −728 ±32 | **−948 ±42** | −928 ±60 | −368 ±17 | −555 ±21 |
+   | Se va 70% | −144 ±7 | −178 ±8 | **−169 ±8** | −90 ±6 | −124 ±6 |
+   | Apuesta con todo | −567 ±47 | −609 ±53 | −622 ±68 | **−697 ±47** | −311 ±38 |
+
+   Cada uno castiga su falla más que un bot sin estilo, pero no son exclusivos:
+   el cobrador y el apretador castigan parecido al que paga todo y al que se va.
+   Al candado se le gana apostando (−311 contra −567). Sus apuestas que no son
+   por valor: cobrador 1%, apretador 29%, trampero 3%, candado 1%. El Repaso usa
+   ese dato para juzgar tus pagos. No se midió en Omaha, Manhattan, Short, con
+   ciegas ni en los otros niveles. En la mesa online los bots siguen sin estilo.
 
 ## Riesgos
 

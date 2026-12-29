@@ -30,6 +30,7 @@ import { handClass, OPEN_RANGES, openRange, type Position } from "./preflop"
 import { vsAction, vsSpots, type Seat6 } from "./preflop-vs"
 import { BETA_DATA } from "./preflop-beta-data"
 import { GAMES, type Variant } from "./variants"
+import { BOT_STYLES, STYLE_INFO, withStyle, type BotStyle } from "./bot-styles"
 
 /** Simulaciones por decisión: Manhattan cuesta más por mano, así que simula menos. */
 export const BOT_TRIALS: Record<Variant["game"], number> = { holdem: 600, omaha: 300, manhattan: 160 }
@@ -272,6 +273,12 @@ export interface BotProfile {
   ranges: boolean
   /** Se adapta a cómo jugás vos en la sesión (solo Nano). */
   adapts: boolean
+  /** Agranda o achica sus apuestas (estilos; sin él, 1). */
+  betScale?: number
+  /** Contra cuántos rivales se anima a bluffear (sin él, 2). */
+  bluffVs?: number
+  /** Tiende trampas: `slowplay` vale para toda mano buena, y si le apuestan en el turn o el river sube. */
+  trap?: boolean
 }
 
 export const BOT_PROFILES: Record<BotLevel, BotProfile> = {
@@ -302,7 +309,14 @@ export const BOT_NAMES: Record<Exclude<BotLevel, "nano">, readonly string[]> = {
 export const NANO_NAME = "Nano"
 
 /** Id de asiento de un bot: lleva su nivel, así la mesa guardada sabe cómo juega cada uno. */
-export const botSeatId = (level: BotLevel, n: number) => (level === "nano" ? "nano" : `bot:${level}:${n}`)
+export const botSeatId = (level: BotLevel, n: number, style?: BotStyle | null) =>
+  level === "nano" ? "nano" : `bot:${level}:${n}${style ? `:${style}` : ""}`
+
+/** Estilo de un asiento por su id (null: sin estilo, como los de antes, los de la mesa online y Nano). */
+export function botStyleOf(id: string): BotStyle | null {
+  const style = id.split(":")[3]
+  return BOT_STYLES.find((s) => s === style) ?? null
+}
 
 /** Nivel de un asiento por su id (las mesas guardadas de antes, "bot1", juegan como media). */
 export function botLevelOf(id: string): BotLevel {
@@ -311,13 +325,34 @@ export function botLevelOf(id: string): BotLevel {
   return m ? (m[1] as BotLevel) : "media"
 }
 
-/** Los bots de una mesa nueva: nombres al azar del nivel, y Nano en el primer asiento si se lo desafía. */
-export function makeBots(level: Exclude<BotLevel, "nano">, count: number, nano: boolean, rng: Rng = Math.random) {
-  const names = [...BOT_NAMES[level]]
-  for (let i = names.length - 1; i > 0; i--) {
+function shuffled<T>(list: readonly T[], rng: Rng): T[] {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))
-    ;[names[i], names[j]] = [names[j], names[i]]
+    ;[out[i], out[j]] = [out[j], out[i]]
   }
+  return out
+}
+
+/** Cómo son los bots de la mesa: todos distintos, todos de un estilo, o sin estilo (null). */
+export type StyleChoice = BotStyle | "mezcla" | null
+
+/**
+ * Los bots de una mesa nueva, y Nano en el primer asiento si se lo desafía. Sin
+ * estilo, con apodos del nivel; con estilo, con los del estilo. En la mezcla
+ * los estilos se reparten parejo, en asientos al azar.
+ */
+export function makeBots(level: Exclude<BotLevel, "nano">, count: number, nano: boolean, rng: Rng = Math.random, style: StyleChoice = null) {
+  if (style) {
+    const order = style === "mezcla" ? shuffled(BOT_STYLES, rng) : [style]
+    const names = Object.fromEntries(order.map((s) => [s, shuffled(STYLE_INFO[s].nicknames, rng)]))
+    return Array.from({ length: count }, (_, i) => {
+      if (nano && i === 0) return { id: botSeatId("nano", 0), name: NANO_NAME }
+      const s = order[i % order.length]
+      return { id: botSeatId(level, i + 1, s), name: names[s][Math.floor(i / order.length) % names[s].length] }
+    })
+  }
+  const names = shuffled(BOT_NAMES[level], rng)
   return Array.from({ length: count }, (_, i) =>
     nano && i === 0 ? { id: botSeatId("nano", 0), name: NANO_NAME } : { id: botSeatId(level, i + 1), name: names[i % names.length] },
   )
@@ -443,6 +478,7 @@ function betFraction(p: BotProfile, equity: number, strength: number, bluff: boo
 /** La decisión a partir de la equity ya calculada (separada para poder testearla). */
 export function decide(s: Situation, rng: Rng, profile: BotProfile = BOT_PROFILES.media): BotDecision {
   const { legal, pot, opponents, equity, chip, street } = s
+  const bluffVs = profile.bluffVs ?? 2
   const fair = 1 / (opponents + 1) // lo que le tocaría "por partes iguales"
   const strength = equity / fair // 1 = normal; 2 = el doble de lo que le toca
   const pct = `${Math.round(equity * 100)}%`
@@ -461,25 +497,25 @@ export function decide(s: Situation, rng: Rng, profile: BotProfile = BOT_PROFILE
   const sizeScale = (bluff: boolean) => (fold === null ? 1 : !bluff && fold < 0.3 ? 1.6 : bluff && fold > 0.55 ? 0.7 : 1)
   const bet = (bluff: boolean) => ({
     type: "raise" as const,
-    to: sizeTo(legal, pot * betFraction(profile, equity, strength, bluff, street, rng) * sizeScale(bluff), chip),
+    to: sizeTo(legal, pot * betFraction(profile, equity, strength, bluff, street, rng) * sizeScale(bluff) * (profile.betScale ?? 1), chip),
   })
 
   if (legal.canCheck) {
     // Nadie le apostó: pasar es gratis, así que nunca se retira.
     const strong = strength >= valueAt && equity >= 0.3
     if (legal.canRaise && strong) {
-      if (isMonster(equity, strength) && rng() < profile.slowplay) {
+      if ((profile.trap || isMonster(equity, strength)) && rng() < profile.slowplay) {
         return { action: { type: "check" }, equity, source: "equity", reason: `Pasó con una mano muy buena (${pct} de ganar) para disimular` }
       }
       return { action: bet(false), equity, source: "equity", reason: why(`Apostó: tenía ${pct} de ganar`) }
     }
     // Con chances (proyecto) en el flop o el turn: apuesta para que se vayan o para ganar si liga.
-    if (legal.canRaise && opponents <= 2 && street && street !== "river" && street !== "preflop" && strength >= 0.7 && rng() < profile.semiBluff * bluffScale) {
+    if (legal.canRaise && opponents <= bluffVs && street && street !== "river" && street !== "preflop" && strength >= 0.7 && rng() < profile.semiBluff * bluffScale) {
       return { action: bet(true), equity, source: "equity", reason: why(`Apostó con chances: tenía ${pct} de ganar y además puede hacer que te vayas`) }
     }
     const bluffable = street === "river" ? strength < 0.5 : strength < 0.7 || !street
     const bluffRate = street === "river" ? profile.riverBluff : profile.bluff
-    if (legal.canRaise && opponents <= 2 && bluffable && rng() < bluffRate * bluffScale) {
+    if (legal.canRaise && opponents <= bluffVs && bluffable && rng() < bluffRate * bluffScale) {
       return { action: bet(true), equity, source: "equity", reason: why(`Apostó de bluff: tenía solo ${pct} de ganar`) }
     }
     return { action: { type: "check" }, equity, source: "equity", reason: `Pasó: tenía ${pct} de ganar, no le daba para apostar` }
@@ -494,7 +530,7 @@ export function decide(s: Situation, rng: Rng, profile: BotProfile = BOT_PROFILE
   const raiseFrac = () => (profile.sizing === "parejo" ? 0.6 : 0.4 + rng() * 0.4)
   const weak = street === "river" ? strength < 0.5 : strength < 0.9
   if (
-    legal.canRaise && profile.bluffRaise > 0 && opponents <= 2 && street && street !== "preflop" &&
+    legal.canRaise && profile.bluffRaise > 0 && opponents <= bluffVs && street && street !== "preflop" &&
     (s.raises ?? 1) <= 1 && weak && equity < needed + 0.2 && rng() < profile.bluffRaise * bluffScale
   ) {
     const to = sizeTo(legal, legal.minTo + (pot + legal.toCall) * raiseFrac(), chip)
@@ -511,8 +547,10 @@ export function decide(s: Situation, rng: Rng, profile: BotProfile = BOT_PROFILE
   if (equity < needed + profile.callMargin) {
     return { action: { type: "fold" }, equity, source: "equity", reason: `Se fue: tenía ${pct} de ganar y para pagar necesitaba ${Math.round(needed * 100)}%` }
   }
+  // El trampero cierra la trampa en el turn y el river.
+  const springs = !!profile.trap && (street === "turn" || street === "river")
   // Muy por encima de lo que necesita: sube (o a veces solo paga para disimular).
-  if (legal.canRaise && strength >= profile.raiseAt && equity >= needed + 0.2 && rng() >= profile.slowplay) {
+  if (legal.canRaise && strength >= profile.raiseAt && equity >= needed + 0.2 && (rng() >= profile.slowplay || springs)) {
     return { action: { type: "raise", to: sizeTo(legal, legal.minTo + (pot + legal.toCall) * raiseFrac(), chip) }, equity, source: "equity", reason: `Subió: tenía ${pct} de ganar, mucho más de lo que necesitaba` }
   }
   return { action: { type: "call" }, equity, source: "equity", reason: `Pagó: tenía ${pct} de ganar y le alcanzaba con ${Math.round(needed * 100)}%` }
@@ -611,8 +649,8 @@ export function botDecide(t: TableState, rng: Rng = Math.random, opts: number | 
   const h = t.hand
   const legal = legalActions(t)
   if (!h || !legal) throw new Error("No le toca hablar a nadie")
-  const level = botLevelOf(t.seats[legal.seat].id)
-  const profile = BOT_PROFILES[level]
+  const id = t.seats[legal.seat].id
+  const profile = withStyle(BOT_PROFILES[botLevelOf(id)], botStyleOf(id))
   if (profile.ranges) {
     const byRange = rangeDecision(t, legal)
     if (byRange) return byRange

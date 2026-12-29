@@ -9,8 +9,9 @@ import { ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getMyStyle } from "@/lib/database"
 import { loadProgress, onPendingChange, pendingFor, saveProgress } from "@/lib/offline"
-import { addHand, adviceFor, compareWithTournaments, playStyle, TYPE_MIN_HANDS, TYPE_NAMES, TYPE_TEXT, type Advice } from "@/lib/poker/player-type"
+import { addHand, adviceFor, compareWithTournaments, playStyle, rivalFor, TYPE_MIN_HANDS, TYPE_NAMES, TYPE_TEXT, type Advice } from "@/lib/poker/player-type"
 import { ownStyleText } from "@/lib/profiles"
+import { STYLE_INFO, type BotStyle } from "@/lib/poker/bot-styles"
 import { cn } from "@/lib/utils"
 
 type MyStyle = Awaited<ReturnType<typeof getMyStyle>>
@@ -64,18 +65,22 @@ export function PlayerTypeCard({
   onDrill,
   onPlay,
   onQuick,
+  tableOpen,
 }: {
   playerId: string
   version: number
   drillLabel: (d: Advice["drills"][number]) => string
   onDrill: (d: Advice["drills"][number]) => void
-  onPlay: () => void
+  /** Con el estilo de bots que entrena tu falla, si hay uno. */
+  onPlay: (rival: BotStyle | null) => void
   onQuick: () => void
+  /** Hay una mesa sin terminar: se sigue esa. */
+  tableOpen: boolean
 }) {
   const data = useMyStyle(playerId, version)
   const [open, setOpen] = useState(false)
   if (!data) return null
-  return <PlayerTypeView data={data} open={open} onToggle={() => setOpen((v) => !v)} {...{ drillLabel, onDrill, onPlay, onQuick }} />
+  return <PlayerTypeView data={data} open={open} onToggle={() => setOpen((v) => !v)} {...{ drillLabel, onDrill, onPlay, onQuick, tableOpen }} />
 }
 
 /** Solo lo que se ve (separado para poder mirarlo con datos de ejemplo). */
@@ -87,11 +92,13 @@ export function PlayerTypeView({
   onDrill,
   onPlay,
   onQuick,
+  tableOpen,
 }: Omit<Parameters<typeof PlayerTypeCard>[0], "playerId" | "version"> & { data: MyStyle; open: boolean; onToggle: () => void }) {
   const s = playStyle(data.groups)
   const tour = data.tour?.style ?? null
   const advice = adviceFor(s, tour?.risk ?? null)
   const versus = compareWithTournaments(s, tour?.risk ?? null)
+  const rival = rivalFor(s)
   const missing = Math.max(0, TYPE_MIN_HANDS - s.hands)
   const title = s.type ? TYPE_NAMES[s.type] : tour ? tour.name : "Todavía no sé"
 
@@ -144,6 +151,11 @@ export function PlayerTypeView({
 
           <div className="space-y-2 rounded-xl bg-muted p-3">
             <p>{advice.text}</p>
+            {rival && !tableOpen && (
+              <p className="text-xs text-muted-foreground">
+                En la mesa, contra {STYLE_INFO[rival].name.toLowerCase()}: {STYLE_INFO[rival].lesson.charAt(0).toLowerCase() + STYLE_INFO[rival].lesson.slice(1)}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               {advice.drills.map((d) => (
                 <Button key={d} size="sm" onClick={() => onDrill(d)}>
@@ -155,8 +167,8 @@ export function PlayerTypeView({
                   Entrenar ahora
                 </Button>
               )}
-              <Button size="sm" variant="outline" onClick={onPlay}>
-                Mesa de práctica
+              <Button size="sm" variant="outline" onClick={() => onPlay(rival)}>
+                {tableOpen ? "Seguir tu mesa" : rival ? `Mesa contra ${STYLE_INFO[rival].name.toLowerCase()}` : "Mesa de práctica"}
               </Button>
             </div>
           </div>
