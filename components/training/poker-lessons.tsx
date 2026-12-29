@@ -175,7 +175,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
     {
       title: "Las rondas de apuestas",
       summary: "Antes del flop, flop, turn y river",
-      practice: { drill: "preflop", label: "Practicar: Abrir (ciegas)" },
+      practice: { drill: "preflop", label: "Practicar: Posiciones" },
       body: () => (
         <>
           <H>Lo que podés hacer cuando te toca</H>
@@ -326,7 +326,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
     {
       title: "Con qué manos entrar",
       summary: "Qué manos jugar antes del flop",
-      practice: { drill: "preflop", label: "Practicar: Abrir (ciegas)" },
+      practice: { drill: "preflop", label: "Practicar: Posiciones" },
       body: () => (
         <>
           <p>

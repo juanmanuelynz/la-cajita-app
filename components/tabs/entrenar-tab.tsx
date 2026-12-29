@@ -99,7 +99,7 @@ const GROUPS: { title: string; drills: DrillEntry[] }[] = [
   {
     title: "Antes del flop",
     drills: [
-      { id: "preflop", label: "Abrir (ciegas)", icon: DoorOpen },
+      { id: "preflop", label: "Posiciones", icon: DoorOpen },
       { id: "vsOpen", label: "Te suben", icon: ArrowUp },
       { id: "vs3bet", label: "Te resuben", icon: ChevronsUp },
     ],

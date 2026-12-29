@@ -811,6 +811,8 @@ describe("ejercicios escondidos del menú", () => {
     expect(dailyDrills("2026-12-12")).toContain("gto")
     for (const d of HIDDEN_DRILLS) expect(dailyDrills("2026-12-13")).not.toContain(d)
     expect(dailyDrills("2026-12-13")).toEqual(["usable", "whoWins", "outs", "potOdds", "compare", "luz"])
+    // Posiciones volvió al menú, no al desafío.
+    expect(dailyDrills("2027-06-01")).toEqual(dailyDrills("2026-12-13"))
     // Mismas preguntas que antes de esconderlos.
     expect(dailyChallenge("2026-11-23").map((q) => q.drill)).toEqual([
       "usable", "preflop", "potOdds", "usable", "usable", "preflop", "preflop", "outs", "whoWins", "outs",
@@ -821,7 +823,7 @@ describe("ejercicios escondidos del menú", () => {
 
   it("no se proponen en Lo que más fallás", async () => {
     const { weakSpots } = await import("../lib/poker/training")
-    const spots = weakSpots({ "preflop:holdem:long": { right: 1, total: 20 }, "outs:omaha:long": { right: 10, total: 20 } })
+    const spots = weakSpots({ "gto:holdem:long": { right: 1, total: 20 }, "outs:omaha:long": { right: 10, total: 20 } })
     expect(spots.map((s) => s.drill)).toEqual(["outs"])
   })
 })
@@ -830,12 +832,14 @@ describe("Entrenar ahora", () => {
   it("10 preguntas de los ejercicios del menú, sin repetir dos seguidas", async () => {
     const { quickSession, MENU_DRILLS, HIDDEN_DRILLS } = await import("../lib/poker/training")
     const { seededRng } = await import("../lib/poker/cards")
-    expect(MENU_DRILLS).toEqual(["usable", "whoWins", "outs", "potOdds", "compare", "luz"])
+    expect(MENU_DRILLS).toEqual(["usable", "whoWins", "outs", "potOdds", "compare", "preflop", "luz"])
     for (let seed = 1; seed <= 5; seed++) {
       const qs = quickSession(seededRng(seed))
       expect(qs).toHaveLength(10)
       qs.forEach((q, i) => {
         expect(HIDDEN_DRILLS).not.toContain(q.drill)
+        // Posiciones, solo donde hay fuente.
+        if (q.drill === "preflop") expect(q.variant).toEqual({ game: "holdem", deck: "long" })
         if (i > 0) expect(q.drill).not.toBe(qs[i - 1].drill)
       })
     }

@@ -4,9 +4,13 @@
 // sacan las primeras, y el primero en hablar es UTG desde 6 jugadores (la
 // fuente lo dice para 6; en 7 y 8 seguimos la misma idea).
 
+import type { Seat6 } from "./preflop-vs"
 import type { HandState } from "./table"
 
 export type PositionName = "UTG" | "UTG+1" | "LJ" | "HJ" | "CO" | "BTN" | "SB" | "BB"
+
+/** El nombre que se muestra para un lugar de los rangos: PokerStrategy les dice MP y BU a HJ y BTN. */
+export const shownPos = (p: Seat6): PositionName => (p === "MP" ? "HJ" : p === "BU" ? "BTN" : p)
 
 /** En el orden en que hablan antes del flop. */
 export const POSITION_INFO: Record<PositionName, { name: string; hint: string }> = {

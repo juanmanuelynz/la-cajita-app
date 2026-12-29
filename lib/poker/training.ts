@@ -18,7 +18,7 @@ export const DRILL_NAMES: Record<DrillId, string> = {
   outs: "Outs",
   potOdds: "¿Call o fold?",
   compare: "¿Cuál es mejor?",
-  preflop: "Antes del flop (ciegas)",
+  preflop: "Posiciones (antes del flop)",
   luz: "Antes del flop (luz)",
   gto: "GTO en el river",
   preflopVs: "Antes del flop (te suben)",
@@ -111,7 +111,8 @@ export const NOT_IN_DAILY: readonly DrillId[] = ["preflopVs", ...BETA_DRILLS]
  * Desde esta fecha los ejercicios escondidos del menú (HIDDEN_DRILLS: Abrir
  * con ciegas y GTO river) tampoco entran al desafío. Los días anteriores
  * siguen dando las mismas preguntas. El 13/12 ya había empezado con otras
- * preguntas: ver DAILY_REDRAWN.
+ * preguntas: ver DAILY_REDRAWN. "preflop" volvió al menú el 29/12/2026 pero
+ * sigue afuera: el desafío mezcla juegos y solo Hold'em Long tiene fuente.
  */
 export const HIDDEN_OUT_OF_DAILY_FROM = "2026-12-13"
 /**
@@ -127,7 +128,7 @@ export const DAILY_REDRAWN: readonly string[] = ["2026-12-13"]
 export const LUZ_FREE_FROM = "2026-12-30"
 export function dailyDrills(date: string): readonly DrillId[] {
   const drills = DRILL_IDS.filter((d) => !NOT_IN_DAILY.includes(d))
-  if (date >= HIDDEN_OUT_OF_DAILY_FROM) return drills.filter((d) => !HIDDEN_DRILLS.includes(d))
+  if (date >= HIDDEN_OUT_OF_DAILY_FROM) return drills.filter((d) => d !== "preflop" && !HIDDEN_DRILLS.includes(d))
   return date < GTO_IN_DAILY_FROM ? drills.filter((d) => d !== "gto") : drills
 }
 
@@ -406,7 +407,8 @@ export const MENU_DRILLS: readonly DrillId[] = DRILL_IDS.filter((d) => !HIDDEN_D
 /**
  * "Entrenar ahora": 10 preguntas al azar de los ejercicios del menú, con juego
  * y mazo mezclados como en el desafío (sin repetir ejercicio dos veces
- * seguidas). Usa tu dificultad, como cualquier ejercicio.
+ * seguidas). Usa tu dificultad, como cualquier ejercicio. Posiciones sale
+ * siempre en Hold'em Long, el único con rangos publicados.
  */
 export function quickSession(rng: () => number = Math.random, difficulty: Difficulty = "media"): DailyQuestion[] {
   const games = ["holdem", "omaha", "manhattan"] as const
@@ -415,7 +417,8 @@ export function quickSession(rng: () => number = Math.random, difficulty: Diffic
   for (let i = 0; i < DAILY_LENGTH; i++) {
     const pool = MENU_DRILLS.filter((d) => d !== prev)
     const drill = pool[Math.floor(rng() * pool.length)]
-    const variant: Variant = { game: games[Math.floor(rng() * games.length)], deck: rng() < 0.5 ? "long" : "short" }
+    const mixed: Variant = { game: games[Math.floor(rng() * games.length)], deck: rng() < 0.5 ? "long" : "short" }
+    const variant: Variant = drill === "preflop" ? { game: "holdem", deck: "long" } : mixed
     const make = withDifficulty(drill, MAKERS[drill] as (v: Variant, rng?: () => number) => { kind: string }, difficulty)
     out.push({ drill, variant, data: make(variant, rng) } as DailyQuestion)
     prev = drill

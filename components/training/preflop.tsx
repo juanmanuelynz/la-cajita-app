@@ -14,6 +14,7 @@ import {
   type HandClass,
   type Position,
 } from "@/lib/poker/preflop"
+import { POSITION_INFO, shownPos } from "@/lib/poker/positions"
 import { BETA_VALIDATION, betaThreshold, shortOpens } from "@/lib/poker/preflop-beta"
 import type { Card } from "@/lib/poker/cards"
 import { GAMES, type Variant } from "@/lib/poker/variants"
@@ -88,12 +89,13 @@ function SourceNote({ variant }: { variant: Variant }) {
         PokerStrategy.com
       </a>
       , rangos de apertura para 6 jugadores (No-Limit, rival estándar de NL200). Con 4 o 5 jugadores sacamos las
-      primeras posiciones: eso es adaptación nuestra, no de la fuente.
+      primeras posiciones: eso es adaptación nuestra, no de la fuente. Son para mesa por plata: en un torneo, con ante o
+      pocas fichas, las manos justas pueden cambiar.
     </p>
   )
 }
 
-/** Nombre de un lugar de la mesa sin siglas: 1º, 2º, 3º, Reparte, Ciega chica, Ciega grande. */
+/** Nombre de un lugar de la mesa en palabras (la sigla va al lado, ver shownPos): 1º, 2º, 3º, Reparte, Ciega chica, Ciega grande. */
 function seatLabel(table: 4 | 5 | 6, s: Position | "BB"): string {
   if (s === "BU") return "Reparte"
   if (s === "SB") return "Ciega chica"
@@ -103,11 +105,11 @@ function seatLabel(table: 4 | 5 | 6, s: Position | "BB"): string {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** Para la frase "Estás …" / "subir …". */
+/** Para la frase "Estás …" / "subir …": "hablando 2º (HJ)". */
 function seatPhrase(table: 4 | 5 | 6, pos: Position): string {
-  if (pos === "BU") return "repartiendo"
-  if (pos === "SB") return "en la ciega chica"
-  return `hablando ${POSITIONS_BY_TABLE[table].indexOf(pos) + 1}º`
+  const where =
+    pos === "BU" ? "repartiendo" : pos === "SB" ? "en la ciega chica" : `hablando ${POSITIONS_BY_TABLE[table].indexOf(pos) + 1}º`
+  return `${where} (${shownPos(pos)})`
 }
 
 /**
@@ -121,6 +123,7 @@ function blindSeats(table: 4 | 5 | 6, pos: Position, cards: readonly Card[]): Ri
     key: s,
     // En la mesa, corto: "C. chica" / "C. grande" (en el texto van completos).
     label: seatLabel(table, s).replace("Ciega ", "C. "),
+    pos: shownPos(s),
     dealer: s === "BU",
     chip: s === "SB" || s === "BB" ? (true as const) : undefined,
     ...(i === me
@@ -170,7 +173,7 @@ export function PreflopDrill(props: DrillProps<PreflopData>) {
         </div>
       )}
       <DrillShell
-        title="Antes del flop · con ciegas"
+        title="Posiciones · antes del flop"
         question={
           <>
             Mesa de {drill.table}. Estás <b>{seatPhrase(drill.table, drill.pos)}</b> y
@@ -217,6 +220,12 @@ export function PreflopDrill(props: DrillProps<PreflopData>) {
                 <b>{pct(drill.threshold!, 1)}</b> (Beta).
               </p>
             )}
+            <p className="text-muted-foreground">
+              <b className="text-foreground">
+                {shownPos(drill.pos)} · {POSITION_INFO[shownPos(drill.pos)].name}.
+              </b>{" "}
+              {POSITION_INFO[shownPos(drill.pos)].hint}
+            </p>
             {drill.hand && <RangeGrid variant={variant} pos={drill.pos} highlight={drill.hand} />}
             <SourceNote variant={variant} />
           </div>
@@ -272,6 +281,7 @@ export function PreflopRanges({ variant }: { variant: Variant }) {
             )}
           >
             {seatLabel(6, p)}
+            <span className="block text-[10px] font-bold text-muted-foreground">{shownPos(p)}</span>
           </button>
         ))}
       </div>

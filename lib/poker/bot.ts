@@ -23,6 +23,7 @@
 // cuánto le gana cada nivel al otro está medido en
 // scripts/lab/bot-levels.ts (resultados en docs/plan-jugar-contra-bots.md).
 
+import { shownPos } from "./positions"
 import { remainingDeck, type Card, type Rng } from "./cards"
 import { bestScore } from "./evaluator"
 import { act, canRequestCajita, legalActions, potTotal, type Action, type BettingStreet, type HandState, type Legal, type TableState } from "./table"
@@ -568,9 +569,6 @@ export function seatPositions(h: HandState): Map<number, Seat6> | null {
   const names: Seat6[] = ["SB", "BB", ...rest]
   return new Map(h.players.map((p, i) => [p.seat, names[i]]))
 }
-
-/** Como se llaman en la mesa (positions.ts): PokerStrategy les dice MP y BU a los mismos lugares. */
-const shownPos = (p: Seat6) => (p === "MP" ? "HJ" : p === "BU" ? "BTN" : p)
 
 /** Antes del flop con ciegas en Hold'em Long: lo que dicen los rangos de PokerStrategy, o null si no hay rango para la situación. */
 export function rangeDecision(t: TableState, legal: Legal): BotDecision | null {

@@ -125,6 +125,20 @@ export function DrillScene({ drill }: { drill: DrillId }) {
           <Fan cards="Jc Tc" tilt={6} />
         </div>
       )
+    case "preflop":
+      // Tu mano y tu lugar en la mesa.
+      return (
+        <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-0.5 text-center text-[9px] font-black leading-[14px]">
+            {["HJ", "CO", "BTN"].map((p) => (
+              <span key={p} className={cn("rounded px-1", p === "BTN" ? "bg-amber-400 text-black" : "bg-black/30 text-white/70")}>
+                {p}
+              </span>
+            ))}
+          </div>
+          <Fan cards="Kd 9d" tilt={6} />
+        </div>
+      )
     default:
       return <Fan cards="Ac Ad" tilt={6} />
   }

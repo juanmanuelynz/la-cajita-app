@@ -74,7 +74,7 @@ Nivel de confianza (el mismo del [playbook](playbook-daily-dose-gto.md)):
 | ¿Quién gana? (`whoWins`) | Leer la mano | Todos | Exacto | Sí |
 | ¿Cuál es mejor? (`compare`) | Leer la mano | Todos | Simulado | Sí |
 | Con luz (`luz`) | Pagar o no | Todos | Simulado (la cuenta de pagar es exacta). Sin apuesta, 5% de las veces | Sí |
-| Abrir (ciegas) (`preflop`) | Antes del flop (escondido) | Hold'em Long: Fuente; el resto: Beta | Fuente / Beta | Hasta 12/12 |
+| Posiciones (`preflop`, antes "Abrir (ciegas)") | Antes del flop | Hold'em Long: Fuente; el resto: Beta | Fuente / Beta | Hasta 12/12 |
 | Te suben / Te resuben (`preflopVs`) | Antes del flop (escondido) | Solo Hold'em Long | Fuente | No |
 | Outs (`outs`) | Pagar o no | Todos | Exacto | Sí |
 | ¿Call o fold? (`potOdds`) | Pagar o no | Todos | Exacto | Sí |
@@ -87,8 +87,9 @@ Nivel de confianza (el mismo del [playbook](playbook-daily-dose-gto.md)):
 **Escondidos** (13/12/2026, había demasiados): `HIDDEN_DRILLS` en
 `lib/poker/drill-ids.ts`. No se borró nada: no aparecen en el menú (los grupos
 que quedan vacíos tampoco), ni en "Lo que más fallás", ni en el Desafío desde
-el 13/12 (`HIDDEN_OUT_OF_DAILY_FROM`; ese día ya había empezado, por eso `DAILY_REDRAWN`); las lecciones que enlazan a Abrir
-(ciegas) lo siguen abriendo y el progreso guardado queda. Para volver a
+el 13/12 (`HIDDEN_OUT_OF_DAILY_FROM`; ese día ya había empezado, por eso `DAILY_REDRAWN`); el progreso guardado queda.
+**Posiciones** (`preflop`) volvió al menú el 29/12/2026 con las siglas de la mesa de torneo; no al Desafío, que
+mezcla juegos, y en Entrenar ahora sale solo en Hold'em Long (el único con fuente). Para volver a
 mostrar uno: sacarlo de `HIDDEN_DRILLS` y, si tiene que volver al Desafío,
 hacerlo desde una fecha nueva (como `GTO_IN_DAILY_FROM`).
 
