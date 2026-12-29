@@ -70,7 +70,7 @@ Nivel de confianza (el mismo del [playbook](playbook-daily-dose-gto.md)):
 | ¿Qué tenés? (`usable`) | Leer la mano | Todos | Exacto | Sí |
 | ¿Quién gana? (`whoWins`) | Leer la mano | Todos | Exacto | Sí |
 | ¿Cuál es mejor? (`compare`) | Leer la mano | Todos | Simulado | Sí |
-| Con luz (`luz`) | Pagar o no | Todos | Simulado (la cuenta de pagar es exacta) | Sí |
+| Con luz (`luz`) | Pagar o no | Todos | Simulado (la cuenta de pagar es exacta). Sin apuesta, 5% de las veces | Sí |
 | Abrir (ciegas) (`preflop`) | Antes del flop (escondido) | Hold'em Long: Fuente; el resto: Beta | Fuente / Beta | Hasta 12/12 |
 | Te suben / Te resuben (`preflopVs`) | Antes del flop (escondido) | Solo Hold'em Long | Fuente | No |
 | Outs (`outs`) | Pagar o no | Todos | Exacto | Sí |

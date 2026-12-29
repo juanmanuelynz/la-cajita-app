@@ -993,6 +993,23 @@
   border-radius: 5px;
 }
 
+/* Cara de las cartas (CARD_FACE). El mazo Short va en crema con dorso dorado:
+   se nota de qué mazo es la mano sin leer nada. */
+.card-face {
+  background: linear-gradient(135deg, var(--face-from, #ffffff) 0%, var(--face-mid, #f4f4f5) 55%, var(--face-to, #dcdce0) 100%);
+}
+.deck-short {
+  --suit-red: #b91c1c;
+  --card-ring: #f97316;
+  --face-from: #ffeebf;
+  --face-mid: #fbdd92;
+  --face-to: #ecc05f;
+  --back-from: #d99a1c;
+  --back-to: #7a4a06;
+  --back-glow: rgb(253 224 130 / 0.5);
+  --back-leaf: #fff7e0;
+}
+
 /* Dorso de La Cajita (CardBack y las cartas de Nueva partida): paño esmeralda
    con un brillo detrás de la hojita, tramado fino en diagonal y un filete.
    Los colores son variables: Truco los cambia con su paleta (.truco). */

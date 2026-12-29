@@ -21,7 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { CHIP_COLORS, ChipSpinner, PokerChip } from "@/components/poker-chip"
-import { CardBack, CardRow, PlayingCard } from "@/components/training/playing-card"
+import { CardBack, CardRow, deckClass, PlayingCard } from "@/components/training/playing-card"
 import { PotPill, RingTable } from "@/components/training/table-view"
 import { pesos } from "@/components/training/drill-shell"
 import { ActionBar, Choice, Field, PotsResult, seatsFor, Stepper, variantLabel } from "@/components/training/bot-table"
@@ -632,7 +632,7 @@ export function OnlineTableScreen({ id, onExit }: { id: string; onExit: () => vo
   const big = h ? GAMES[h.variant.game].holeCount >= 4 : false
 
   return (
-    <div className="mx-auto max-w-md space-y-3 p-4 pb-10">
+    <div className={cn("mx-auto max-w-md space-y-3 p-4 pb-10", deckClass(h?.variant.deck))}>
       <div className="flex items-center justify-between">
         <Button variant="ghost" size="sm" className="-ml-2" onClick={onExit}>
           <ArrowLeft className="mr-1 h-4 w-4" /> Volver

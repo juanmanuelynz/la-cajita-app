@@ -3,7 +3,8 @@ import { parseCards } from "@/lib/poker/cards"
 import { HAND_EXAMPLES } from "@/lib/poker/examples"
 import { Cat, CATEGORY_NAMES, categoryOrder } from "@/lib/poker/evaluator"
 import { GAMES, type Variant } from "@/lib/poker/variants"
-import { CardRow } from "./playing-card"
+import { cn } from "@/lib/utils"
+import { CardRow, deckClass } from "./playing-card"
 
 const DESCRIPTIONS: Record<Cat, string> = {
   [Cat.StraightFlush]: "Cinco seguidas del mismo palo.",
@@ -53,7 +54,7 @@ export function HandRankings({ variant }: { variant: Variant }) {
                   <div className="font-medium text-sm">{CATEGORY_NAMES[cat]}</div>
                   <div className="text-xs text-muted-foreground">{DESCRIPTIONS[cat]}</div>
                 </div>
-                <CardRow cards={parseCards(HAND_EXAMPLES[variant.deck][cat])} size="xs" className="flex-nowrap gap-0.5" />
+                <CardRow cards={parseCards(HAND_EXAMPLES[variant.deck][cat])} size="xs" className={cn("flex-nowrap gap-0.5", deckClass(variant.deck))} />
               </li>
             ))}
           </ol>

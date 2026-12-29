@@ -27,6 +27,7 @@ import { PotOddsDrill } from "@/components/training/pot-odds-drill"
 import { EquityCalculator } from "@/components/training/equity-calculator"
 import { pokerLessons } from "@/components/training/poker-lessons"
 import { GameDeckPicker } from "@/components/training/game-picker"
+import { deckClass } from "@/components/training/playing-card"
 import { LessonsMenu } from "@/components/lessons-menu"
 import { GtoDrill } from "@/components/training/gto-drill"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "@/components/training/ev-drills"
@@ -454,7 +455,7 @@ export function EntrenarTab({
           ) : (
             <>
               {drill && entry ? (
-                <div className="animate-fade-in space-y-3">
+                <div className={cn("animate-fade-in space-y-3", !isGameFree(toDrillId(drill)) && deckClass(deck))}>
                   <div className="flex items-center gap-2">
                     <Button variant="ghost" size="sm" className="-ml-2 gap-1 px-2" onClick={closeDrill}>
                       <ChevronLeft className="h-4 w-4" />
@@ -520,7 +521,7 @@ export function EntrenarTab({
           )}
         </TabsContent>
 
-        <TabsContent value="calculadora" className="pt-1 pb-8 space-y-3 mt-0">
+        <TabsContent value="calculadora" className={cn("pt-1 pb-8 space-y-3 mt-0", deckClass(deck))}>
           {picker}
           <EquityCalculator variant={variant} />
         </TabsContent>

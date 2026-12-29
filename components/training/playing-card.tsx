@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react"
-import { RANK_LABELS, SUITS, rankOf, sortHigh, suitOf, type Card } from "@/lib/poker/cards"
+import { RANK_LABELS, SUITS, rankOf, sortHigh, suitOf, type Card, type DeckType } from "@/lib/poker/cards"
 import { cn } from "@/lib/utils"
 import { LeafMark } from "@/components/leaf-mark"
 
@@ -7,7 +7,7 @@ export { LeafMark }
 
 // Mazo de 2 colores, como el de la mesa: ♠ y ♣ negros, ♥ y ♦ coral (el mismo
 // coral que usan las cartas del resto de la app, SUIT_RED).
-export const SUIT_RED = "text-[#e0564b]"
+export const SUIT_RED = "text-[var(--suit-red,#e0564b)]"
 export const SUIT_TEXT = ["text-zinc-900", SUIT_RED, SUIT_RED, "text-zinc-900"] as const
 
 const SIZES = {
@@ -28,9 +28,16 @@ const SUIT_STYLE = { xs: "text-[13px]", sm: "text-[18px]", md: "text-[23px]" } a
 
 export type CardSize = keyof typeof SIZES
 
+/**
+ * El mazo Short es de otro color (cara crema, dorso dorado), para no confundirlo
+ * con el Long: va en el contenedor de las cartas y cambia las variables que usan
+ * la cara y el dorso (`.deck-short` en globals.css).
+ */
+export const deckClass = (deck: DeckType | undefined) => (deck === "short" ? "deck-short" : undefined)
+
 /** Cara de la carta (blanca con degradé gris, borde fino y relieve): la comparten las cartas y el selector de la calculadora. */
 export const CARD_FACE =
-  "bg-[linear-gradient(135deg,#ffffff_0%,#f4f4f5_55%,#dcdce0_100%)] ring-1 ring-inset ring-black/10 shadow-[0_3px_8px_-2px_rgb(0_0_0/0.55),inset_0_1px_0_rgb(255_255_255/0.9)]"
+  "card-face ring-1 ring-inset ring-black/10 shadow-[0_3px_8px_-2px_rgb(0_0_0/0.55),inset_0_1px_0_rgb(255_255_255/0.9)]"
 /** Tipografía del valor (condensada, la de las cartas). */
 export const CARD_RANK_FONT = "font-semibold tracking-tight [font-family:var(--font-card),sans-serif]"
 
@@ -62,7 +69,7 @@ export function PlayingCard({
         CARD_FACE,
         SIZES[size],
         SUIT_TEXT[suit],
-        highlight && "ring-2 ring-amber-400 -translate-y-1",
+        highlight && "ring-2 ring-[var(--card-ring,var(--color-amber-400))] -translate-y-1",
         // Oscurecer en vez de transparentar: si las cartas se solapan, no se ven a través.
         dim && "brightness-[0.4]",
         className,
@@ -92,7 +99,7 @@ export function CardBack({ size = "md", className }: { size?: CardSize | "mini";
     <div
       aria-hidden
       className={cn(
-        "relative shrink-0 select-none bg-[linear-gradient(135deg,#ffffff_0%,#f4f4f5_55%,#dcdce0_100%)] ring-1 ring-inset ring-black/10",
+        "card-face relative shrink-0 select-none ring-1 ring-inset ring-black/10",
         "shadow-[0_2px_6px_-2px_rgb(0_0_0/0.6),inset_0_1px_0_rgb(255_255_255/0.9)]",
         BACK_SIZES[size],
         BACK_PAD[size],

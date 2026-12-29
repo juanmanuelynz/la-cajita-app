@@ -48,7 +48,7 @@ import {
 } from "@/lib/poker/table"
 import { GAMES, GAME_IDS, type GameId, type Variant } from "@/lib/poker/variants"
 import type { DeckType } from "@/lib/poker/cards"
-import { CardRow } from "./playing-card"
+import { CardRow, deckClass } from "./playing-card"
 import { PotPill, RingTable, type RingSeat } from "./table-view"
 import { pesos } from "./drill-shell"
 import {
@@ -1262,7 +1262,7 @@ export function BotTable({
     table.config.structure === "luz" && table.seats.filter((s, i) => i !== HERO && s.stack + s.pending > 0).length >= 2
 
   return (
-    <div className="space-y-3">
+    <div className={cn("space-y-3", deckClass(h.variant.deck))}>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
           Mano {h.number} · {variantLabel(h.variant)} ·{" "}

@@ -53,6 +53,8 @@ export function useDrill<T>(id: DrillId, { variant, preset, onNext }: DrillProps
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [score, setScore] = useState<DrillScore>({ right: 0, total: 0, streak: 0 })
   const streakRef = useRef(0)
+  /** Hay una pregunta en pantalla sin responder. */
+  const pendingRef = useRef(false)
   const { onAnswer, difficulty = "media" } = useContext(TrainingContext)
   // La dificultad se lee en el momento de generar (ref): si cambia (por ejemplo
   // al cargar el progreso), vale para la próxima mano, no cambia la que estás viendo.
@@ -75,18 +77,26 @@ export function useDrill<T>(id: DrillId, { variant, preset, onNext }: DrillProps
 
   const next = useCallback(() => {
     setVerdict(null)
+    pendingRef.current = true
     if (onNext) onNext()
     else setDrill(generate(variant))
   }, [generate, variant, onNext])
 
   useEffect(() => {
     if (preset) return
+    // Cambiar de juego o de mazo sin responder es saltearse la pregunta: corta la racha.
+    if (pendingRef.current && streakRef.current > 0) {
+      streakRef.current = 0
+      setScore((s) => ({ ...s, streak: 0, milestone: undefined }))
+    }
+    pendingRef.current = true
     setDrill(generate(variant))
     setVerdict(null)
   }, [generate, variant, preset])
 
   const answer = useCallback(
     (v: Verdict) => {
+      pendingRef.current = false
       setVerdict(v)
       const ok = v !== "wrong"
       const streak = ok ? streakRef.current + 1 : 0

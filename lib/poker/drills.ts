@@ -408,15 +408,25 @@ const LUZ_TRIALS: Record<Variant["game"], number> = { holdem: 5000, omaha: 2500,
  * `margin` (dificultad): si alguien apuesta, qué tan lejos tiene que estar tu
  * equity de lo necesario (más cerca, más difícil). Se prueba con una simulación
  * rápida antes de la buena. Sin `margin`, como siempre (Desafío del día).
+ *
+ * `free`: parte de las veces en que nadie apostó. Ahí check siempre está bien,
+ * así que sale poco (hasta el 29/12/2026 era 1 de cada 5, `LUZ_FREE_BEFORE`).
  */
-export function makeLuz(v: Variant, rng: Rng = Math.random, margin?: { min: number; max: number }): LuzDrill {
+export const LUZ_FREE = 0.05
+export const LUZ_FREE_BEFORE = 0.2
+export function makeLuz(
+  v: Variant,
+  rng: Rng = Math.random,
+  margin?: { min: number; max: number },
+  free: number = LUZ_FREE,
+): LuzDrill {
   const players = 4 + Math.floor(rng() * 3)
   const luz = LUZ
   const pot = players * luz
   const holeCount = GAMES[v.game].holeCount
 
-  // 1 de cada 5: nadie apostó (la lección es no tirar gratis).
-  if (rng() < 0.2) {
+  // Cada tanto nadie apostó (la lección es no tirar gratis).
+  if (rng() < free) {
     const seat = 1 + Math.floor(rng() * players)
     const hero = deal(v, 1, holeCount, 0, rng).holes[0]
     return { kind: "luz", players, seat, luz, pot, hero, bet: null }

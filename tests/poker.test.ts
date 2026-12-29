@@ -323,6 +323,22 @@ describe("GTO en el river", () => {
     }
   })
 
+  it("sin apuesta (check gratis) sale poco, y el desafío de antes no cambia", async () => {
+    const { makeLuz, LUZ_FREE_BEFORE } = await import("../lib/poker/drills")
+    const { dailyChallenge, LUZ_FREE_FROM } = await import("../lib/poker/training")
+    const rng = seededRng(5)
+    const v: Variant = { game: "holdem", deck: "long" }
+    let free = 0
+    for (let i = 0; i < 400; i++) if (!makeLuz(v, rng).bet) free++
+    expect(free).toBeGreaterThan(0)
+    expect(free / 400).toBeLessThan(0.1)
+    expect(LUZ_FREE_BEFORE).toBe(0.2)
+    // Huella de un día anterior al cambio, con dos preguntas de luz.
+    expect("2026-12-22" < LUZ_FREE_FROM).toBe(true)
+    const { createHash } = await import("node:crypto")
+    expect(createHash("md5").update(JSON.stringify(dailyChallenge("2026-12-22"))).digest("hex").slice(0, 8)).toBe("e6660339")
+  }, 60000)
+
   it("el desafío de días anteriores no cambia al sumar GTO", async () => {
     const { dailyChallenge } = await import("../lib/poker/training")
     expect(dailyChallenge("2026-11-23").map((q) => q.drill)).toEqual([

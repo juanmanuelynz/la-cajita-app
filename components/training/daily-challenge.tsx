@@ -23,6 +23,7 @@ import { ChallengeResult } from "./challenge-result"
 import { LuzDrill } from "./luz-drill"
 import { GtoDrill } from "./gto-drill"
 import { PreflopVsDrill } from "./preflop-vs-drill"
+import { deckClass } from "./playing-card"
 import { TableVariantContext } from "./table-view"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "./ev-drills"
 
@@ -445,7 +446,7 @@ export function QuestionSession({
               : { label: `${GAMES[q.variant.game].name} · ${q.variant.deck === "short" ? "Short" : "Long"}`, accent }
           }
         >
-          <div key={current} className="animate-fade-in">
+          <div key={current} className={cn("animate-fade-in", !isGameFree(q.drill) && deckClass(q.variant.deck))}>
             <Question q={q} last={last} onNext={() => (last ? onFinish() : setCurrent((c) => c + 1))} />
           </div>
         </TableVariantContext.Provider>
