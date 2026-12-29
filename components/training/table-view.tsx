@@ -106,11 +106,12 @@ export const TableVariantContext = createContext<{ label: string; accent: "amber
 
 function VariantBadge() {
   const v = useContext(TableVariantContext)
-  if (!v) return null
+  // Short siempre va escrito en el paño (en Long, este cartelito queda escondido por CSS).
+  if (!v) return <span className="short-mark whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold">Short · sin 2 a 5</span>
   return (
     <span
       className={cn(
-        "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold",
+        "variant-badge whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold",
         v.accent === "amber" ? "bg-amber-500/15 text-amber-500" : "bg-primary/15 text-primary",
       )}
     >
@@ -156,11 +157,11 @@ export function PokerTable({
     <div className="px-1 py-3">
       <div
         className={cn(
-          "relative mx-auto flex w-full max-w-[380px] flex-col justify-between rounded-[50%] border border-primary/45 px-6",
+          "relative mx-auto flex w-full max-w-[380px] flex-col justify-between rounded-[50%] border border-[var(--felt-line,color-mix(in_oklab,var(--primary)_45%,transparent))] px-6",
           top.length > 0 && bottom.length > 0 ? "min-h-[300px]" : "min-h-[220px]",
-          "bg-[radial-gradient(ellipse_at_center,color-mix(in_oklch,var(--primary)_14%,var(--background)),var(--background)_75%)]",
+          "bg-[radial-gradient(ellipse_at_center,var(--felt-center,color-mix(in_oklch,var(--primary)_14%,var(--background))),var(--background)_75%)]",
           // Segunda línea fina adentro, como el borde del paño.
-          "outline outline-1 -outline-offset-[10px] outline-primary/15",
+          "outline outline-1 -outline-offset-[10px] outline-[var(--felt-line-in,color-mix(in_oklab,var(--primary)_15%,transparent))]",
         )}
       >
         {row(top, "top")}
@@ -262,7 +263,6 @@ export function RingTable({
   const rootRef = useRef<HTMLDivElement>(null)
   const seatRefs = useRef<(HTMLDivElement | null)[]>([])
   const centerRef = useRef<HTMLDivElement>(null)
-  const variant = useContext(TableVariantContext)
   const [layout, setLayout] = useState<Layout | null>(null)
   // Si alguno tiene ficha, todos le guardan el lugar: así no se mueven al apostar.
   const anyChip = seats.some((s) => s.chip)
@@ -276,7 +276,7 @@ export function RingTable({
       return { w: el?.offsetWidth ?? 0, h: el?.offsetHeight ?? 0 }
     })
     const c = centerRef.current
-    const next = ringLayout(width, boxes, h, c ? { w: c.offsetWidth, h: c.offsetHeight } : null)
+    const next = ringLayout(width, boxes, h, c?.offsetHeight ? { w: c.offsetWidth, h: c.offsetHeight } : null)
     setLayout((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
   }, [seats, h])
 
@@ -305,9 +305,9 @@ export function RingTable({
       {layout && (
         <div
           className={cn(
-            "absolute rounded-[50%] border border-primary/45",
-            "bg-[radial-gradient(ellipse_at_center,color-mix(in_oklch,var(--primary)_14%,var(--background)),var(--background)_75%)]",
-            "outline outline-1 -outline-offset-[10px] outline-primary/15",
+            "absolute rounded-[50%] border border-[var(--felt-line,color-mix(in_oklab,var(--primary)_45%,transparent))]",
+            "bg-[radial-gradient(ellipse_at_center,var(--felt-center,color-mix(in_oklch,var(--primary)_14%,var(--background))),var(--background)_75%)]",
+            "outline outline-1 -outline-offset-[10px] outline-[var(--felt-line-in,color-mix(in_oklab,var(--primary)_15%,transparent))]",
           )}
           style={{
             left: layout.felt.x - layout.felt.rx,
@@ -317,20 +317,19 @@ export function RingTable({
           }}
         />
       )}
-      {(center || variant) && (
-        <div
-          ref={centerRef}
-          className="absolute z-10 flex flex-col items-center gap-2"
-          style={
-            layout?.center
-              ? { left: layout.center.x, top: layout.center.y, transform: "translate(-50%, -50%)" }
-              : { left: 0, top: 0, visibility: "hidden" }
-          }
-        >
-          <VariantBadge />
-          {center}
-        </div>
-      )}
+      {/* Siempre está (en Short lleva el cartelito); vacío, no ocupa lugar. */}
+      <div
+        ref={centerRef}
+        className="absolute z-10 flex flex-col items-center gap-2"
+        style={
+          layout?.center
+            ? { left: layout.center.x, top: layout.center.y, transform: "translate(-50%, -50%)" }
+            : { left: 0, top: 0, visibility: "hidden" }
+        }
+      >
+        <VariantBadge />
+        {center}
+      </div>
 
       {seats.map((s, i) => {
         const folded = s.action?.kind === "fold"

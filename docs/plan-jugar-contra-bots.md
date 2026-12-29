@@ -354,8 +354,22 @@ En este orden. Cada paso se puede probar solo antes de seguir.
    el cobrador y el apretador castigan parecido al que paga todo y al que se va.
    Al candado se le gana apostando (−311 contra −567). Sus apuestas que no son
    por valor: cobrador 1%, apretador 29%, trampero 3%, candado 1%. El Repaso usa
-   ese dato para juzgar tus pagos. No se midió en Omaha, Manhattan, Short, con
-   ciegas ni en los otros niveles. En la mesa online los bots siguen sin estilo.
+   ese dato para juzgar tus pagos.
+
+   En Omaha Short (mismas condiciones, `4000 media 60 omaha short`) se repite:
+
+   | Jugador | Sin estilo | Cobrador | Apretador | Trampero | Candado |
+   |---|---|---|---|---|---|
+   | Paga todo | −623 ±37 | **−897 ±41** | −867 ±59 | −324 ±17 | −473 ±19 |
+   | Se va 70% | −136 ±6 | −167 ±9 | **−179 ±9** | −77 ±6 | −113 ±6 |
+   | Apuesta con todo | −508 ±56 | −578 ±67 | −601 ±91 | **−690 ±61** | −246 ±40 |
+
+   Ahí el apretador farolea un poco más (36% de sus apuestas). Y contra cuatro
+   tramperos un Difícil sale "agresivo" en "Qué jugador sos" en vez de "sólido":
+   como nadie le apuesta, juega más manos.
+
+   No se midió en Manhattan, Omaha Long, Hold'em Short, con ciegas ni en los
+   otros niveles. En la mesa online los bots siguen sin estilo.
 
 ## Riesgos
 

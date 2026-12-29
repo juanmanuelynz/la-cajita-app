@@ -1008,6 +1008,22 @@
   --back-to: #7a4a06;
   --back-glow: rgb(253 224 130 / 0.5);
   --back-leaf: #fff7e0;
+  /* La mesa también: el paño y su borde en dorado, así se nota aunque no haya
+     cartas dadas vuelta a la vista. */
+  --felt-center: #54390c;
+  --felt-line: rgb(245 184 46 / 0.75);
+  --felt-line-in: rgb(245 184 46 / 0.3);
+}
+.short-mark {
+  display: none;
+}
+.deck-short .short-mark {
+  display: inline-block;
+}
+.deck-short .short-mark,
+.deck-short .variant-badge {
+  background: #f5b82e;
+  color: #1c1300;
 }
 
 /* Dorso de La Cajita (CardBack y las cartas de Nueva partida): paño esmeralda

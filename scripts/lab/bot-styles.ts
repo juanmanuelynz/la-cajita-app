@@ -7,7 +7,7 @@
 //     chances, y cuántas veces se va cuando le apuestan;
 //   - con un Difícil en el asiento 0, si "Qué jugador sos" lo sigue viendo bien.
 //
-// Correr: npx tsx scripts/lab/bot-styles.ts [manos] [nivel] [simulaciones]
+// Correr: npx tsx scripts/lab/bot-styles.ts [manos] [nivel] [simulaciones] [juego] [mazo]
 // Reparte el trabajo entre los núcleos, con semilla fija.
 
 import { spawn } from "node:child_process"
@@ -16,11 +16,12 @@ import { seededRng, type Rng } from "../../lib/poker/cards"
 import { botAct, botSeatId, botStyleOf, botWantsCajita, type BotLevel } from "../../lib/poker/bot"
 import { BOT_STYLES, STYLE_INFO, type BotStyle } from "../../lib/poker/bot-styles"
 import { act, createTable, DEFAULT_CONFIG, legalActions, netResult, requestCajita, startHand, type Action, type TableState } from "../../lib/poker/table"
+import { GAMES, type Variant } from "../../lib/poker/variants"
 import { addHand, handStats, playStyle, type HandGroup } from "../../lib/poker/player-type"
 
 const HEROES = ["pagador", "miedoso", "maniaco", "dificil"] as const
 type Hero = (typeof HEROES)[number]
-interface Job { hero: Hero; style: BotStyle | null; level: Exclude<BotLevel, "nano">; hands: number; trials: number; seed: number }
+interface Job { hero: Hero; style: BotStyle | null; level: Exclude<BotLevel, "nano">; hands: number; trials: number; seed: number; variant: Variant }
 interface Result { nets: number[]; bets: number; bluffs: number; faced: number; folds: number; groups: HandGroup[] }
 
 function refAction(t: TableState, kind: Hero, rng: Rng): Action {
@@ -38,7 +39,7 @@ function refAction(t: TableState, kind: Hero, rng: Rng): Action {
 function run(j: Job): Result {
   const rng = seededRng(j.seed)
   const players = Array.from({ length: 5 }, (_, i) => ({ id: i ? botSeatId(j.level, i, j.style) : j.hero === "dificil" ? botSeatId("dificil", 0) : "heroe", name: String(i) }))
-  let t = createTable(DEFAULT_CONFIG, players)
+  let t = createTable({ ...DEFAULT_CONFIG, variants: [j.variant] }, players)
   const out: Result = { nets: [], bets: 0, bluffs: 0, faced: 0, folds: 0, groups: [] }
   let before = 0
   for (let n = 0; n < j.hands; n++) {
@@ -70,7 +71,7 @@ function run(j: Job): Result {
     out.nets.push((net - before) / t.config.luz)
     before = net
     if (j.hero === "dificil")
-      out.groups = addHand(out.groups, { kind: "luz", game: "holdem", deck: "long", players: 5 },
+      out.groups = addHand(out.groups, { kind: "luz", ...j.variant, players: 5 },
         handStats(t.hand!, 0, "luz", 200, rng, j.trials * 2, (s) => { const st = botStyleOf(t.seats[s].id); return st ? STYLE_INFO[st].bluffMix : undefined }))
   }
   return out
@@ -87,12 +88,13 @@ async function main() {
   const hands = Number(process.argv[2] ?? 2400)
   const level = (process.argv[3] ?? "media") as Job["level"]
   const trials = Number(process.argv[4] ?? 60)
+  const variant = { game: process.argv[5] ?? "holdem", deck: process.argv[6] ?? "long" } as Variant
   const styles: (BotStyle | null)[] = [null, ...BOT_STYLES]
   // Cada caso se parte en 4 mesas con semillas distintas, una por proceso.
   const parts = 4
   const jobs: Job[] = []
   HEROES.forEach((hero, a) => styles.forEach((style, b) => {
-    for (let k = 0; k < parts; k++) jobs.push({ hero, style, level, hands: Math.ceil((hero === "dificil" ? hands / 2 : hands) / parts), trials, seed: 5000 + a * 100 + b * 10 + k })
+    for (let k = 0; k < parts; k++) jobs.push({ hero, style, level, hands: Math.ceil((hero === "dificil" ? hands / 2 : hands) / parts), trials, variant, seed: 5000 + a * 100 + b * 10 + k })
   }))
   const n = Math.max(1, cpus().length)
   const got = (await Promise.all(Array.from({ length: n }, (_, w) => new Promise<[number, Result][]>((resolve, reject) => {
@@ -104,7 +106,7 @@ async function main() {
   })))).flat()
   const of = (hero: Hero, style: BotStyle | null) => got.filter(([i]) => jobs[i].hero === hero && jobs[i].style === style).map(([, r]) => r)
   const pct = (x: number) => `${Math.round(x * 100)}%`
-  console.log(`Nivel ${level}, Hold'em Long con luz, 5 jugadores, ${hands} manos por caso. Luces cada 100 manos del jugador:`)
+  console.log(`Nivel ${level}, ${GAMES[variant.game].name} ${variant.deck} con luz, 5 jugadores, ${hands} manos por caso. Luces cada 100 manos del jugador:`)
   for (const hero of HEROES) {
     const cells = styles.map((style) => {
       const nets = of(hero, style).flatMap((r) => r.nets)
