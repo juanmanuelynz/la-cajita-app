@@ -34,4 +34,16 @@ describe("ringLayout", () => {
       expect(Math.max(...l.seats.map((p) => p.y))).toBe(l.seats[hero].y)
     }
   })
+
+  it("con cartelitos más anchos que media mesa, no se estira sin límite", () => {
+    const l = ringLayout(366, Array.from({ length: 8 }, () => ({ w: 215, h: 80 })), 0, { w: 120, h: 60 })
+    expect(l.height).toBeLessThan(700)
+    expect(l.center).not.toBeNull()
+    for (const p of l.seats) {
+      expect(p.x - 107.5).toBeGreaterThanOrEqual(0)
+      expect(p.x + 107.5).toBeLessThanOrEqual(366)
+      expect(p.y - 40).toBeGreaterThanOrEqual(0)
+      expect(p.y + 40).toBeLessThanOrEqual(l.height)
+    }
+  })
 })

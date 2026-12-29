@@ -221,6 +221,8 @@ export interface RingSeat {
   key: string | number
   /** "1º", "Reparte", "Ciega chica"… */
   label: string
+  /** Segundo renglón del cartelito (torneo: las fichas y las BB, que al lado del nombre no entran). */
+  sub?: string
   /** Tu lugar: tus cartas boca arriba y cartelito verde. */
   hero?: boolean
   /** Tus cartas; en otro lugar, sus cartas boca arriba (la mano del que apostó). */
@@ -395,7 +397,8 @@ export function RingTable({
                 )}
                 <div
                   className={cn(
-                    "relative whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] leading-4",
+                    "relative whitespace-nowrap border px-2 py-0.5 text-[11px] leading-4",
+                    s.sub ? "rounded-xl text-center" : "rounded-full",
                     s.hero
                       ? "border-primary bg-primary font-semibold text-primary-foreground"
                       : "bg-background font-medium",
@@ -403,7 +406,8 @@ export function RingTable({
                     !s.hero && s.acting && "border-amber-400 text-amber-200",
                   )}
                 >
-                  {s.hero ? `Vos · ${s.label}` : s.label}
+                  {s.hero ? `Vos · ${s.label}` : <span className="block max-w-[140px] truncate">{s.label}</span>}
+                  {s.sub && <span className="block text-[10px] leading-3 tabular-nums text-muted-foreground">{s.sub}</span>}
                 </div>
               </div>
               {s.dealer && <DealerButton />}

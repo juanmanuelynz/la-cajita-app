@@ -140,6 +140,17 @@ export function QuickScene() {
   )
 }
 
+/** Últimos 20: las fichas de cada uno, del primero al último, y vos en dorado. */
+export function FieldScene() {
+  return (
+    <div aria-hidden className="flex h-10 items-end gap-1">
+      {[40, 30, 24, 19, 15, 12, 8, 5].map((h, i) => (
+        <span key={h} className={cn("w-2 rounded-t-sm", i === 5 ? "bg-primary" : "bg-muted-foreground/35")} style={{ height: h }} />
+      ))}
+    </div>
+  )
+}
+
 /** La Mesa de práctica: el óvalo con jugadores alrededor y el pozo al medio. */
 export function TableScene() {
   const seats = [

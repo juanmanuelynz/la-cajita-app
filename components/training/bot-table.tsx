@@ -20,6 +20,20 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { cn } from "@/lib/utils"
+import {
+  dealTo,
+  FIELD_MAX,
+  fieldStacks,
+  newField,
+  nextRound,
+  playersLeft,
+  roundDone,
+  settleRound,
+  standings,
+  stepOther,
+  type FieldStacks,
+  type FieldState,
+} from "@/lib/poker/field"
 import { track } from "@/lib/track"
 import { playSound, preloadSounds } from "@/lib/sounds"
 import { addHandToReads, BOT_TRIALS, botAct, botLevelOf, botStyleOf, botWantsCajita, EMPTY_READS, makeBots, NANO_NAME, type BotDecision, type PlayerReads, type StyleChoice } from "@/lib/poker/bot"
@@ -73,6 +87,8 @@ import {
 const STORAGE_KEY = "la-cajita:bots:mesa"
 /** El torneo de la mesa guardada (niveles y puestos), o nada si es mesa de la casa. */
 const TOUR_KEY = "la-cajita:bots:torneo"
+/** Las otras mesas, si es un torneo de "últimos 20" (lib/poker/field.ts). */
+const FIELD_KEY = "la-cajita:bots:campo"
 
 interface Thought {
   seat: number
@@ -121,11 +137,47 @@ interface Setup {
   tAvg: number
   /** Fichas de cada asiento (0 = vos): el escenario, editable. */
   tChips: number[]
+  /** Torneo con varias mesas ("quedan los últimos 20") en vez de una mesa final. */
+  tField: boolean
+  /** Últimos 20: cuántos quedan, en qué nivel y las fichas de referencia. */
+  f: FieldSetup
 }
+
+/** `seats`: lugares por mesa (6 entra entera en el celular; 8 como en la mesa final). */
+type FieldSetup = FieldStacks & { level: number; seats: 6 | 8 }
 
 /** Las fichas de arranque se eligen de a 500 (de a más cuando son muchas). */
 const CHIP_STEP = 500
 const chipStep = (n: number) => (n >= 1_000_000 ? 100_000 : n >= 100_000 ? 10_000 : n >= 20_000 ? 1_000 : CHIP_STEP)
+
+/** Con menos entran todos en una mesa: para eso está la mesa final. */
+const FIELD_MIN = 9
+
+/**
+ * Punto de partida de "últimos 20" (nuestro, para editar): el promedio con 20
+ * ciegas grandes en el Hyper y 10 en el Speed Racer, que es más corto.
+ */
+function fieldDefaults(structureId: string, left = 20): FieldSetup {
+  const st = structureById(structureId)
+  const hyper = st.id === GG_PLO_HYPER.id
+  const level = hyper ? 20 : st.levels.length - 1
+  const average = st.levels[level].big * (hyper ? 20 : 10)
+  const round = (x: number) => Math.round(x / CHIP_STEP) * CHIP_STEP
+  return { left, level, seats: 6, average, first: average * 3, last: round(average / 4), own: average }
+}
+
+/** El promedio queda entre el último y el primero, y vos también. */
+function fixField(f: FieldSetup, patch: Partial<FieldSetup>): FieldSetup {
+  const n = { ...f, ...patch }
+  if (patch.average !== undefined) {
+    n.first = Math.max(n.first, n.average)
+    n.last = Math.min(n.last, n.average)
+  }
+  n.first = Math.max(n.first, n.average)
+  n.last = Math.min(n.last, n.average)
+  n.own = Math.min(n.first, Math.max(n.last, n.own))
+  return n
+}
 
 const DEFAULT_SETUP: Setup = {
   kind: "cash",
@@ -150,6 +202,8 @@ const DEFAULT_SETUP: Setup = {
   tScenario: "parejos",
   tAvg: GG_PLO_HYPER.startStack,
   tChips: scenarioStacks("parejos", 5, GG_PLO_HYPER.startStack, CHIP_STEP),
+  tField: false,
+  f: fieldDefaults(GG_PLO_HYPER.id),
 }
 
 const variantsOf = (s: Setup): Variant[] =>
@@ -157,6 +211,9 @@ const variantsOf = (s: Setup): Variant[] =>
 
 /** Bots que entran en la mesa con ese armado (el juego más justo manda). */
 const maxBots = (s: Setup) => Math.min(...variantsOf(s).map((v) => maxSeats(v))) - 1
+
+/** Lugares por mesa en "últimos 20". */
+const fieldCap = (s: Setup) => Math.min(s.f.seats, maxBots(s) + 1)
 
 /** Fichas de torneo: sin el signo de pesos. */
 export const fichas = (n: number) => n.toLocaleString("es-AR")
@@ -408,6 +465,7 @@ function SetupScreen({
         const st = structureById(patch.tStructure)
         next.tLevel = 0
         next.tEveryMinutes = st.minutesPerLevel
+        next.f = { ...fieldDefaults(st.id, prev.f.left), seats: prev.f.seats }
       }
       next.tLevel = Math.min(next.tLevel, structureById(next.tStructure).levels.length - 1)
       // Torneo: mesa final completa por defecto (los que entren con este juego).
@@ -423,8 +481,13 @@ function SetupScreen({
   const limit = maxBots(s)
 
   const tour = s.kind === "torneo"
+  const field = tour && s.tField
+  const setF = (patch: Partial<FieldSetup>) => set({ f: fixField(s.f, patch) })
+  const fieldChips = field ? fieldStacks(s.f, CHIP_STEP) : null
+  const fieldError = fieldChips && "error" in fieldChips ? fieldChips.error : null
   const tStruct = structureById(s.tStructure)
-  const tLevel = tStruct.levels[s.tLevel]
+  const levelNow = field ? s.f.level : s.tLevel
+  const tLevel = tStruct.levels[levelNow]
 
   return (
     <div className="space-y-5">
@@ -439,9 +502,26 @@ function SetupScreen({
         />
         <p className="px-1 text-xs text-muted-foreground">
           {tour
-            ? "Mesa final: las ciegas suben, no hay recompra y el que se queda sin fichas queda afuera."
+            ? "Las ciegas suben, no hay recompra y el que se queda sin fichas queda afuera."
             : "Con cajitas: si te quedás sin fichas pedís otra. Las ciegas o la luz no cambian."}
         </p>
+        {tour && (
+          <>
+            <Choice
+              value={s.tField ? "varias" : "final"}
+              onChange={(v) => set({ tField: v === "varias" })}
+              options={[
+                { id: "final", label: "Mesa final" },
+                { id: "varias", label: `Últimos ${s.f.left}` },
+              ]}
+            />
+            <p className="px-1 text-xs text-muted-foreground">
+              {field
+                ? "Entrás con el torneo avanzado. Las otras mesas juegan a la par: van cayendo jugadores hasta la mesa final."
+                : "Una sola mesa, hasta que quede uno."}
+            </p>
+          </>
+        )}
       </Field>
 
       <Field title="Juego">
@@ -469,10 +549,29 @@ function SetupScreen({
       </Field>
 
       <Field title="Mesa">
+        {field ? (
+          <>
+            <Stepper label="Quedan" value={s.f.left} step={1} min={FIELD_MIN} max={FIELD_MAX} money={false} onChange={(left) => setF({ left })} />
+            <Choice
+              value={s.f.seats}
+              onChange={(seats) => setF({ seats })}
+              options={[
+                { id: 6 as const, label: "Mesas de 6" },
+                { id: 8 as const, label: `Mesas de ${limit + 1 < 8 ? limit + 1 : 8}` },
+              ]}
+            />
+            <p className="px-1 text-xs text-muted-foreground">
+              Vos y {s.f.left - 1} bots en {Math.ceil(s.f.left / fieldCap(s))} mesas. La mesa final empieza cuando quedan {fieldCap(s)}.
+            </p>
+          </>
+        ) : (
+          <>
         <Stepper label="Bots" value={s.bots} step={1} min={1} max={limit} money={false} onChange={(bots) => set({ bots })} />
         <p className="px-1 text-xs text-muted-foreground">
           Hasta {limit} con este juego (no dan las cartas para más).
         </p>
+          </>
+        )}
         {!tour && <Stepper label="Cajita" value={s.cajita} step={500} min={1000} max={50000} onChange={(cajita) => set({ cajita })} />}
       </Field>
 
@@ -486,12 +585,12 @@ function SetupScreen({
             />
             <Stepper
               label="Arranca en el nivel"
-              value={s.tLevel + 1}
+              value={levelNow + 1}
               step={1}
               min={1}
               max={tStruct.levels.length}
               money={false}
-              onChange={(n) => set({ tLevel: n - 1 })}
+              onChange={(n) => (field ? setF({ level: n - 1 }) : set({ tLevel: n - 1 }))}
             />
             <p className="px-1 text-xs text-muted-foreground">
               Ciegas {fichas(tLevel.small)}/{fichas(tLevel.big)} · ante {fichas(tLevel.ante)}
@@ -514,10 +613,69 @@ function SetupScreen({
                 ? `Pasa al nivel siguiente cada ${s.tEveryHands} ${s.tEveryHands === 1 ? "mano" : "manos"}, aunque pienses mucho.`
                 : `Corre el reloj aunque pienses o salgas de la app. En el torneo original, cada ${tStruct.minutesPerLevel} minutos${tStruct.id === "gg-speed-racer" ? " (el nivel 1, 20)" : ""}.`}{" "}
               Montos de {tStruct.source}. Allá es {tStruct.originalGame}; acá se juega sin límite, como en la casa.
-              {s.tLevel === tStruct.levels.length - 1 && " Es el último nivel que tenemos: las ciegas no suben más."}
+              {levelNow === tStruct.levels.length - 1 && " Es el último nivel que tenemos: las ciegas no suben más."}
             </p>
           </Field>
 
+          {field ? (
+            <Field title="Fichas al arrancar">
+              <div className="space-y-1.5 rounded-xl border p-3">
+                {(
+                  [
+                    ["first", "El primero"],
+                    ["average", "Promedio"],
+                    ["last", "El último"],
+                    ["own", "Vos"],
+                  ] as const
+                ).map(([k, label]) => (
+                  <div key={k} className={cn("space-y-0.5", k === "own" && "border-t pt-2")}>
+                    <Stepper
+                      label={label}
+                      value={s.f[k]}
+                      step={chipStep(s.f[k])}
+                      min={k === "average" || k === "last" ? CHIP_STEP : k === "own" ? s.f.last : s.f.average}
+                      max={k === "last" ? s.f.average : k === "own" ? s.f.first : 5_000_000}
+                      format={fichas}
+                      onChange={(v) => setF({ [k]: v })}
+                    />
+                    <p className="text-right text-[11px] text-muted-foreground">{inBB(s.f[k], tLevel.big)}</p>
+                  </div>
+                ))}
+                <div className="flex gap-1.5">
+                  {(
+                    [
+                      ["last", "Último"],
+                      ["average", "En el promedio"],
+                      ["first", "Primero"],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={s.f.own === s.f[k]}
+                      onClick={() => setF({ own: s.f[k] })}
+                      className={cn(
+                        "flex-1 whitespace-nowrap rounded-full border px-2 py-1.5 text-xs",
+                        s.f.own === s.f[k] ? "border-primary bg-primary/15 font-semibold text-primary" : "text-muted-foreground",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {fieldError ? (
+                <p className="px-1 text-xs font-semibold text-destructive" role="alert">
+                  {fieldError}
+                </p>
+              ) : (
+                <p className="px-1 text-xs text-muted-foreground">
+                  Los demás quedan escalonados entre el último y el primero, para que el promedio dé justo. Estos números son un punto de partida
+                  nuestro: poné los del torneo que quieras practicar.
+                </p>
+              )}
+            </Field>
+          ) : (
           <Field title="Fichas al arrancar">
             <div className="grid grid-cols-2 gap-1.5">
               {(Object.keys(SCENARIO_NAMES) as StackScenario[]).map((k) => (
@@ -555,6 +713,7 @@ function SetupScreen({
               Los escenarios son puntos de partida nuestros: cambiá las fichas de quien quieras.
             </p>
           </Field>
+          )}
         </>
       )}
 
@@ -618,9 +777,14 @@ function SetupScreen({
       </Field>
       )}
 
-      <BotsNote structure={tour ? "ciegas" : s.structure} variants={variantsOf(s)} players={s.bots + 1} />
+      <BotsNote structure={tour ? "ciegas" : s.structure} variants={variantsOf(s)} players={field ? Math.floor(s.f.left / Math.ceil(s.f.left / fieldCap(s))) : s.bots + 1} />
+      {tour && (
+        <p className="px-1 text-xs text-muted-foreground">
+          Los bots no juegan distinto por estar en un torneo: no aflojan cerca de los premios ni saben cuánto paga cada puesto.
+        </p>
+      )}
 
-      <Button className="h-12 w-full text-base font-bold" onClick={() => onStart(s)}>
+      <Button className="h-12 w-full text-base font-bold" disabled={!!fieldError} onClick={() => onStart(s)}>
         {tour ? "Arrancar el torneo" : "Sentarse a jugar"}
       </Button>
       <p className="text-center text-xs text-muted-foreground">Es de práctica: no se anota como partida. Cuenta para ver qué jugador sos.</p>
@@ -673,7 +837,9 @@ export function seatsFor(t: TableState, heroName: string, hero: number = HERO): 
     return {
       key: s.id,
       // Torneo: el eliminado queda sentado, sin fichas: solo el nombre.
-      label: s.away && t.config.unit === "fichas" ? name : i === hero ? stack(s.stack) : `${name} · ${stack(s.stack)}`,
+      // Con las fichas y las BB en el mismo renglón, dos vecinos no entran a lo ancho: van abajo del nombre.
+      label: i === hero ? (s.away && t.config.unit === "fichas" ? name : stack(s.stack)) : t.config.unit === "fichas" ? name : `${name} · ${stack(s.stack)}`,
+      sub: i !== hero && !s.away && t.config.unit === "fichas" ? stack(s.stack) : undefined,
       hero: i === hero,
       cards: p && shown ? p.hole : undefined,
       used: winning?.hole[i],
@@ -923,6 +1089,40 @@ function Summary({ t, heroName, onNew }: { t: TableState; heroName: string; onNe
   )
 }
 
+/** Fin de "últimos 20": tu puesto, desde dónde arrancaste y los demás. */
+function FieldSummary({ t, tour, field, heroName, onNew }: { t: TableState; tour: TournamentState; field: FieldState; heroName: string; onNew: () => void }) {
+  const place = tour.places[HERO] ?? null
+  const big = t.config.blinds.big
+  const rows = [
+    ...standings(t, field).map((x) => ({ name: x.hero ? heroName : x.name, hero: x.hero, place: place === 1 ? 1 : null, right: place === 1 ? "Campeón" : inBB(x.chips, big) })),
+    ...field.out.map((o) => ({ name: o.place === place ? heroName : o.name, hero: o.place === place, place: o.place as number | null, right: "Afuera" })),
+  ]
+  return (
+    <div className="space-y-4">
+      <div className="text-center">
+        <div className="text-xl font-bold">{place === 1 ? "¡Ganaste el torneo!" : place ? `Terminaste ${place}º de ${field.total}` : "Dejaste el torneo"}</div>
+        <div className="text-sm text-muted-foreground">
+          Arrancaste {field.startRank}º en fichas{!place && `, ibas ${field.rank}º de ${playersLeft(field)}`} · {t.handsPlayed} {t.handsPlayed === 1 ? "mano" : "manos"}
+        </div>
+      </div>
+      <div className="divide-y rounded-2xl border">
+        {rows.map((r) => (
+          <div key={r.name} className={cn("flex items-center justify-between px-3 py-1.5 text-sm", r.hero && "bg-primary/10 font-semibold")}>
+            <span className="flex items-center gap-2">
+              <span className="w-8 text-muted-foreground">{r.place ? `${r.place}º` : "—"}</span>
+              {r.name}
+            </span>
+            <span className="text-muted-foreground">{r.right}</span>
+          </div>
+        ))}
+      </div>
+      <Button className="h-12 w-full text-base font-bold" onClick={onNew}>
+        Nuevo torneo
+      </Button>
+    </div>
+  )
+}
+
 /** Fin del torneo: los puestos (los que siguen en juego, por fichas). */
 function TournamentSummary({ t, tour, heroName, onNew }: { t: TableState; tour: TournamentState; heroName: string; onNew: () => void }) {
   const playing = t.seats.map((_, i) => i).filter((i) => !(i in tour.places)).sort((a, b) => t.seats[b].stack - t.seats[a].stack)
@@ -1025,6 +1225,7 @@ export function BotTable({
   difficulty = "media",
   level = null,
   suggested = null,
+  lastTwenty = false,
   onHand,
 }: {
   heroName?: string
@@ -1034,6 +1235,8 @@ export function BotTable({
   level?: number | null
   /** Estilo que entrena tu falla: la mesa nueva arranca con ese. */
   suggested?: BotStyle | null
+  /** Entró por "Últimos 20": el armado arranca en ese torneo. */
+  lastTwenty?: boolean
   /** Al terminar cada mano: dónde fue y cómo la jugaste. */
   onHand?: (place: HandPlace, stats: HandStats) => void
 }) {
@@ -1041,6 +1244,8 @@ export function BotTable({
   const [table, setTable] = useState<TableState | null>(null)
   /** Torneo en curso (null: mesa de la casa). */
   const [tour, setTour] = useState<TournamentState | null>(null)
+  /** Las otras mesas del torneo (null: hay una sola). */
+  const [field, setField] = useState<FieldState | null>(null)
   const [setup, setSetup] = useState<Setup>(DEFAULT_SETUP)
   const [ended, setEnded] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
@@ -1066,11 +1271,13 @@ export function BotTable({
     // Una mano que ya había terminado antes de cerrar no se cuenta de nuevo.
     if (saved?.hand?.result) countedHand.current = saved.hand.number
     if (saved?.hand) setTour(load<TournamentState>(TOUR_KEY))
+    if (saved?.hand) setField(load<FieldState>(FIELD_KEY))
     const s = load<Setup>(SETUP_KEY)
     if (s) {
       const merged = { ...DEFAULT_SETUP, ...s }
       // Armados guardados de antes (fichas en BB) o con otra cantidad de bots: se rearman las fichas.
       if (merged.tChips.length !== merged.bots + 1) merged.tChips = scenarioStacks(merged.tScenario, merged.bots + 1, merged.tAvg, CHIP_STEP)
+      merged.f = { ...DEFAULT_SETUP.f, ...merged.f }
       setSetup(merged)
     }
     const r = load<PlayerReads>(READS_KEY)
@@ -1086,6 +1293,9 @@ export function BotTable({
   useEffect(() => {
     if (loaded) save(TOUR_KEY, ended ? null : tour)
   }, [tour, ended, loaded])
+  useEffect(() => {
+    if (loaded) save(FIELD_KEY, ended ? null : field)
+  }, [field, ended, loaded])
   // Al terminar cada mano, sumar lo que hiciste (addHandToReads no cuenta dos veces la misma).
   const finished = table?.hand?.result ? table.hand : null
   useEffect(() => {
@@ -1111,12 +1321,38 @@ export function BotTable({
 
   // Torneo: al terminar cada mano, los que se quedaron sin fichas quedan afuera con su puesto.
   useEffect(() => {
-    if (!tour || !finished || !table) return
+    if (!tour || field || !finished || !table) return
     const r = eliminate(table, tour)
     if (r.tour === tour) return
     setTour(r.tour)
     setTable(r.table)
-  }, [finished, table, tour])
+  }, [finished, table, tour, field])
+
+  // Últimos 20: las otras mesas juegan su mano mientras jugás la tuya, de a
+  // ratitos para no trabar la pantalla. Se guarda al terminar cada mesa.
+  const waiting = !ended && field ? field.others.findIndex((t) => t.hand && !t.hand.result) : -1
+  useEffect(() => {
+    if (!field || waiting < 0) return
+    let t = field.others[waiting]
+    let id: ReturnType<typeof setTimeout>
+    const tick = () => {
+      const until = performance.now() + 10
+      do t = stepOther(t)
+      while (!t.hand!.result && performance.now() < until)
+      if (t.hand!.result) setField({ ...field, others: field.others.map((x, i) => (i === waiting ? t : x)) })
+      else id = setTimeout(tick, 25)
+    }
+    id = setTimeout(tick, 25)
+    return () => clearTimeout(id)
+  }, [field, waiting])
+  // Cuando terminaron todas las mesas: quiénes cayeron y en qué puesto.
+  useEffect(() => {
+    if (!field || !tour || !table?.hand || !roundDone(table, field) || field.settled === table.hand.number) return
+    const r = settleRound(table, field)
+    setTable(r.hero)
+    setField(r.field)
+    if (r.heroPlace !== null) setTour({ ...tour, places: { [HERO]: r.heroPlace } })
+  }, [field, table, tour])
 
   const start = (s: Setup) => {
     save(SETUP_KEY, s)
@@ -1131,7 +1367,9 @@ export function BotTable({
     }
     const botLevel = s.botLevel === "auto" ? difficulty : s.botLevel
     track("poker", "bot_table", s.nano && nanoUnlocked ? "nano" : botLevel)
-    const players = [{ id: "vos", name: heroName }, ...makeBots(botLevel, s.bots, s.nano && nanoUnlocked, Math.random, s.style)]
+    const chips = s.kind === "torneo" && s.tField ? fieldStacks(s.f, CHIP_STEP) : null
+    if (chips && "error" in chips) return
+    const players = [{ id: "vos", name: heroName }, ...makeBots(botLevel, chips ? s.f.left - 1 : s.bots, s.nano && nanoUnlocked, Math.random, s.style)]
     setReads(EMPTY_READS)
     countedHand.current = null // las manos vuelven a empezar en 1
     setEnded(false)
@@ -1139,9 +1377,11 @@ export function BotTable({
     setShowThoughts(false)
     setReview(null)
     setShowReview(false)
+    setField(null)
     if (s.kind === "torneo") {
       const st = structureById(s.tStructure)
-      const level = st.levels[s.tLevel]
+      const startLevel = chips ? s.f.level : s.tLevel
+      const level = st.levels[startLevel]
       const tConfig: TableConfig = {
         ...config,
         structure: "ciegas",
@@ -1152,9 +1392,17 @@ export function BotTable({
         ante: level.ante,
         betStep: level.small,
       }
+      setTour(newTournament(st.id, startLevel, s.tLevelBy, s.tLevelBy === "hands" ? s.tEveryHands : s.tEveryMinutes, Date.now()))
+      if (chips) {
+        const cap = fieldCap(s)
+        const made = newField(tConfig, players, chips.stacks, cap)
+        const r = nextRound(made.hero, made.field, level)
+        setField(r.field)
+        setTable(dealTo(r.hero, cap))
+        return
+      }
       const t = createTable(tConfig, players)
       t.seats.forEach((seat, i) => (seat.stack = s.tChips[i] ?? s.tAvg))
-      setTour(newTournament(st.id, s.tLevel, s.tLevelBy, s.tLevelBy === "hands" ? s.tEveryHands : s.tEveryMinutes, Date.now()))
       setTable(startHand(t))
       return
     }
@@ -1190,6 +1438,18 @@ export function BotTable({
   const nextHand = (sitOut = false) => {
     if (!table) return
     let t = table
+    if (tour && field) {
+      if (tournamentOver(tour, HERO) || field.settled !== t.hand?.number) return
+      const level = structureById(tour.structureId).levels[levelIndex(tour, t.handsPlayed, Date.now())]
+      const r = nextRound(t, field, level)
+      setThoughts([])
+      setShowThoughts(false)
+      setReview(null)
+      setShowReview(false)
+      setField(r.field)
+      setTable(dealTo(r.hero, field.cap))
+      return
+    }
     if (tour) {
       // Torneo: sin recompra; las ciegas del nivel que toca.
       if (tournamentOver(tour, HERO) || t.seats.filter((_, i) => alive(t, i)).length < 2) return
@@ -1232,13 +1492,17 @@ export function BotTable({
   if (!loaded) return null
   if (!table)
     return loaded ? (
-      <SetupScreen initial={suggested ? { ...setup, style: suggested } : setup} onStart={start} playerDifficulty={difficulty} nanoUnlocked={nanoUnlocked} suggested={suggested} />
+      <SetupScreen
+        initial={{ ...setup, ...(suggested && { style: suggested }), ...(lastTwenty && { kind: "torneo" as const, tField: true }) }}
+        onStart={start} playerDifficulty={difficulty} nanoUnlocked={nanoUnlocked} suggested={suggested} />
     ) : null
   const newTable = () => {
     setTable(null)
     setTour(null)
+    setField(null)
     setEnded(false)
   }
+  if (ended && tour && field) return <FieldSummary t={table} tour={tour} field={field} heroName={heroName} onNew={newTable} />
   if (ended && tour) return <TournamentSummary t={table} tour={tour} heroName={heroName} onNew={newTable} />
   if (ended) return <Summary t={table} heroName={heroName} onNew={newTable} />
 
@@ -1254,6 +1518,8 @@ export function BotTable({
   const levelNow = tour ? Math.max(0, structureById(tour.structureId).levels.findIndex((l) => l.big === table.config.blinds.big)) : 0
   const levelNext = tour ? levelIndex(tour, table.handsPlayed, clock) : 0
   const untilNext = tour ? untilNextLevel(tour, table.handsPlayed, clock) : null
+  /** Últimos 20: tu mano terminó pero en alguna mesa siguen jugando. */
+  const othersPlaying = !!field && !!r && field.settled !== h.number
   const heroPlayer = h.players.find((p) => p.seat === HERO)
   const winners = r ? Object.keys(r.won).map(Number) : []
   const winning = winningCards(h)
@@ -1279,7 +1545,7 @@ export function BotTable({
         <div className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs">
           <span className="font-semibold">
             Nivel {levelNow + 1}
-            <span className="font-normal text-muted-foreground"> · quedan {table.seats.filter((_, i) => alive(table, i)).length}</span>
+            <span className="font-normal text-muted-foreground"> · quedan {field ? `${playersLeft(field)} · vas ${field.rank}º` : table.seats.filter((_, i) => alive(table, i)).length}</span>
           </span>
           <span className="text-muted-foreground">
             {levelNext > levelNow
@@ -1292,6 +1558,8 @@ export function BotTable({
           </span>
         </div>
       )}
+
+      {field?.news && !r && <p className="px-1 text-center text-xs font-semibold text-primary">{field.news}</p>}
 
       <RingTable
         seats={seats}
@@ -1321,7 +1589,7 @@ export function BotTable({
           {heroPlace !== null ? (
             <div className="space-y-2 pt-1">
               <p className={cn("text-center font-semibold", heroPlace === 1 ? "text-amber-400" : "")}>
-                {heroPlace === 1 ? "¡Ganaste el torneo!" : `Quedaste afuera: terminaste ${heroPlace}º.`}
+                {heroPlace === 1 ? "¡Ganaste el torneo!" : `Quedaste afuera: terminaste ${heroPlace}º${field ? ` de ${field.total}` : ""}.`}
               </p>
               <Button className="w-full font-bold" onClick={() => setEnded(true)}>
                 Ver cómo terminó
@@ -1339,12 +1607,17 @@ export function BotTable({
                 No entro
               </Button>
             )}
-            {!heroBroke && (
-              <Button className="flex-1 font-bold" onClick={() => nextHand()}>
-                Siguiente mano
+            {(!heroBroke || othersPlaying) && (
+              <Button className="flex-1 font-bold" disabled={othersPlaying} onClick={() => nextHand()}>
+                {othersPlaying ? "Terminan las otras mesas…" : "Siguiente mano"}
               </Button>
             )}
           </div>
+          )}
+          {field && !othersPlaying && field.outElsewhere > 0 && (
+            <p className="text-center text-xs text-muted-foreground">
+              {field.outElsewhere === 1 ? "Cayó uno" : `Cayeron ${field.outElsewhere}`} en las otras mesas.
+            </p>
           )}
           {heroBroke && !tour && <p className="text-xs text-muted-foreground">Te quedaste sin fichas: pedí otra cajita o terminá.</p>}
           {table.seats[HERO].pending > 0 && <p className="text-xs text-muted-foreground">Tu cajita entra en la mano siguiente.</p>}

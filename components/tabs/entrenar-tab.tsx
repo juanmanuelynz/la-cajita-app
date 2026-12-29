@@ -12,7 +12,7 @@ import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
 import { TrainingContext } from "@/components/training/drill-shell"
 import { TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
 import { PracticeSession, QuickSession } from "@/components/training/practice-session"
-import { DrillScene, Felt, QuickScene, TableScene } from "@/components/training/drill-scenes"
+import { DrillScene, Felt, FieldScene, QuickScene, TableScene } from "@/components/training/drill-scenes"
 import { MasteryBadge, MasteryLegend, masteryLine } from "@/components/training/mastery"
 import { PreflopVsDrill } from "@/components/training/preflop-vs-drill"
 import { DailyChallenge } from "@/components/training/daily-challenge"
@@ -44,6 +44,7 @@ import { useBackToClose } from "@/hooks/use-back-to-close"
 import { Button } from "@/components/ui/button"
 import {
   ArrowUp,
+  Trophy,
   Zap,
   GraduationCap,
   ChevronLeft,
@@ -143,11 +144,13 @@ function drillTally(p: TrainingProgress | null, id: DrillChoice) {
 function DrillMenu({
   onOpen,
   onPlay,
+  onLastTwenty,
   onQuick,
   progress,
 }: {
   onOpen: (d: DrillChoice) => void
   onPlay: () => void
+  onLastTwenty: () => void
   onQuick: () => void
   progress: TrainingProgress | null
 }) {
@@ -188,6 +191,25 @@ function DrillMenu({
             </span>
           </div>
         </button>
+        {/* Últimos 20: la misma Mesa de práctica, en un torneo avanzado. */}
+        {!openTable && (
+          <button
+            type="button"
+            onClick={onLastTwenty}
+            className="flex w-full items-center gap-3 overflow-hidden rounded-2xl border-2 border-border bg-card py-2 pl-3 pr-2 text-left transition-all active:scale-[0.98] active:bg-muted"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 font-bold">
+                <Trophy className="h-4 w-4 fill-primary/30 text-primary" />
+                Últimos 20 de un torneo
+              </div>
+              <div className="text-xs text-muted-foreground">Elegí con cuántas fichas entrás y llegá a la mesa final.</div>
+            </div>
+            <div className="mr-2 shrink-0">
+              <FieldScene />
+            </div>
+          </button>
+        )}
         {/* Entrenar ahora: sin elegir nada, una tanda mezclada. */}
         <button
           type="button"
@@ -393,8 +415,11 @@ export function EntrenarTab({
   const [bots, setBots] = useState(false)
   /** Estilo de bots para tu falla, si entraste desde "Qué jugador sos". */
   const [rival, setRival] = useState<BotStyle | null>(null)
+  /** Entraste por "Últimos 20 de un torneo". */
+  const [lastTwenty, setLastTwenty] = useState(false)
   const closeBots = useCallback(() => {
     setBots(false)
+    setLastTwenty(false)
     setRival(null)
   }, [])
   useBackToClose(bots, closeBots, "entrenar-bots")
@@ -456,7 +481,7 @@ export function EntrenarTab({
                   {progress ? `Meta de hoy: ${goalPoints(progress)}/${DAILY_GOAL}` : "Mesa de práctica"}
                 </div>
               </div>
-              <BotTable heroName={heroName} difficulty={difficulty} level={playerLevel} suggested={rival} onHand={onHand} />
+              <BotTable heroName={heroName} difficulty={difficulty} level={playerLevel} suggested={rival} lastTwenty={lastTwenty} onHand={onHand} />
             </div>
           ) : (
             <>
@@ -520,7 +545,7 @@ export function EntrenarTab({
                       onDrill={setDrill}
                     />
                   )}
-                  {!challengeActive && <DrillMenu onOpen={setDrill} onPlay={() => setBots(true)} onQuick={() => setQuick(true)} progress={progress} />}
+                  {!challengeActive && <DrillMenu onOpen={setDrill} onPlay={() => setBots(true)} onLastTwenty={() => { setLastTwenty(true); setBots(true) }} onQuick={() => setQuick(true)} progress={progress} />}
                 </>
               )}
             </>

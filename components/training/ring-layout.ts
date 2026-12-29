@@ -90,7 +90,16 @@ export function ringLayout(width: number, boxes: Box[], hero: number, center: Bo
     }
     break
   }
-  // No debería pasar: sin lugar ni estirando, queda lo último (se prueba en tests/ring-layout.test.ts).
-  return best ?? { width, height: 340, seats: place(1200).map((p) => ({ ...p, y: p.y + 1200 })), center: null, felt: { x: cx, y: 1200, rx: width / 2, ry: 1200 } }
+  if (best) return best
+  // Dos lugares que no entran uno al lado del otro ni estirando la mesa (alguno
+  // más ancho que la mitad): se tocan un poco, pero queda todo a la vista.
+  const ry = Math.max(150, n * 32)
+  const top = Math.max(...boxes.map((b) => b.h), 0) / 2 + PAD_PX
+  return {
+    width,
+    height: 2 * (ry + top),
+    seats: place(ry).map((p) => ({ x: p.x, y: p.y + ry + top })),
+    center: center && { x: cx, y: ry + top },
+    felt: { x: cx, y: ry + top, rx: width / 2 - PAD_PX, ry },
+  }
 }
-

@@ -92,6 +92,28 @@ cuando las ciegas te comen.
   (chance contra lo que pagan); no ajustan por ICM ni por stack corto más allá
   de eso.
 
+#### Últimos 20 (29/12/2026)
+
+Pedido en la noche de poker del 28/12: entrar a un torneo avanzado eligiendo
+cuántos quedan, la velocidad y las fichas del promedio, del primero, del último
+y las tuyas. Está en Entrenar → "Últimos 20 de un torneo" y en Mesa de práctica
+→ Torneo → Últimos 20 (`lib/poker/field.ts`, tests en `tests/field.test.ts`).
+
+- **Las otras mesas se juegan de verdad**, con el mismo motor y los mismos bots:
+  una mano por cada mano tuya. Nada de "cae uno cada tantas manos" inventado.
+  Sus bots simulan menos (`OTHER_TRIALS`) para no trabar el celular.
+- **Fichas:** promedio, primero, último y vos dan exacto; el resto va
+  escalonado entre el último y el primero (el escalonado es nuestro). Los
+  números que vienen puestos también son nuestros, para editar: 20 BB de
+  promedio en el Hyper (nivel 21) y 10 BB en el Speed Racer (nivel 7).
+- **Mesas** de 6 (por defecto: entra entera en el celular y los rangos de
+  PokerStrategy valen de 4 a 6) u 8. Se emparejan entre manos, nunca con más de
+  uno de diferencia, y se desarma una cuando entran en menos.
+- **Simplificaciones:** a vos no te cambian de mesa; todas las mesas juegan a la
+  par; a quién mueven y a qué silla va es al azar.
+- **Falta:** premios. No tenemos una tabla publicada, así que no se muestran, y
+  los bots no aflojan cerca de los premios (como en la mesa final).
+
 #### Pendiente del modo torneo (al 19/12/2026)
 
 Publicado en main el 18/12/2026. Le pedimos a Lomba (lo manda en capturas del
