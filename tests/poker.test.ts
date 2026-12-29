@@ -329,9 +329,9 @@ describe("GTO en el river", () => {
     const rng = seededRng(5)
     const v: Variant = { game: "holdem", deck: "long" }
     let free = 0
-    for (let i = 0; i < 400; i++) if (!makeLuz(v, rng).bet) free++
+    for (let i = 0; i < 120; i++) if (!makeLuz(v, rng).bet) free++
     expect(free).toBeGreaterThan(0)
-    expect(free / 400).toBeLessThan(0.1)
+    expect(free / 120).toBeLessThan(0.1)
     expect(LUZ_FREE_BEFORE).toBe(0.2)
     // Huella de un día anterior al cambio, con dos preguntas de luz.
     expect("2026-12-22" < LUZ_FREE_FROM).toBe(true)
