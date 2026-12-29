@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { TooltipItem } from "chart.js"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
@@ -24,6 +24,9 @@ import {
   ChevronUp,
 } from "lucide-react"
 import { Line, Scatter } from "react-chartjs-2"
+import { ProfileBlock, ProfilesCard } from "@/components/player-profile"
+import { getPlayerProfiles } from "@/lib/database"
+import type { ProfileReport } from "@/lib/profiles"
 import { AdaptiveTooltip } from "@/components/adaptive-tooltip"
 import { formatAmount, formatDate } from "@/lib/formatters"
 import { EVOLUTION_COLORS } from "@/lib/constants"
@@ -57,6 +60,8 @@ interface EstadisticasTabProps {
   onEvolutionSortChange: (s: SortBy) => void
   /** Arriba del contenido: el torneo del que son las estadísticas. */
   header?: React.ReactNode
+  /** Perfiles de estilo (a prueba): solo el admin. */
+  showProfiles?: boolean
 }
 
 export function EstadisticasTab({
@@ -67,8 +72,21 @@ export function EstadisticasTab({
   onTogglePlayerCard,
   onEvolutionSortChange,
   header,
+  showProfiles = false,
 }: EstadisticasTabProps) {
   const [subtab, setSubtab] = useState<StatsSubtab>("jugadores")
+  const [report, setReport] = useState<ProfileReport | null>(null)
+  // Se vuelve a pedir cuando cambian las partidas. Sin señal no se muestran.
+  useEffect(() => {
+    if (!showProfiles) return
+    let cancelled = false
+    getPlayerProfiles()
+      .then((r) => !cancelled && setReport(r))
+      .catch((e) => console.error("Perfiles:", e))
+    return () => {
+      cancelled = true
+    }
+  }, [showProfiles, matches])
   const topWinners = getTopWinners(matches)
   const efficiency = calculateEfficiencyAnalysis(matches)
   const topWins = getTopWins(matches)
@@ -102,6 +120,7 @@ export function EstadisticasTab({
           const nemesis = getPlayerNemesis(matches, player.name)
           const favoriteDay = getPlayerFavoriteDay(matches, player.name)
           const killerMove = getPlayerKillerMove(matches, player.name)
+          const profile = report?.profiles.find((p) => p.id === player.id)
 
           return (
             <Card key={player.id}>
@@ -127,6 +146,7 @@ export function EstadisticasTab({
 
                 {isExpanded && (
                   <div className="px-5 pb-5 flex flex-col gap-2">
+                    {profile && <ProfileBlock profile={profile} />}
                     <div className="grid grid-cols-3 gap-4 mb-6">
                       <div className="text-center">
                         <Award className="w-8 h-8 mx-auto mb-2" />
@@ -536,6 +556,7 @@ export function EstadisticasTab({
       </TabsContent>
 
       <TabsContent value="analisis" className="pt-4 pb-8 space-y-6 mt-0">
+        {report && <ProfilesCard report={report} />}
         <Card>
           <CardHeader>
             <CardTitle className="text-xl flex items-center gap-2">

@@ -37,6 +37,7 @@ import {
 } from "./validators"
 import { POINTS_DISTRIBUTION } from "./constants"
 import { rankMatchPlayers } from "./ranking"
+import { buildProfiles, type ProfileReport, type ProfileRow } from "./profiles"
 import { NOT_IN_USERS, sql } from "./sql"
 import { getSession, requireAdmin, requireMember, requirePoker, requireSelf } from "./session"
 import { hashPin, type AuthRole } from "./auth"
@@ -530,6 +531,29 @@ export async function getAllTimeStats(): Promise<PlayerStats[]> {
       Number(r.matches) > 0 ? Number(r.money_won) / Number(r.matches) : 0,
     tournaments: Number(r.tournaments) || 0,
   }))
+}
+
+/** Perfiles de estilo con todos los torneos (lib/profiles.ts). A prueba: solo el admin. */
+export async function getPlayerProfiles(): Promise<ProfileReport> {
+  await requireAdmin()
+  const rows = await sql`
+    SELECT m.id AS match_id, m.date::text AS date, m.caji_value, p.id AS player_id, p.name,
+           mp.cajitas, mp.money_won, mp.position
+    FROM match_players mp
+    JOIN players p ON p.id = mp.player_id
+    JOIN matches m ON m.id = mp.match_id
+    WHERE NOT m.is_casual
+    ORDER BY m.date, m.created_at, m.id
+  `
+  return buildProfiles(
+    (rows as ProfileRow[]).map((r) => ({
+      ...r,
+      caji_value: Number(r.caji_value) || 0,
+      cajitas: Number(r.cajitas) || 0,
+      money_won: Number(r.money_won) || 0,
+      position: Number(r.position) || 0,
+    })),
+  )
 }
 
 // ────────────────────────────────────────────────────────────────────────────

@@ -827,6 +827,7 @@ function LaCajitaPoker() {
         onTogglePlayerCard={togglePlayerCard}
         onEvolutionSortChange={setEvolutionSortBy}
         header={tournamentLine()}
+        showProfiles={isAdmin}
       />
     ),
     entrenar: (
