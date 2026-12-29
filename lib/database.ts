@@ -776,7 +776,7 @@ export async function getTrainingProgress(playerId: string, today: string): Prom
   await requirePoker()
   const id = UuidSchema.parse(playerId)
   const day = DateSchema.parse(today)
-  const [drills, variants, combos, streets, seats, weeks, days, todayRows] = (await sql.transaction([
+  const [drills, variants, combos, streets, seats, weeks, days, todayRows, handRows] = (await sql.transaction([
     sql`
       SELECT drill AS key, COUNT(*) FILTER (WHERE correct)::int AS right, COUNT(*)::int AS total
       FROM training_answers WHERE player_id = ${id} GROUP BY drill
@@ -815,12 +815,20 @@ export async function getTrainingProgress(playerId: string, today: string): Prom
       GROUP BY 1 ORDER BY 1
     `,
     sql`
-      SELECT DISTINCT local_date::text AS day FROM training_answers
-      WHERE player_id = ${id} ORDER BY day DESC LIMIT 400
+      SELECT local_date::text AS day FROM training_answers WHERE player_id = ${id}
+      UNION
+      SELECT local_date::text FROM practice_hands
+      WHERE player_id = ${id} AND (played OR judged_calls + judged_folds > 0)
+      ORDER BY day DESC LIMIT 400
     `,
     sql`
       SELECT COUNT(*) FILTER (WHERE correct)::int AS right, COUNT(*)::int AS total
       FROM training_answers WHERE player_id = ${id} AND local_date = ${day}
+    `,
+    // Manos que suman a la meta: la misma cuenta que handCounts (lib/poker/daily-goal.ts).
+    sql`
+      SELECT COUNT(*)::int AS total FROM practice_hands
+      WHERE player_id = ${id} AND local_date = ${day} AND (played OR judged_calls + judged_folds > 0)
     `,
   ])) as Array<Array<Record<string, unknown>>>
 
@@ -835,6 +843,7 @@ export async function getTrainingProgress(playerId: string, today: string): Prom
     byWeek: weeks.map((r) => ({ week: String(r.key), right: Number(r.right), total: Number(r.total) })),
     days: days.map((r) => String(r.day)),
     today: { right: Number(todayRows[0]?.right ?? 0), total: Number(todayRows[0]?.total ?? 0) },
+    handsToday: Number(handRows[0]?.total ?? 0),
   }
 }
 

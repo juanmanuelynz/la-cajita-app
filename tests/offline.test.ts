@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { enqueue, flushPending, loadPending, mergeActiveMatches, pendingFor, withPendingTraining, withPendingTruco } from "../lib/offline"
+import { enqueue, flushPending, loadPending, mergeActiveMatches, pendingFor, withPendingHands, withPendingTraining, withPendingTruco } from "../lib/offline"
+import { goalPoints, TABLE_GOAL_MAX } from "../lib/poker/daily-goal"
 import type { ActiveMatch, TrainingProgress } from "../lib/types"
 
 const P = "11111111-1111-4111-8111-111111111111"
@@ -140,5 +141,24 @@ describe("manos de la Mesa de práctica", () => {
     expect(await flushPending(P, async () => {})).toBe(1)
     expect(pendingFor("mesa", P)).toHaveLength(0)
     expect(pendingFor("mesa", Q)).toHaveLength(1)
+  })
+
+  it("suman a la meta con tope y a la racha de días, sin tocar los aciertos", () => {
+    const hand = (over: Partial<Parameters<typeof withPendingHands>[1][number]> = {}) => ({
+      id: P, playerId: P, kind: "luz" as const, game: "holdem" as const, deck: "long" as const, players: 5, played: true, raises: 1, calls: 0,
+      judgedCalls: 0, badCalls: 0, judgedFolds: 0, badFolds: 0, localDate: "2026-12-29", ...over,
+    })
+    // No entró, y todos pasaron: no cuentan. Se fue ante una apuesta: cuenta.
+    const none = [hand({ played: false }), hand({ played: null })]
+    expect(withPendingHands(null, none, "2026-12-29")).toBeNull()
+    const base = withPendingHands(withPendingTraining(null, [answer({ localDate: "2026-12-29" })], "2026-12-29"),
+      [...none, hand(), hand({ played: false, judgedFolds: 1 }), hand({ localDate: "2026-12-28" })], "2026-12-29")!
+    expect(base.handsToday).toBe(2)
+    expect(goalPoints(base)).toBe(3)
+    expect(base.days).toEqual(["2026-12-29", "2026-12-28"])
+    expect(base.byDrill.potOdds).toEqual({ right: 1, total: 1 })
+    expect(goalPoints(withPendingHands(base, Array.from({ length: 30 }, () => hand()), "2026-12-29")!)).toBe(1 + TABLE_GOAL_MAX)
+    // Una respuesta sin subir no borra las manos.
+    expect(withPendingTraining(base, [answer()], "2026-12-14")!.handsToday).toBe(2)
   })
 })

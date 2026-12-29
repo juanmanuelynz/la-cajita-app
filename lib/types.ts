@@ -95,10 +95,12 @@ export interface TrainingProgress {
   bySeat?: Record<string, TrainingTally>
   /** Aciertos por semana (lunes, "YYYY-MM-DD"), las últimas 8 con respuestas. */
   byWeek?: (TrainingTally & { week: string })[]
-  /** Fechas (YYYY-MM-DD) en que entrenó, de la más nueva a la más vieja. */
+  /** Fechas (YYYY-MM-DD) en que entrenó (ejercicios o Mesa de práctica), de la más nueva a la más vieja. */
   days: string[]
   /** Respuestas de hoy. */
   today: TrainingTally
+  /** Manos de hoy en la Mesa de práctica que suman a la meta (`handCounts`), sin el tope. */
+  handsToday?: number
 }
 
 /** Progreso de Practicar en La Cajita Truco (aparte del Entrenar de poker). */

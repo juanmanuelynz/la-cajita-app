@@ -8,6 +8,7 @@
  * pantallas pasan la función que manda cada respuesta.
  */
 import type { AuthRole } from "@/lib/auth"
+import { handCounts } from "./poker/daily-goal"
 import type { ActiveMatch, MatchWithPlayers, Player, PlayerStats, TrainingProgress, Tournament, TrucoProgress } from "@/lib/types"
 import type { PracticeHandInput, TrainingAnswerInput, TrucoAnswerInput } from "@/lib/validators"
 
@@ -167,6 +168,7 @@ export function withPendingTraining(
     else weeks.push({ week: weekKey, right: a.correct ? 1 : 0, total: 1 })
     weeks.sort((x, y) => x.week.localeCompare(y.week))
     p = {
+      ...p,
       byDrill: bump(p.byDrill, a.drill, a.correct),
       byVariant: bump(p.byVariant, `${a.game}:${a.deck}`, a.correct),
       byDrillVariant: bump(p.byDrillVariant, `${a.drill}:${a.game}:${a.deck}`, a.correct),
@@ -181,6 +183,18 @@ export function withPendingTraining(
     }
   }
   return p
+}
+
+/** Las manos de la Mesa de práctica sin subir: suman a la meta de hoy y a la racha de días. */
+export function withPendingHands(base: TrainingProgress | null, pending: PracticeHandInput[], today: string): TrainingProgress | null {
+  const hands = pending.filter(handCounts)
+  if (!hands.length) return base
+  const p: TrainingProgress = base ?? { byDrill: {}, byVariant: {}, byDrillVariant: {}, days: [], today: { right: 0, total: 0 } }
+  return {
+    ...p,
+    days: hands.reduce((days, h) => addDay(days, h.localDate), p.days),
+    handsToday: (p.handsToday ?? 0) + hands.filter((h) => h.localDate === today).length,
+  }
 }
 
 export function withPendingTruco(base: TrucoProgress | null, pending: TrucoAnswerInput[], today: string): TrucoProgress | null {

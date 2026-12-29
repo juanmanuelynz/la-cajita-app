@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState } from "react"
 import { Check, Flame, Target, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DIFFICULTY_NAMES, difficultyForLevel, nextDifficultyAt } from "@/lib/poker/difficulty"
+import { DAILY_GOAL, goalPoints, TABLE_GOAL_MAX } from "@/lib/poker/daily-goal"
 import * as db from "@/lib/database"
 import { getTodayLocalDate } from "@/lib/formatters"
-import { loadProgress, onPendingChange, pendingFor, saveProgress, withPendingTraining } from "@/lib/offline"
+import { loadProgress, onPendingChange, pendingFor, saveProgress, withPendingHands, withPendingTraining } from "@/lib/offline"
 import {
-  DAILY_GOAL,
   DRILL_IDS,
   DRILL_NAMES,
   isGameFree,
@@ -63,7 +63,11 @@ export function useTrainingProgress(playerId: string | null, version: number) {
   }, [playerId, version])
   // Más las respuestas que todavía esperan señal para guardarse.
   return useMemo(
-    () => (playerId ? withPendingTraining(progress, pendingFor("poker", playerId), getTodayLocalDate()) : progress),
+    () => {
+      if (!playerId) return progress
+      const today = getTodayLocalDate()
+      return withPendingHands(withPendingTraining(progress, pendingFor("poker", playerId), today), pendingFor("mesa", playerId), today)
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [progress, playerId, pendingTick],
   )
@@ -95,7 +99,7 @@ function GoalRing({ done, goal }: { done: number; goal: number }) {
   const ratio = Math.min(1, done / goal)
   const complete = done >= goal
   return (
-    <div className="relative h-10 w-10" aria-label={`Meta del día: ${done} de ${goal} respuestas`} title={`Meta del día: ${done} de ${goal} respuestas`}>
+    <div className="relative h-10 w-10" aria-label={`Meta del día: ${done} de ${goal} puntos`} title={`Meta del día: ${done} de ${goal} puntos`}>
       <svg viewBox="0 0 48 48" className="h-10 w-10 -rotate-90">
         <circle cx="24" cy="24" r={r} fill="none" strokeWidth="5" className="stroke-muted" />
         <circle
@@ -114,7 +118,7 @@ function GoalRing({ done, goal }: { done: number; goal: number }) {
         {complete ? (
           <Check className="h-5 w-5 text-amber-400" strokeWidth={3} />
         ) : (
-          // Respuestas de hoy sobre la meta: "10" solo no se entendía de dónde salía.
+          // Puntos de hoy sobre la meta: "10" solo no se entendía de dónde salía.
           <span className="flex flex-col items-center leading-none tabular-nums">
             <span className="text-[11px] font-bold">{done}</span>
             <span className="text-[8px] text-muted-foreground">/{goal}</span>
@@ -311,7 +315,8 @@ function StatsDrawer({
           <DrawerTitle>Tu progreso</DrawerTitle>
           <DrawerDescription>
             {progress && <>Nivel {lvl.level} · {lvl.title}: te faltan {lvl.span - lvl.into} aciertos para el {lvl.level + 1}. </>}
-            Meta del día: {DAILY_GOAL} respuestas.
+            Meta del día: {DAILY_GOAL} puntos. Suma 1 cada respuesta y 1 cada mano que jugás en la Mesa de práctica (hasta{" "}
+            {TABLE_GOAL_MAX} por día; no suben el nivel).
             {progress && (
               <span className="mt-1 block">
                 Dificultad de los ejercicios: <b>{DIFFICULTY_NAMES[difficultyForLevel(lvl.level)]}</b>
@@ -426,7 +431,7 @@ export function TrainerCard({
   const right = progress ? Object.values(progress.byDrill).reduce((a, t) => a + t.right, 0) : 0
   const lvl = levelFor(right)
   const streak = progress ? dayStreak(progress.days, getTodayLocalDate()) : 0
-  const today = progress?.today.total ?? 0
+  const today = progress ? goalPoints(progress) : 0
 
   return (
     <>

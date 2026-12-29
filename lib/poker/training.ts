@@ -212,10 +212,7 @@ export function summarizeDaily(drills: readonly DrillId[], answers: readonly boo
   return { score, total, weakest, title }
 }
 
-// ── Gamificación: nivel y meta del día ─────────────────────────────────────
-
-/** Respuestas por día que completan la meta (el anillo de "Hoy"). */
-export const DAILY_GOAL = 20
+// ── Gamificación: nivel (la meta del día, en daily-goal.ts) ─────────────────────────────────────
 
 /** Aciertos acumulados para llegar a cada nivel (nivel 1 = 0). Después, +300 por nivel. */
 const LEVEL_AT = [0, 20, 50, 100, 175, 275, 400, 550, 750, 1000]

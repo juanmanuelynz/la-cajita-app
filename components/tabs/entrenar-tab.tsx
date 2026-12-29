@@ -6,6 +6,7 @@ import { getTodayLocalDate } from "@/lib/formatters"
 import { enqueue, flushPending } from "@/lib/offline"
 import { sendPending } from "@/lib/offline-send"
 import type { Player } from "@/lib/types"
+import { DAILY_GOAL, goalPoints } from "@/lib/poker/daily-goal"
 import { isGameFree, isHidden, isMastered, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
 import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
 import { TrainingContext } from "@/components/training/drill-shell"
@@ -354,12 +355,15 @@ export function EntrenarTab({
     },
     [playerId, flush],
   )
-  // Cada mano de la Mesa de práctica también (para "Qué jugador sos").
+  // Cada mano de la Mesa de práctica también (para "Qué jugador sos" y la meta del día).
   const onHand = useCallback(
     (place: HandPlace, stats: HandStats) => {
       if (!playerId) return
       const input = { id: crypto.randomUUID(), playerId, ...place, ...stats, localDate: getTodayLocalDate() }
-      db.recordPracticeHand(input).then(flush, () => enqueue({ kind: "mesa", input }))
+      db.recordPracticeHand(input).then(() => {
+        setVersion((n) => n + 1)
+        flush()
+      }, () => enqueue({ kind: "mesa", input }))
     },
     [playerId, flush],
   )
@@ -448,7 +452,9 @@ export function EntrenarTab({
                   <ChevronLeft className="h-4 w-4" />
                   Volver
                 </Button>
-                <div className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">Mesa de práctica</div>
+                <div className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
+                  {progress ? `Meta de hoy: ${goalPoints(progress)}/${DAILY_GOAL}` : "Mesa de práctica"}
+                </div>
               </div>
               <BotTable heroName={heroName} difficulty={difficulty} level={playerLevel} suggested={rival} onHand={onHand} />
             </div>
