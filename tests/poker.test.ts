@@ -834,7 +834,7 @@ describe("Entrenar ahora", () => {
     const { seededRng } = await import("../lib/poker/cards")
     expect(MENU_DRILLS).toEqual(["usable", "whoWins", "outs", "potOdds", "compare", "preflop", "luz"])
     for (let seed = 1; seed <= 5; seed++) {
-      const qs = quickSession(seededRng(seed))
+      const qs = quickSession(seed % 2 ? "torneo" : "cajita", seededRng(seed))
       expect(qs).toHaveLength(10)
       qs.forEach((q, i) => {
         expect(HIDDEN_DRILLS).not.toContain(q.drill)

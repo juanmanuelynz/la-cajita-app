@@ -11,6 +11,7 @@ import { withDifficulty, type Difficulty } from "./difficulty"
 import { POSITIONS_BY_TABLE } from "./preflop"
 
 import { DRILL_IDS, HIDDEN_DRILLS, type DrillId } from "./drill-ids"
+import { HOLDEM_LONG, MODES, pickVariant, type PokerMode } from "./modes"
 export { DRILL_IDS, GAME_FREE_DRILLS, HIDDEN_DRILLS, isGameFree, isHidden, type DrillId } from "./drill-ids"
 
 export const DRILL_NAMES: Record<DrillId, string> = {
@@ -414,24 +415,21 @@ export function practiceSession(
   })
 }
 
-/** Los ejercicios que se ven en el menú (los que entran en "Entrenar ahora"). */
+/** Los ejercicios que se ven en el menú, entre La Cajita y Torneo (ver modes.ts). */
 export const MENU_DRILLS: readonly DrillId[] = DRILL_IDS.filter((d) => !HIDDEN_DRILLS.includes(d))
 
 /**
- * "Entrenar ahora": 10 preguntas al azar de los ejercicios del menú, con juego
- * y mazo mezclados como en el desafío (sin repetir ejercicio dos veces
- * seguidas). Usa tu dificultad, como cualquier ejercicio. Posiciones sale
+ * "Entrenar ahora": 10 preguntas al azar de los ejercicios y juegos del modo
+ * (La Cajita o Torneo), mezclados y sin repetir ejercicio dos veces seguidas. Usa tu dificultad, como cualquier ejercicio. Posiciones sale
  * siempre en Hold'em Long, el único con rangos publicados.
  */
-export function quickSession(rng: () => number = Math.random, difficulty: Difficulty = "media"): DailyQuestion[] {
-  const games = ["holdem", "omaha", "manhattan"] as const
+export function quickSession(mode: PokerMode, rng: () => number = Math.random, difficulty: Difficulty = "media"): DailyQuestion[] {
   const out: DailyQuestion[] = []
   let prev: DrillId | null = null
   for (let i = 0; i < DAILY_LENGTH; i++) {
-    const pool = MENU_DRILLS.filter((d) => d !== prev)
+    const pool = MODES[mode].drills.filter((d) => d !== prev)
     const drill = pool[Math.floor(rng() * pool.length)]
-    const mixed: Variant = { game: games[Math.floor(rng() * games.length)], deck: rng() < 0.5 ? "long" : "short" }
-    const variant: Variant = drill === "preflop" ? { game: "holdem", deck: "long" } : mixed
+    const variant = drill === "preflop" ? HOLDEM_LONG : pickVariant(mode, undefined, rng)
     const make = withDifficulty(drill, practiceMaker(drill, variant), difficulty)
     out.push({ drill, variant, data: make(variant, rng) } as DailyQuestion)
     prev = drill

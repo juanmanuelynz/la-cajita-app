@@ -96,8 +96,8 @@ cuando las ciegas te comen.
 
 Pedido en la noche de poker del 28/12: entrar a un torneo avanzado eligiendo
 cuántos quedan, la velocidad y las fichas del promedio, del primero, del último
-y las tuyas. Está en Entrenar → "Últimos 20 de un torneo" y en Mesa de práctica
-→ Torneo → Últimos 20 (`lib/poker/field.ts`, tests en `tests/field.test.ts`).
+y las tuyas. Está en Entrenar → Torneo → Últimos 20
+ (`lib/poker/field.ts`, tests en `tests/field.test.ts`).
 
 - **Las otras mesas se juegan de verdad**, con el mismo motor y los mismos bots:
   una mano por cada mano tuya. Nada de "cae uno cada tantas manos" inventado.
@@ -396,6 +396,22 @@ En este orden. Cada paso se puede probar solo antes de seguir.
 
    No se midió en Manhattan, Omaha Long, Hold'em Short, con ciegas ni en los
    otros niveles. En la mesa online los bots siguen sin estilo.
+
+## La Cajita y Torneo por separado (30/12/2026)
+
+Pedido del grupo: elegir tantas cosas confundía. Entrenar se parte en dos modos
+(`lib/poker/modes.ts`) y cada uno tiene su mesa, con dos o tres decisiones a la
+vista y el resto en "Más opciones":
+
+- **Mesa de La Cajita:** siempre con luz. De fábrica rotan los seis juegos (una
+  vuelta de mesa cada uno, sin repetir el juego dos vueltas seguidas), o se fija
+  juego o mazo. Ya no se arma una mesa por plata con ciegas (una que haya quedado
+  abierta se puede seguir; el motor lo sigue soportando).
+- **Mesa final y Últimos 20:** siempre torneo, un solo juego: Hold'em u Omaha, en
+  Long o Short. Sin Manhattan ni rotación.
+- Cada modo guarda su mesa, así que puede haber una de La Cajita y un torneo
+  abiertos a la vez (`mesa` y `mesa-torneo`; un torneo guardado de antes se
+  muda solo).
 
 ## Riesgos
 

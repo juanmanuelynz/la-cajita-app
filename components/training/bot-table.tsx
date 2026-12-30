@@ -7,7 +7,7 @@
 // jugaste (`onHand`), para "Qué jugador sos" (lib/poker/player-type.ts).
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { Bot, Crown, Minus, Plus } from "lucide-react"
+import { Bot, ChevronDown, Crown, Minus, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -61,9 +61,10 @@ import {
   type TableConfig,
   type TableState,
 } from "@/lib/poker/table"
-import { GAMES, GAME_IDS, type GameId, type Variant } from "@/lib/poker/variants"
-import type { DeckType } from "@/lib/poker/cards"
+import { GAMES, type Variant } from "@/lib/poker/variants"
+import { MIXED, MODES, modeVariants, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
 import { CardRow, deckClass } from "./playing-card"
+import { VariantFilterPicker } from "./game-picker"
 import { PotPill, RingTable, type RingSeat } from "./table-view"
 import { pesos } from "./drill-shell"
 import {
@@ -73,7 +74,6 @@ import {
   levelIndex,
   newTournament,
   scenarioStacks,
-  SCENARIO_NAMES,
   structureById,
   tournamentOver,
   untilNextLevel,
@@ -85,8 +85,9 @@ import {
   type TournamentState,
 } from "@/lib/poker/tournament"
 
-const STORAGE_KEY = "la-cajita:bots:mesa"
-/** El torneo de la mesa guardada (niveles y puestos), o nada si es mesa de la casa. */
+/** La mesa guardada de cada modo: se puede tener una de La Cajita y un torneo abiertos a la vez. */
+const TABLE_KEYS: Record<PokerMode, string> = { cajita: "la-cajita:bots:mesa", torneo: "la-cajita:bots:mesa-torneo" }
+/** El torneo guardado (niveles y puestos). */
 const TOUR_KEY = "la-cajita:bots:torneo"
 /** Las otras mesas, si es un torneo de "últimos 20" (lib/poker/field.ts). */
 const FIELD_KEY = "la-cajita:bots:campo"
@@ -97,29 +98,22 @@ interface Thought {
   decision: BotDecision
 }
 const STREET_NAMES: Record<BettingStreet, string> = { preflop: "Preflop", flop: "Flop", turn: "Turn", river: "River" }
-const SETUP_KEY = "la-cajita:bots:armado"
+const SETUP_KEYS: Record<PokerMode, string> = { cajita: "la-cajita:bots:armado-cajita", torneo: "la-cajita:bots:armado-torneo" }
 /** Lo que Nano viene aprendiendo de cómo jugás en la mesa guardada. */
-const READS_KEY = "la-cajita:bots:lectura"
+const READS_KEYS: Record<PokerMode, string> = { cajita: "la-cajita:bots:lectura", torneo: "la-cajita:bots:lectura-torneo" }
 /** Nivel de Entrenar desde el que se puede desafiar a Nano (Leyenda). */
 export const NANO_UNLOCK_LEVEL = 9
 const HERO = 0
 /** Pausa entre jugadas de los bots, para poder seguirlas. */
 const BOT_DELAY_MS = 900
 
-type Mode = "fijo" | "rota"
-
+/** Lo que se elige al armar. La Cajita usa cajita y luz; Torneo, lo que empieza con `t` y `f`. */
 interface Setup {
-  /** Mesa de la casa (cajitas, ciegas o luz fijas) o torneo (ciegas que suben, sin recompra). */
-  kind: "cash" | "torneo"
-  mode: Mode
-  game: GameId
-  deck: DeckType
+  /** Juego y mazo: mezclados (van rotando) en La Cajita; en Torneo, siempre uno. */
+  filter: VariantFilter
   bots: number
-  structure: Structure
   cajita: number
   luz: number
-  small: number
-  big: number
   /** Qué tan fuertes juegan los bots: "auto" = según tu nivel de Entrenar. */
   botLevel: "auto" | Difficulty
   /** Personalidad de los bots: mezclados, todos de una, o null (sin estilo). */
@@ -138,8 +132,6 @@ interface Setup {
   tAvg: number
   /** Fichas de cada asiento (0 = vos): el escenario, editable. */
   tChips: number[]
-  /** Torneo con varias mesas ("quedan los últimos 20") en vez de una mesa final. */
-  tField: boolean
   /** Últimos 20: cuántos quedan, en qué nivel y las fichas de referencia. */
   f: FieldSetup
 }
@@ -180,41 +172,56 @@ function fixField(f: FieldSetup, patch: Partial<FieldSetup>): FieldSetup {
   return n
 }
 
-const DEFAULT_SETUP: Setup = {
-  kind: "cash",
-  mode: "fijo",
-  game: "holdem",
-  deck: "long",
-  bots: 4,
-  structure: "luz",
-  cajita: 2000,
-  luz: 100,
-  small: 100,
-  big: 200,
-  botLevel: "auto",
-  style: "mezcla",
-  nano: false,
-  tStructure: GG_PLO_HYPER.id,
-  // Nivel 1 con 10.000 fichas para todos: como arranca el torneo de verdad.
-  tLevel: 0,
-  tLevelBy: "hands",
-  tEveryHands: 6,
-  tEveryMinutes: GG_PLO_HYPER.minutesPerLevel,
-  tScenario: "parejos",
-  tAvg: GG_PLO_HYPER.startStack,
-  tChips: scenarioStacks("parejos", 5, GG_PLO_HYPER.startStack, CHIP_STEP),
-  tField: false,
-  f: fieldDefaults(GG_PLO_HYPER.id),
-}
-
-const variantsOf = (s: Setup): Variant[] =>
-  s.mode === "fijo" ? [{ game: s.game, deck: s.deck }] : GAME_IDS.map((game) => ({ game, deck: s.deck }))
+const variantsOf = (s: Setup, mode: PokerMode): Variant[] => modeVariants(mode, s.filter)
 
 /** Bots que entran en la mesa con ese armado (el juego más justo manda). */
-const maxBots = (s: Setup) => Math.min(...variantsOf(s).map((v) => maxSeats(v))) - 1
+const maxBots = (s: Setup, mode: PokerMode) => Math.min(...variantsOf(s, mode).map((v) => maxSeats(v))) - 1
 
 /** Lugares por mesa en "últimos 20". */
-const fieldCap = (s: Setup) => Math.min(s.f.seats, maxBots(s) + 1)
+const fieldCap = (s: Setup) => Math.min(s.f.seats, maxBots(s, "torneo") + 1)
+
+function defaultSetup(mode: PokerMode): Setup {
+  const s: Setup = {
+    filter: mode === "torneo" ? { game: "holdem", deck: "long" } : MIXED,
+    bots: 4,
+    cajita: 2000,
+    luz: 100,
+    botLevel: "auto",
+    style: "mezcla",
+    nano: false,
+    tStructure: GG_PLO_HYPER.id,
+    // Nivel 1 con 10.000 fichas para todos: como arranca el torneo de verdad.
+    tLevel: 0,
+    tLevelBy: "hands",
+    tEveryHands: 6,
+    tEveryMinutes: GG_PLO_HYPER.minutesPerLevel,
+    tScenario: "parejos",
+    tAvg: GG_PLO_HYPER.startStack,
+    tChips: [],
+    f: fieldDefaults(GG_PLO_HYPER.id),
+  }
+  // Mesa final completa por defecto (los que entren con este juego).
+  if (mode === "torneo") s.bots = maxBots(s, mode)
+  s.tChips = scenarioStacks(s.tScenario, s.bots + 1, s.tAvg, CHIP_STEP)
+  return s
+}
+
+/** El último armado de este modo en este dispositivo, o el de fábrica. */
+function loadSetup(mode: PokerMode): Setup {
+  const base = defaultSetup(mode)
+  const s = load<Setup>(SETUP_KEYS[mode])
+  if (!s) return base
+  const filter = validFilter(mode, s.filter)
+  const merged: Setup = {
+    ...base,
+    ...s,
+    filter: mode === "torneo" && (filter.game === "mix" || filter.deck === "mix") ? base.filter : filter,
+    f: { ...base.f, ...s.f },
+  }
+  merged.bots = Math.max(1, Math.min(merged.bots, maxBots(merged, mode)))
+  if (merged.tChips.length !== merged.bots + 1) merged.tChips = scenarioStacks(merged.tScenario, merged.bots + 1, merged.tAvg, CHIP_STEP)
+  return merged
+}
 
 /** Fichas de torneo: sin el signo de pesos. */
 export const fichas = (n: number) => n.toLocaleString("es-AR")
@@ -230,10 +237,29 @@ function load<T>(key: string): T | null {
     return null
   }
 }
-/** La mesa guardada en este dispositivo (sigue abierta hasta "Terminar mesa"), o null. */
-export function savedTableInfo(): { handsPlayed: number } | null {
-  const t = load<TableState>(STORAGE_KEY)
-  return t?.seats?.length ? { handsPlayed: t.handsPlayed ?? 0 } : null
+/** Hasta el 30/12/2026 había una sola mesa guardada: si era un torneo, pasa a su lugar. */
+function moveOldTournament() {
+  const t = load<TableState>(TABLE_KEYS.cajita)
+  if (t?.config?.unit !== "fichas") return
+  if (!load(TABLE_KEYS.torneo)) {
+    save(TABLE_KEYS.torneo, t)
+    save(READS_KEYS.torneo, load(READS_KEYS.cajita))
+  }
+  save(TABLE_KEYS.cajita, null)
+  save(READS_KEYS.cajita, null)
+}
+
+export interface SavedTable {
+  handsPlayed: number
+  /** Es un torneo de varias mesas ("últimos 20"). */
+  field: boolean
+}
+
+/** La mesa guardada de ese modo en este dispositivo (sigue abierta hasta "Terminar mesa"), o null. */
+export function savedTableInfo(mode: PokerMode): SavedTable | null {
+  moveOldTournament()
+  const t = load<TableState>(TABLE_KEYS[mode])
+  return t?.seats?.length ? { handsPlayed: t.handsPlayed ?? 0, field: mode === "torneo" && !!load(FIELD_KEY) } : null
 }
 
 function save(key: string, value: unknown) {
@@ -476,13 +502,41 @@ const bluffMixAt = (t: TableState) => (seat: number) => {
   return style ? STYLE_INFO[style].bluffMix : undefined
 }
 
+/** Botones para elegir una de pocas opciones (los que se ven siempre). */
+function Pills({ options }: { options: { label: string; on: boolean; onPick: () => void }[] }) {
+  return (
+    <div className="flex gap-1.5">
+      {options.map((o) => (
+        <button
+          key={o.label}
+          type="button"
+          aria-pressed={o.on}
+          onClick={o.onPick}
+          className={cn(
+            "flex-1 whitespace-nowrap rounded-full border px-2 py-2 text-sm",
+            o.on ? "border-primary bg-primary/15 font-semibold text-primary" : "text-muted-foreground",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Armar la mesa: dos o tres decisiones y a jugar; el resto, en "Más opciones". */
 function SetupScreen({
+  mode,
+  field,
   initial,
   onStart,
   playerDifficulty,
   nanoUnlocked,
   suggested,
 }: {
+  mode: PokerMode
+  /** Torneo de varias mesas ("Últimos 20"). */
+  field: boolean
   initial: Setup
   onStart: (s: Setup) => void
   playerDifficulty: Difficulty
@@ -491,6 +545,7 @@ function SetupScreen({
   suggested: BotStyle | null
 }) {
   const [s, setS] = useState<Setup>(initial)
+  const [more, setMore] = useState(false)
   const set = (patch: Partial<Setup>) =>
     setS((prev) => {
       const next = { ...prev, ...patch }
@@ -502,89 +557,187 @@ function SetupScreen({
         next.f = { ...fieldDefaults(st.id, prev.f.left), seats: prev.f.seats }
       }
       next.tLevel = Math.min(next.tLevel, structureById(next.tStructure).levels.length - 1)
-      // Torneo: mesa final completa por defecto (los que entren con este juego).
-      if (patch.kind === "torneo" && prev.kind !== "torneo") next.bots = maxBots(next)
-      next.bots = Math.max(1, Math.min(next.bots, maxBots(next)))
-      if (next.big < next.small) next.big = next.small
+      // Otro juego en un torneo: si la mesa estaba completa, sigue completa.
+      if (patch.filter && mode === "torneo" && prev.bots === maxBots(prev, mode)) next.bots = maxBots(next, mode)
+      next.bots = Math.max(1, Math.min(next.bots, maxBots(next, mode)))
       // Cambió el escenario, el promedio o cuántos son: se vuelven a armar las fichas.
       if (patch.tScenario !== undefined || patch.tAvg !== undefined || next.tChips.length !== next.bots + 1) {
         next.tChips = scenarioStacks(next.tScenario, next.bots + 1, next.tAvg, CHIP_STEP)
       }
       return next
     })
-  const limit = maxBots(s)
+  const limit = maxBots(s, mode)
 
-  const tour = s.kind === "torneo"
-  const field = tour && s.tField
+  const tour = mode === "torneo"
   const setF = (patch: Partial<FieldSetup>) => set({ f: fixField(s.f, patch) })
   const fieldChips = field ? fieldStacks(s.f, CHIP_STEP) : null
   const fieldError = fieldChips && "error" in fieldChips ? fieldChips.error : null
   const tStruct = structureById(s.tStructure)
   const levelNow = field ? s.f.level : s.tLevel
   const tLevel = tStruct.levels[levelNow]
+  const variants = variantsOf(s, mode)
+  const own = field ? s.f.own : s.tChips[HERO]
+
+  const botsStepper = (
+    <>
+      <Stepper label="Bots" value={s.bots} step={1} min={1} max={limit} money={false} onChange={(bots) => set({ bots })} />
+      {s.bots === limit && (
+        <p className="px-1 text-xs text-muted-foreground">
+          Es el máximo {variants.length > 1 ? "con estos juegos" : "con este juego"} (no dan las cartas para más).
+        </p>
+      )}
+    </>
+  )
 
   return (
     <div className="space-y-5">
-      <Field title="Tipo de mesa">
+      <div>
+        <h2 className="text-xl font-black leading-tight">{!tour ? "Mesa de La Cajita" : field ? `Últimos ${s.f.left}` : "Mesa final"}</h2>
+        <p className="text-sm text-muted-foreground">
+          {!tour
+            ? `Con luz. ${variants.length > 1 ? "El juego cambia en cada vuelta de la mesa." : `Siempre ${variantLabel(variants[0])}.`} Si te quedás sin fichas, pedís otra cajita.`
+            : field
+              ? "Entrás con el torneo avanzado. Las otras mesas juegan a la par: van cayendo jugadores hasta la mesa final."
+              : "Las ciegas suben y no hay recompra: el que se queda sin fichas queda afuera."}
+        </p>
+      </div>
+
+      {tour ? (
+        <>
+          <Field title="Juego">
+            <Pills
+              options={MODES.torneo.games.map((game) => ({
+                label: GAMES[game].name,
+                on: s.filter.game === game,
+                onPick: () => set({ filter: { ...s.filter, game } }),
+              }))}
+            />
+            <Pills
+              options={(["long", "short"] as const).map((deck) => ({
+                label: deck === "long" ? "Long · 52 cartas" : "Short · sin 2 a 5",
+                on: s.filter.deck === deck,
+                onPick: () => set({ filter: { ...s.filter, deck } }),
+              }))}
+            />
+          </Field>
+          <Field title="Con cuántas fichas arrancás">
+            {field ? (
+              <Pills
+                options={(
+                  [
+                    ["last", "Último"],
+                    ["average", "Promedio"],
+                    ["first", "Primero"],
+                  ] as const
+                ).map(([k, label]) => ({ label, on: s.f.own === s.f[k], onPick: () => setF({ own: s.f[k] }) }))}
+              />
+            ) : (
+              <Pills
+                options={(
+                  [
+                    ["corto", "Pocas"],
+                    ["parejos", "Parejos"],
+                    ["vosLider", "Muchas"],
+                  ] as const
+                ).map(([k, label]) => ({ label, on: s.tScenario === k, onPick: () => set({ tScenario: k }) }))}
+              />
+            )}
+            <p className="px-1 text-xs text-muted-foreground">
+              Vos: {fichas(own)} fichas ({inBB(own, tLevel.big)}). Ciegas {fichas(tLevel.small)}/{fichas(tLevel.big)}.
+            </p>
+          </Field>
+        </>
+      ) : (
+        <Field title="Mesa">{botsStepper}</Field>
+      )}
+
+      <Field title="Rivales">
         <Choice
-          value={s.kind}
-          onChange={(kind) => set({ kind })}
+          value={s.botLevel}
+          onChange={(botLevel) => set({ botLevel })}
           options={[
-            { id: "cash", label: "Mesa de la casa" },
-            { id: "torneo", label: "Torneo" },
+            { id: "auto", label: "Tu nivel" },
+            { id: "facil", label: DIFFICULTY_NAMES.facil },
+            { id: "media", label: DIFFICULTY_NAMES.media },
+            { id: "dificil", label: DIFFICULTY_NAMES.dificil },
           ]}
         />
         <p className="px-1 text-xs text-muted-foreground">
-          {tour
-            ? "Las ciegas suben, no hay recompra y el que se queda sin fichas queda afuera."
-            : "Con cajitas: si te quedás sin fichas pedís otra. Las ciegas o la luz no cambian."}
+          {s.botLevel === "auto" && <>Según tu nivel en Entrenar: <b className="text-foreground">{DIFFICULTY_NAMES[playerDifficulty]}</b>. </>}
+          {LEVEL_HINTS[s.botLevel === "auto" ? playerDifficulty : s.botLevel]}
         </p>
-        {tour && (
-          <>
-            <Choice
-              value={s.tField ? "varias" : "final"}
-              onChange={(v) => set({ tField: v === "varias" })}
-              options={[
-                { id: "final", label: "Mesa final" },
-                { id: "varias", label: `Últimos ${s.f.left}` },
-              ]}
-            />
-            <p className="px-1 text-xs text-muted-foreground">
-              {field
-                ? "Entrás con el torneo avanzado. Las otras mesas juegan a la par: van cayendo jugadores hasta la mesa final."
-                : "Una sola mesa, hasta que quede uno."}
-            </p>
-          </>
+        {s.style && s.style !== "mezcla" && (
+          <p className="px-1 text-xs font-semibold text-primary">
+            Todos con el estilo de {STYLE_INFO[s.style].name.toLowerCase()}
+            {s.style === suggested ? ", el que más te sirve practicar" : ""}.
+          </p>
+        )}
+        {/* Nano no se anuncia: aparece de sorpresa al llegar al nivel NANO_UNLOCK_LEVEL. */}
+        {nanoUnlocked && (
+          <button
+            type="button"
+            onClick={() => set({ nano: !s.nano })}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm transition-colors",
+              s.nano ? "border-amber-400/70 bg-amber-400/10" : "border-border",
+            )}
+            aria-pressed={s.nano}
+          >
+            <Crown className={cn("h-5 w-5 shrink-0", s.nano ? "text-amber-400" : "text-muted-foreground")} />
+            <span className="flex-1">
+              <b>Desafiar a {NANO_NAME}</b>
+              <span className="block text-xs text-muted-foreground">
+                El final boss: juega como Difícil y además te estudia durante la mesa (si te vas mucho, te bluffea; si pagás todo, no).
+              </span>
+            </span>
+            <span className={cn("text-xs font-semibold", s.nano ? "text-amber-400" : "text-muted-foreground")}>{s.nano ? "Sí" : "No"}</span>
+          </button>
         )}
       </Field>
 
-      <Field title="Juego">
-        <Choice
-          value={s.mode}
-          onChange={(mode) => set({ mode })}
-          options={[
-            { id: "fijo", label: "Fijo" },
-            { id: "rota", label: "Se rota" },
-          ]}
-        />
-        {s.mode === "fijo" ? (
-          <Choice value={s.game} onChange={(game) => set({ game })} options={GAME_IDS.map((id) => ({ id, label: GAMES[id].name }))} />
-        ) : (
-          <p className="px-1 text-xs text-muted-foreground">Una vuelta de cada uno: Hold&apos;em, Omaha y Manhattan.</p>
-        )}
-        <Choice
-          value={s.deck}
-          onChange={(deck) => set({ deck })}
-          options={[
-            { id: "long", label: "Long (52)" },
-            { id: "short", label: "Short (36)" },
-          ]}
-        />
-      </Field>
+      {fieldError && (
+        <p className="px-1 text-xs font-semibold text-destructive" role="alert">
+          {fieldError}
+        </p>
+      )}
+      <Button className="h-12 w-full text-base font-bold" disabled={!!fieldError} onClick={() => onStart(s)}>
+        {tour ? "Arrancar el torneo" : "Sentarse a jugar"}
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">
+        Es de práctica: no se anota como partida. {tour ? "Tus errores cuentan" : "Cuenta"} para ver qué jugador sos.
+      </p>
 
-      <Field title="Mesa">
-        {field ? (
-          <>
+      <Button variant="ghost" className="w-full gap-1 text-muted-foreground" aria-expanded={more} onClick={() => setMore((v) => !v)}>
+        {more ? "Menos opciones" : tour ? "Más opciones: ciegas, fichas, bots" : "Más opciones: juego, luz, cajita, bots"}
+        <ChevronDown className={cn("h-4 w-4 transition-transform", more && "rotate-180")} />
+      </Button>
+
+      {more && (
+        <div className="space-y-5">
+          {!tour && (
+            <>
+              <Field title="Juegos">
+                <VariantFilterPicker games={MODES.cajita.games} value={s.filter} onChange={(filter) => set({ filter })} />
+              </Field>
+              <Field title="Fichas">
+                <Stepper
+                  label="Cajita"
+                  value={s.cajita}
+                  step={500}
+                  min={1000}
+                  max={50000}
+                  onChange={(cajita) => set({ cajita, luz: Math.min(s.luz, Math.floor(cajita / 400) * 100) })}
+                />
+                <Stepper label="Luz" value={s.luz} step={100} min={100} max={s.cajita / 4} onChange={(luz) => set({ luz })} />
+              </Field>
+            </>
+          )}
+
+          {tour && (
+            <>
+              <Field title="Mesa">
+                {field ? (
+                  <>
             <Stepper label="Quedan" value={s.f.left} step={1} min={FIELD_MIN} max={FIELD_MAX} money={false} onChange={(left) => setF({ left })} />
             <Choice
               value={s.f.seats}
@@ -597,20 +750,12 @@ function SetupScreen({
             <p className="px-1 text-xs text-muted-foreground">
               Vos y {s.f.left - 1} bots en {Math.ceil(s.f.left / fieldCap(s))} mesas. La mesa final empieza cuando quedan {fieldCap(s)}.
             </p>
-          </>
-        ) : (
-          <>
-        <Stepper label="Bots" value={s.bots} step={1} min={1} max={limit} money={false} onChange={(bots) => set({ bots })} />
-        <p className="px-1 text-xs text-muted-foreground">
-          Hasta {limit} con este juego (no dan las cartas para más).
-        </p>
-          </>
-        )}
-        {!tour && <Stepper label="Cajita" value={s.cajita} step={500} min={1000} max={50000} onChange={(cajita) => set({ cajita })} />}
-      </Field>
+                  </>
+                ) : (
+                  botsStepper
+                )}
+              </Field>
 
-      {tour && (
-        <>
           <Field title="Ciegas">
             <Choice
               value={s.tStructure}
@@ -651,9 +796,9 @@ function SetupScreen({
             </p>
           </Field>
 
-          {field ? (
-            <Field title="Fichas al arrancar">
-              <div className="space-y-1.5 rounded-xl border p-3">
+              {field ? (
+                <Field title="Fichas al arrancar">
+                  <div className="space-y-1.5 rounded-xl border p-3">
                 {(
                   [
                     ["first", "El primero"],
@@ -675,57 +820,19 @@ function SetupScreen({
                     <p className="text-right text-[11px] text-muted-foreground">{inBB(s.f[k], tLevel.big)}</p>
                   </div>
                 ))}
-                <div className="flex gap-1.5">
-                  {(
-                    [
-                      ["last", "Último"],
-                      ["average", "En el promedio"],
-                      ["first", "Primero"],
-                    ] as const
-                  ).map(([k, label]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      aria-pressed={s.f.own === s.f[k]}
-                      onClick={() => setF({ own: s.f[k] })}
-                      className={cn(
-                        "flex-1 whitespace-nowrap rounded-full border px-2 py-1.5 text-xs",
-                        s.f.own === s.f[k] ? "border-primary bg-primary/15 font-semibold text-primary" : "text-muted-foreground",
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {fieldError ? (
-                <p className="px-1 text-xs font-semibold text-destructive" role="alert">
-                  {fieldError}
-                </p>
+                  </div>
+                  <p className="px-1 text-xs text-muted-foreground">
+                    Los demás quedan escalonados entre el último y el primero, para que el promedio dé justo. Estos números son un punto de
+                    partida nuestro: poné los del torneo que quieras practicar.
+                  </p>
+                </Field>
               ) : (
-                <p className="px-1 text-xs text-muted-foreground">
-                  Los demás quedan escalonados entre el último y el primero, para que el promedio dé justo. Estos números son un punto de partida
-                  nuestro: poné los del torneo que quieras practicar.
-                </p>
-              )}
-            </Field>
-          ) : (
-          <Field title="Fichas al arrancar">
-            <div className="grid grid-cols-2 gap-1.5">
-              {(Object.keys(SCENARIO_NAMES) as StackScenario[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => set({ tScenario: k })}
-                  className={cn(
-                    "rounded-full border px-2 py-1.5 text-sm",
-                    s.tScenario === k ? "border-primary bg-primary/15 font-semibold text-primary" : "text-muted-foreground",
-                  )}
-                >
-                  {SCENARIO_NAMES[k]}
-                </button>
-              ))}
-            </div>
+                <Field title="Fichas al arrancar">
+                  <Pills
+                    options={[
+                      { label: "Un bot con muchas más que el resto", on: s.tScenario === "lider", onPick: () => set({ tScenario: "lider" }) },
+                    ]}
+                  />
             <Stepper label="Promedio" value={s.tAvg} step={chipStep(s.tAvg)} min={CHIP_STEP} max={5_000_000} format={fichas} onChange={(tAvg) => set({ tAvg })} />
             <div className="space-y-1.5 rounded-xl border p-3">
               {s.tChips.map((chips, i) => (
@@ -743,85 +850,27 @@ function SetupScreen({
                 </div>
               ))}
             </div>
-            <p className="px-1 text-xs text-muted-foreground">
-              Los escenarios son puntos de partida nuestros: cambiá las fichas de quien quieras.
-            </p>
-          </Field>
+                  <p className="px-1 text-xs text-muted-foreground">Son puntos de partida nuestros: cambiá las fichas de quien quieras.</p>
+                </Field>
+              )}
+            </>
           )}
-        </>
+
+          <Field title="Cómo son los bots">
+            <StylePicker value={s.style} onChange={(style) => set({ style })} suggested={suggested} />
+          </Field>
+          <BotsNote
+            structure={tour ? "ciegas" : "luz"}
+            variants={variants}
+            players={field ? Math.floor(s.f.left / Math.ceil(s.f.left / fieldCap(s))) : s.bots + 1}
+          />
+          {tour && (
+            <p className="px-1 text-xs text-muted-foreground">
+              Los bots no juegan distinto por estar en un torneo: no aflojan cerca de los premios ni saben cuánto paga cada puesto.
+            </p>
+          )}
+        </div>
       )}
-
-      <Field title="Rivales">
-        <Choice
-          value={s.botLevel}
-          onChange={(botLevel) => set({ botLevel })}
-          options={[
-            { id: "auto", label: "Tu nivel" },
-            { id: "facil", label: DIFFICULTY_NAMES.facil },
-            { id: "media", label: DIFFICULTY_NAMES.media },
-            { id: "dificil", label: DIFFICULTY_NAMES.dificil },
-          ]}
-        />
-        <p className="px-1 text-xs text-muted-foreground">
-          {s.botLevel === "auto" && <>Según tu nivel en Entrenar: <b className="text-foreground">{DIFFICULTY_NAMES[playerDifficulty]}</b>. </>}
-          {LEVEL_HINTS[s.botLevel === "auto" ? playerDifficulty : s.botLevel]}
-        </p>
-        <StylePicker value={s.style} onChange={(style) => set({ style })} suggested={suggested} />
-        {/* Nano no se anuncia: aparece de sorpresa al llegar al nivel NANO_UNLOCK_LEVEL. */}
-        {nanoUnlocked && (
-          <button
-            type="button"
-            onClick={() => set({ nano: !s.nano })}
-            className={cn(
-              "flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm transition-colors",
-              s.nano ? "border-amber-400/70 bg-amber-400/10" : "border-border",
-            )}
-            aria-pressed={s.nano}
-          >
-            <Crown className={cn("h-5 w-5 shrink-0", s.nano ? "text-amber-400" : "text-muted-foreground")} />
-            <span className="flex-1">
-              <b>Desafiar a {NANO_NAME}</b>
-              <span className="block text-xs text-muted-foreground">
-                El final boss: juega como Difícil y además te estudia durante la mesa (si te vas mucho, te bluffea; si pagás todo, no).
-              </span>
-            </span>
-            <span className={cn("text-xs font-semibold", s.nano ? "text-amber-400" : "text-muted-foreground")}>{s.nano ? "Sí" : "No"}</span>
-          </button>
-        )}
-      </Field>
-
-      {!tour && (
-      <Field title="Para entrar a la mano">
-        <Choice
-          value={s.structure}
-          onChange={(structure) => set({ structure })}
-          options={[
-            { id: "luz", label: "Con luz" },
-            { id: "ciegas", label: "Con ciegas" },
-          ]}
-        />
-        {s.structure === "luz" ? (
-          <Stepper label="Luz" value={s.luz} step={100} min={100} max={s.cajita / 4} onChange={(luz) => set({ luz })} />
-        ) : (
-          <>
-            <Stepper label="Ciega chica" value={s.small} step={100} min={100} max={s.cajita / 4} onChange={(small) => set({ small })} />
-            <Stepper label="Ciega grande" value={s.big} step={100} min={s.small} max={s.cajita / 2} onChange={(big) => set({ big })} />
-          </>
-        )}
-      </Field>
-      )}
-
-      <BotsNote structure={tour ? "ciegas" : s.structure} variants={variantsOf(s)} players={field ? Math.floor(s.f.left / Math.ceil(s.f.left / fieldCap(s))) : s.bots + 1} />
-      {tour && (
-        <p className="px-1 text-xs text-muted-foreground">
-          Los bots no juegan distinto por estar en un torneo: no aflojan cerca de los premios ni saben cuánto paga cada puesto.
-        </p>
-      )}
-
-      <Button className="h-12 w-full text-base font-bold" disabled={!!fieldError} onClick={() => onStart(s)}>
-        {tour ? "Arrancar el torneo" : "Sentarse a jugar"}
-      </Button>
-      <p className="text-center text-xs text-muted-foreground">Es de práctica: no se anota como partida. Cuenta para ver qué jugador sos.</p>
     </div>
   )
 }
@@ -1255,8 +1304,9 @@ function tableLevelLabel(t: TableState): string {
   return levels.includes("nano") ? (base ? `${base} + ${NANO_NAME}` : NANO_NAME) : base
 }
 
-/** Pantalla completa de "Mesa de práctica". */
+/** Pantalla completa de la mesa contra bots: la de La Cajita o la de Torneo. */
 export function BotTable({
+  mode,
   heroName = "Vos",
   difficulty = "media",
   level = null,
@@ -1264,6 +1314,8 @@ export function BotTable({
   lastTwenty = false,
   onHand,
 }: {
+  /** La Cajita (con luz) o Torneo (ciegas que suben). */
+  mode: PokerMode
   heroName?: string
   /** Dificultad de Entrenar según tu nivel (la de los bots por defecto). */
   difficulty?: Difficulty
@@ -1271,7 +1323,7 @@ export function BotTable({
   level?: number | null
   /** Estilo que entrena tu falla: la mesa nueva arranca con ese. */
   suggested?: BotStyle | null
-  /** Entró por "Últimos 20": el armado arranca en ese torneo. */
+  /** Torneo: "Últimos 20" (varias mesas) en vez de la mesa final. */
   lastTwenty?: boolean
   /** Al terminar cada mano: dónde fue y cómo la jugaste. */
   onHand?: (place: HandPlace, stats: HandStats) => void
@@ -1282,7 +1334,7 @@ export function BotTable({
   const [tour, setTour] = useState<TournamentState | null>(null)
   /** Las otras mesas del torneo (null: hay una sola). */
   const [field, setField] = useState<FieldState | null>(null)
-  const [setup, setSetup] = useState<Setup>(DEFAULT_SETUP)
+  const [setup, setSetup] = useState<Setup>(() => defaultSetup(mode))
   const [ended, setEnded] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -1302,36 +1354,32 @@ export function BotTable({
 
   // Retomar la mesa guardada (en useEffect: el reparto es al azar y no puede salir en el servidor).
   useEffect(() => {
-    const saved = load<TableState>(STORAGE_KEY)
+    moveOldTournament()
+    const saved = load<TableState>(TABLE_KEYS[mode])
     if (saved?.hand) setTable(saved)
     // Una mano que ya había terminado antes de cerrar no se cuenta de nuevo.
     if (saved?.hand?.result) countedHand.current = saved.hand.number
-    if (saved?.hand) setTour(load<TournamentState>(TOUR_KEY))
-    if (saved?.hand) setField(load<FieldState>(FIELD_KEY))
-    const s = load<Setup>(SETUP_KEY)
-    if (s) {
-      const merged = { ...DEFAULT_SETUP, ...s }
-      // Armados guardados de antes (fichas en BB) o con otra cantidad de bots: se rearman las fichas.
-      if (merged.tChips.length !== merged.bots + 1) merged.tChips = scenarioStacks(merged.tScenario, merged.bots + 1, merged.tAvg, CHIP_STEP)
-      merged.f = { ...DEFAULT_SETUP.f, ...merged.f }
-      setSetup(merged)
+    if (saved?.hand && mode === "torneo") {
+      setTour(load<TournamentState>(TOUR_KEY))
+      setField(load<FieldState>(FIELD_KEY))
     }
-    const r = load<PlayerReads>(READS_KEY)
+    setSetup(loadSetup(mode))
+    const r = load<PlayerReads>(READS_KEYS[mode])
     if (saved?.hand && r) setReads({ ...EMPTY_READS, ...r })
     setLoaded(true)
-  }, [])
+  }, [mode])
   useEffect(() => {
-    if (loaded) save(STORAGE_KEY, ended ? null : table)
-  }, [table, ended, loaded])
+    if (loaded) save(TABLE_KEYS[mode], ended ? null : table)
+  }, [table, ended, loaded, mode])
   useEffect(() => {
-    if (loaded) save(READS_KEY, ended ? null : reads)
-  }, [reads, ended, loaded])
+    if (loaded) save(READS_KEYS[mode], ended ? null : reads)
+  }, [reads, ended, loaded, mode])
   useEffect(() => {
-    if (loaded) save(TOUR_KEY, ended ? null : tour)
-  }, [tour, ended, loaded])
+    if (loaded && mode === "torneo") save(TOUR_KEY, ended ? null : tour)
+  }, [tour, ended, loaded, mode])
   useEffect(() => {
-    if (loaded) save(FIELD_KEY, ended ? null : field)
-  }, [field, ended, loaded])
+    if (loaded && mode === "torneo") save(FIELD_KEY, ended ? null : field)
+  }, [field, ended, loaded, mode])
   // Al terminar cada mano, sumar lo que hiciste (addHandToReads no cuenta dos veces la misma).
   const finished = table?.hand?.result ? table.hand : null
   useEffect(() => {
@@ -1391,19 +1439,18 @@ export function BotTable({
   }, [field, table, tour])
 
   const start = (s: Setup) => {
-    save(SETUP_KEY, s)
+    save(SETUP_KEYS[mode], s)
     setSetup(s)
     const config: TableConfig = {
       ...DEFAULT_CONFIG,
       cajita: s.cajita,
-      structure: s.structure,
+      structure: "luz",
       luz: s.luz,
-      blinds: { small: s.small, big: s.big },
-      variants: variantsOf(s),
+      variants: variantsOf(s, mode),
     }
     const botLevel = s.botLevel === "auto" ? difficulty : s.botLevel
     track("poker", "bot_table", s.nano && nanoUnlocked ? "nano" : botLevel)
-    const chips = s.kind === "torneo" && s.tField ? fieldStacks(s.f, CHIP_STEP) : null
+    const chips = mode === "torneo" && lastTwenty ? fieldStacks(s.f, CHIP_STEP) : null
     if (chips && "error" in chips) return
     const players = [{ id: "vos", name: heroName }, ...makeBots(botLevel, chips ? s.f.left - 1 : s.bots, s.nano && nanoUnlocked, Math.random, s.style)]
     setReads(EMPTY_READS)
@@ -1414,7 +1461,7 @@ export function BotTable({
     setReview(null)
     setShowReview(false)
     setField(null)
-    if (s.kind === "torneo") {
+    if (mode === "torneo") {
       const st = structureById(s.tStructure)
       const startLevel = chips ? s.f.level : s.tLevel
       const level = st.levels[startLevel]
@@ -1529,7 +1576,9 @@ export function BotTable({
   if (!table)
     return loaded ? (
       <SetupScreen
-        initial={{ ...setup, ...(suggested && { style: suggested }), ...(lastTwenty && { kind: "torneo" as const, tField: true }) }}
+        mode={mode}
+        field={lastTwenty}
+        initial={{ ...setup, ...(suggested && { style: suggested }) }}
         onStart={start} playerDifficulty={difficulty} nanoUnlocked={nanoUnlocked} suggested={suggested} />
     ) : null
   const newTable = () => {

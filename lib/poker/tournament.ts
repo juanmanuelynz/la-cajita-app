@@ -199,13 +199,6 @@ export const tournamentOver = (tour: TournamentState, hero: number) => hero in t
 
 export type StackScenario = "parejos" | "lider" | "corto" | "vosLider"
 
-export const SCENARIO_NAMES: Record<StackScenario, string> = {
-  parejos: "Parejos",
-  lider: "Un bot grande",
-  corto: "Vos corto",
-  vosLider: "Vos grande",
-}
-
 /**
  * Fichas de cada asiento (0 = vos) alrededor de un promedio, redondeadas a
  * `step`. Son puntos de partida para editar, no datos de un torneo real.

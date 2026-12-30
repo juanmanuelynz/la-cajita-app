@@ -313,7 +313,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
               </div>
             ))}
           </div>
-          <p>Cada una tiene su parte acá en Aprender: elegila arriba, en el menú.</p>
+          <p>Cada una tiene su parte acá en Aprender: elegí La Cajita o Torneo arriba de todo.</p>
         </>
       ),
     },
@@ -473,7 +473,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
             <b>más</b> manos, no menos.
           </Tip>
           <p>
-            Lo podés practicar en la Mesa de práctica (tipo de mesa: Torneo) y en «Últimos 20 de un torneo», en Ejercicios.
+            Lo podés practicar en Ejercicios: «Mesa final» y «Últimos 20».
           </p>
         </>
       ),
@@ -584,7 +584,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
           </p>
           <Tip>
             En los casinos el Hold&apos;em se juega casi siempre sin límite y el Omaha casi siempre con límite del pozo.
-            La Mesa de práctica juega los tres juegos sin límite.
+            Acá, las mesas contra bots juegan todo sin límite.
           </Tip>
         </>
       ),

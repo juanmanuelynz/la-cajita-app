@@ -68,7 +68,7 @@ describe("Posiciones en torneo (tablas de PokerStrategy)", () => {
     const { practiceSession, quickSession } = await import("../lib/poker/training")
     const spot = { drill: "preflop" as const, variant: { game: "holdem", deck: "long" } as const, right: 1, total: 20, miss: 0.95 }
     for (const q of practiceSession([spot], seededRng(1))) expect(q.data.kind).toBe("tourney")
-    const quick = [1, 2, 3].flatMap((s) => quickSession(seededRng(s))).filter((q) => q.drill === "preflop")
+    const quick = [1, 2, 3].flatMap((s) => quickSession("torneo", seededRng(s))).filter((q) => q.drill === "preflop")
     expect(quick.length).toBeGreaterThan(0)
     for (const q of quick) expect(q.data.kind).toBe("tourney")
   })

@@ -315,7 +315,7 @@ function StatsDrawer({
           <DrawerTitle>Tu progreso</DrawerTitle>
           <DrawerDescription>
             {progress && <>Nivel {lvl.level} · {lvl.title}: te faltan {lvl.span - lvl.into} aciertos para el {lvl.level + 1}. </>}
-            Meta del día: {DAILY_GOAL} puntos. Suma 1 cada respuesta y 1 cada mano que jugás en la Mesa de práctica (hasta{" "}
+            Meta del día: {DAILY_GOAL} puntos. Suma 1 cada respuesta y 1 cada mano que jugás contra los bots (hasta{" "}
             {TABLE_GOAL_MAX} por día; no suben el nivel).
             {progress && (
               <span className="mt-1 block">

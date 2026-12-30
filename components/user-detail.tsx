@@ -211,7 +211,7 @@ export function UserDetailDialog({
               )}
               <Line label="Lecciones abiertas" value={distinct("lesson", "poker")} />
               <Line
-                label="Mesa de práctica: manos"
+                label="Mesas contra bots: manos"
                 value={`${sum("bot_hand", "last30")} en 30 días · ${sum("bot_hand", "total")} en total`}
               />
             </Section>
@@ -234,7 +234,7 @@ export function UserDetailDialog({
             </Section>
 
             <p className="text-xs text-muted-foreground">
-              Ejercicios: cantidad y % de aciertos. Pestañas, lecciones, Mesa de práctica, partidas contra la máquina,
+              Ejercicios: cantidad y % de aciertos. Pestañas, lecciones, mesas contra bots, partidas contra la máquina,
               anotador y celular se cuentan desde el {EVENTS_SINCE}.
             </p>
           </div>

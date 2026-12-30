@@ -114,7 +114,7 @@ export function PlayerTypeView({
                 <div className="h-full bg-primary" style={{ width: pct(s.hands / TYPE_MIN_HANDS) }} />
               </div>
               <div className="text-xs text-muted-foreground">
-                {missing === 1 ? "Falta 1 mano" : `Faltan ${missing} manos`} en la Mesa de práctica para saber tu tipo.
+                {missing === 1 ? "Falta 1 mano" : `Faltan ${missing} manos`} en la Mesa de La Cajita para saber tu tipo.
               </div>
             </div>
           )}
@@ -128,7 +128,7 @@ export function PlayerTypeView({
 
           {s.type && (
             <div className="space-y-1.5">
-              <h4 className="text-xs font-semibold text-muted-foreground">En la Mesa de práctica · {s.hands} manos</h4>
+              <h4 className="text-xs font-semibold text-muted-foreground">En la Mesa de La Cajita · {s.hands} manos</h4>
               <dl className="space-y-1 text-xs">
                 <Row label="Manos que jugás" value={pct(s.playedRate)} note={`(bot Difícil: ${pct(s.playedRef)})`} />
                 <Row label="Apostás en vez de pagar" value={pct(s.raiseRate)} note={`(bot Difícil: ${pct(s.raiseRef)})`} />
@@ -168,7 +168,7 @@ export function PlayerTypeView({
                 </Button>
               )}
               <Button size="sm" variant="outline" onClick={() => onPlay(rival)}>
-                {tableOpen ? "Seguir tu mesa" : rival ? `Mesa contra ${STYLE_INFO[rival].name.toLowerCase()}` : "Mesa de práctica"}
+                {tableOpen ? "Seguir tu mesa" : rival ? `Mesa contra ${STYLE_INFO[rival].name.toLowerCase()}` : "Mesa de La Cajita"}
               </Button>
             </div>
           </div>

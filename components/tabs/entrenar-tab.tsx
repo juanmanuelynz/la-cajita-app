@@ -7,7 +7,7 @@ import { enqueue, flushPending } from "@/lib/offline"
 import { sendPending } from "@/lib/offline-send"
 import type { Player } from "@/lib/types"
 import { DAILY_GOAL, goalPoints } from "@/lib/poker/daily-goal"
-import { isGameFree, isHidden, isMastered, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
+import { isGameFree, isMastered, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
 import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
 import { TrainingContext } from "@/components/training/drill-shell"
 import { TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
@@ -27,110 +27,63 @@ import { OutsDrill } from "@/components/training/outs-drill"
 import { PotOddsDrill } from "@/components/training/pot-odds-drill"
 import { EquityCalculator } from "@/components/training/equity-calculator"
 import { PokerAprender } from "@/components/training/poker-aprender"
-import { GameDeckPicker } from "@/components/training/game-picker"
+import { GameDeckPicker, ModeSwitch, VariantFilterButton } from "@/components/training/game-picker"
+import { TableVariantContext } from "@/components/training/table-view"
 import { deckClass } from "@/components/training/playing-card"
 import { GtoDrill } from "@/components/training/gto-drill"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "@/components/training/ev-drills"
 import { PlayerTypeCard } from "@/components/training/player-type-card"
 import type { BotStyle } from "@/lib/poker/bot-styles"
 import type { HandPlace, HandStats } from "@/lib/poker/player-type"
-import { BotTable, savedTableInfo } from "@/components/training/bot-table"
+import { BotTable, savedTableInfo, type SavedTable } from "@/components/training/bot-table"
 import type { DeckType } from "@/lib/poker/cards"
+import { HOLDEM_LONG, matches, MIXED, MODES, pickVariant, POKER_MODES, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
 import { GAMES, type GameId, type Variant } from "@/lib/poker/variants"
 import type { TrainingProgress } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { useBackToClose } from "@/hooks/use-back-to-close"
 import { Button } from "@/components/ui/button"
 import {
-  ArrowUp,
   Trophy,
   Zap,
   GraduationCap,
   ChevronLeft,
-  ChevronsUp,
-  DoorOpen,
-  Filter,
-  FlaskConical,
-  Sigma,
   Calculator,
-  Coins,
   Dumbbell,
-  GitCompareArrows,
-  Layers,
-  Rocket,
-  ShieldHalf,
-  TrendingUp,
-  Scale,
-  Swords,
-  Target,
-  type LucideIcon,
 } from "lucide-react"
 
 type Subtab = "ejercicios" | "calculadora" | "aprender"
-/** Cómo se pone plata antes de repartir: luz igual para todos (La Cajita) o ciegas (casino). */
 /** Lo que se elige en el menú. Te suben / te resuben guardan sus respuestas como `preflopVs`. */
 type DrillChoice = Exclude<DrillId, "preflopVs"> | "vsOpen" | "vs3bet"
 
-interface DrillEntry {
-  id: DrillChoice
-  label: string
-  icon: LucideIcon
-  isNew?: boolean
-  /** De qué forma de jugar es: con luz (La Cajita) o con ciegas (torneo). */
-  mode?: "La Cajita" | "Torneo"
-  /** Todavía no está claro: etiqueta Beta y no entra al desafío (BETA_DRILLS). */
-  isBeta?: boolean
-}
-
 const toDrillId = (id: DrillChoice): DrillId => (id === "vsOpen" || id === "vs3bet" ? "preflopVs" : id)
 
-/** Escondido del menú (HIDDEN_DRILLS): sigue abriéndose desde las lecciones. */
-const isHiddenEntry = (e: DrillEntry) => isHidden(toDrillId(e.id))
+/**
+ * Nombre de cada ejercicio. Cuáles se ven en el menú y en qué orden sale de
+ * MODES (lib/poker/modes.ts); los demás (HIDDEN_DRILLS) se abren solo desde
+ * donde los enlacen.
+ */
+const LABELS: Record<DrillChoice, string> = {
+  usable: "¿Qué tenés?",
+  whoWins: "¿Quién gana?",
+  compare: "¿Cuál es mejor?",
+  luz: "Con luz",
+  preflop: "Posiciones",
+  vsOpen: "Te suben",
+  vs3bet: "Te resuben",
+  outs: "Outs",
+  potOdds: "¿Call o fold?",
+  shove: "¿All-in o fold?",
+  gto: "GTO river",
+  betOrCheck: "¿Apostar o pasar?",
+  semiBluff: "Bluffs con chances",
+  callDown: "¿Qué le queda?",
+}
 
-/** El menú de ejercicios, por tema y de lo más simple a lo más avanzado. */
-const GROUPS: { title: string; drills: DrillEntry[] }[] = [
-  {
-    title: "Leer la mano",
-    drills: [
-      { id: "usable", label: "¿Qué tenés?", icon: Layers },
-      { id: "whoWins", label: "¿Quién gana?", icon: Swords },
-      { id: "compare", label: "¿Cuál es mejor?", icon: GitCompareArrows },
-    ],
-  },
-  {
-    title: "Antes del flop",
-    drills: [
-      { id: "luz", label: "Con luz", icon: Coins, mode: "La Cajita" },
-      { id: "preflop", label: "Posiciones", icon: DoorOpen, mode: "Torneo" },
-      { id: "vsOpen", label: "Te suben", icon: ArrowUp },
-      { id: "vs3bet", label: "Te resuben", icon: ChevronsUp },
-    ],
-  },
-  {
-    title: "Pagar o no",
-    drills: [
-      { id: "outs", label: "Outs", icon: Target },
-      { id: "potOdds", label: "¿Call o fold?", icon: Scale },
-      { id: "shove", label: "¿All-in o fold?", icon: Rocket, isBeta: true },
-    ],
-  },
-  {
-    title: "Cuentas GTO",
-    drills: [
-      { id: "gto", label: "GTO river", icon: Sigma },
-      { id: "betOrCheck", label: "¿Apostar o pasar?", icon: TrendingUp, isBeta: true },
-      { id: "semiBluff", label: "Bluffs con chances", icon: ShieldHalf, isBeta: true },
-      { id: "callDown", label: "¿Qué le queda?", icon: Filter, isBeta: true },
-    ],
-  },
-]
-const ENTRIES = GROUPS.flatMap((g) => g.drills)
-/** Lo que muestra el menú: sin los escondidos ni los grupos que quedan vacíos. */
-const VISIBLE_GROUPS = GROUPS.map((g) => ({ ...g, drills: g.drills.filter((d) => !isHiddenEntry(d)) })).filter(
-  (g) => g.drills.length > 0,
-)
-
+/** El juego elegido en Calc y en las lecciones. */
 const STORAGE_KEY = "la-cajita:entrenar"
+/** La Cajita o Torneo, y con qué juegos practicar en cada uno. */
+const MODE_KEY = "la-cajita:entrenar:modo"
 
 /** Aciertos de un ejercicio (Te suben y Te resuben se guardan juntos). */
 function drillTally(p: TrainingProgress | null, id: DrillChoice) {
@@ -138,34 +91,35 @@ function drillTally(p: TrainingProgress | null, id: DrillChoice) {
   return t ? { right: t.right, total: t.total } : null
 }
 
-/**
- * Menú de ejercicios: una grilla por tema. Cada tarjeta muestra cómo te va
- * (% de aciertos y la barrita) y si vale para todos los juegos.
- */
+/** El menú de un modo: jugar una mesa, una tanda mezclada, o un ejercicio (cada tarjeta muestra cómo te va). */
 function DrillMenu({
+  mode,
   onOpen,
   onPlay,
   onLastTwenty,
   onQuick,
   progress,
 }: {
+  mode: PokerMode
   onOpen: (d: DrillChoice) => void
-  onPlay: () => void
+  /** Sentarse a la mesa del modo (o seguir la que quedó abierta). */
+  onPlay: (open: SavedTable | null) => void
   onLastTwenty: () => void
   onQuick: () => void
   progress: TrainingProgress | null
 }) {
   // Se lee en el navegador (localStorage); el menú se vuelve a montar al cerrar la mesa.
-  const [openTable, setOpenTable] = useState<{ handsPlayed: number } | null>(null)
-  useEffect(() => setOpenTable(savedTableInfo()), [])
+  const [openTable, setOpenTable] = useState<SavedTable | null>(null)
+  useEffect(() => setOpenTable(savedTableInfo(mode)), [mode])
+  const tour = mode === "torneo"
   return (
     <div className="space-y-4 pt-1">
       <section className="space-y-2">
         <h3 className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Jugar</h3>
-        {/* Mesa de práctica: la tarjeta grande, con la mesa a lo ancho. */}
+        {/* La mesa del modo: la tarjeta grande, con la mesa a lo ancho. */}
         <button
           type="button"
-          onClick={onPlay}
+          onClick={() => onPlay(openTable)}
           className="relative block w-full overflow-hidden rounded-2xl border-2 border-primary/60 bg-card text-left shadow-[0_4px_0_0] shadow-primary/30 transition-all active:translate-y-0.5 active:shadow-none"
         >
           <Felt className="h-[112px]">
@@ -180,11 +134,15 @@ function DrillMenu({
           </Felt>
           <div className="flex items-center gap-3 px-3 py-2.5">
             <div className="min-w-0 flex-1">
-              <div className="text-lg font-black leading-tight">Mesa de práctica</div>
+              <div className="text-lg font-black leading-tight">
+                {!tour ? "Mesa de La Cajita" : openTable?.field ? "Últimos 20" : "Mesa final"}
+              </div>
               <div className="text-xs text-muted-foreground">
                 {openTable
-                  ? `Sigue abierta tu mesa${openTable.handsPlayed > 0 ? ` (${openTable.handsPlayed} ${openTable.handsPlayed === 1 ? "mano jugada" : "manos jugadas"})` : ""}. Tocá para seguir.`
-                  : "Manos completas contra bots, con luz o ciegas. Cuenta para ver qué jugador sos."}
+                  ? `${tour ? "Sigue tu torneo" : "Sigue abierta tu mesa"}${openTable.handsPlayed > 0 ? ` (${openTable.handsPlayed} ${openTable.handsPlayed === 1 ? "mano jugada" : "manos jugadas"})` : ""}. Tocá para seguir.`
+                  : tour
+                    ? "Contra bots, con ciegas que suben. El que se queda sin fichas, afuera."
+                    : "Con luz, contra bots. El juego va cambiando. Cuenta para ver qué jugador sos."}
               </div>
             </div>
             <span className="flex h-10 shrink-0 items-center rounded-full bg-primary px-5 text-base font-black text-primary-foreground shadow-[0_3px_0_0] shadow-primary/40">
@@ -192,8 +150,8 @@ function DrillMenu({
             </span>
           </div>
         </button>
-        {/* Últimos 20: la misma Mesa de práctica, en un torneo avanzado. */}
-        {!openTable && (
+        {/* Últimos 20: el torneo avanzado, con varias mesas. */}
+        {tour && !openTable && (
           <button
             type="button"
             onClick={onLastTwenty}
@@ -202,7 +160,7 @@ function DrillMenu({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 font-bold">
                 <Trophy className="h-4 w-4 fill-primary/30 text-primary" />
-                Últimos 20 de un torneo
+                Últimos 20
               </div>
               <div className="text-xs text-muted-foreground">Elegí con cuántas fichas entrás y llegá a la mesa final.</div>
             </div>
@@ -222,57 +180,40 @@ function DrillMenu({
               <Zap className="h-4 w-4 fill-primary/30 text-primary" />
               Entrenar ahora
             </div>
-            <div className="text-xs text-muted-foreground">10 preguntas mezcladas de todo el menú, en todos los juegos.</div>
+            <div className="text-xs text-muted-foreground">{tour ? "10 preguntas mezcladas de torneo." : "10 preguntas mezcladas de nuestros juegos."}</div>
           </div>
           <div className="mr-1 shrink-0 scale-90">
             <QuickScene />
           </div>
         </button>
       </section>
-      {VISIBLE_GROUPS.map((g) => (
-        <section key={g.title} className="space-y-2">
-          <h3 className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h3>
-          <div className="grid grid-cols-2 gap-2">
-            {g.drills.map((d, i) => {
-              const t = drillTally(progress, d.id)
+      <section className="space-y-2">
+        <h3 className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ejercicios</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {(MODES[mode].drills as readonly Exclude<DrillId, "preflopVs">[]).map((id) => {
+              const t = drillTally(progress, id)
               const ratio = t?.total ? t.right / t.total : 0
-              const free = isGameFree(toDrillId(d.id))
               const mastered = isMastered(t)
-              // Si el grupo es impar, la última ocupa toda la fila (sin hueco): escena al costado.
-              const wide = g.drills.length % 2 === 1 && i === g.drills.length - 1
               return (
                 <button
-                  key={d.id}
+                  key={id}
                   type="button"
-                  onClick={() => onOpen(d.id)}
+                  onClick={() => onOpen(id)}
                   className={cn(
-                    "relative flex overflow-hidden rounded-2xl border-2 bg-card text-left transition-all active:scale-[0.97] active:bg-muted",
+                    "relative flex flex-col overflow-hidden rounded-2xl border-2 bg-card text-left transition-all active:scale-[0.97] active:bg-muted",
                     mastered ? "border-amber-400/70" : "border-border",
-                    wide ? "col-span-2 flex-row" : "flex-col",
                   )}
                 >
-                  <Felt className={wide ? "w-[46%] shrink-0 py-3" : "h-[76px]"}>
-                    <DrillScene drill={toDrillId(d.id)} />
+                  <Felt className="h-[76px]">
+                    <DrillScene drill={id} />
                   </Felt>
-                  <div className={cn("min-w-0 flex-1 px-2.5 pb-3", wide ? "flex flex-col justify-center pt-2" : "pt-1.5")}>
-                    {d.mode && <div className="text-[10px] font-semibold uppercase leading-tight tracking-wide text-primary">{d.mode}</div>}
-                    <div className="text-sm font-bold leading-tight">{d.label}</div>
+                  <div className="min-w-0 flex-1 px-2.5 pb-3 pt-1.5">
+                    <div className="text-sm font-bold leading-tight">{LABELS[id]}</div>
                     <div className="mt-0.5 flex items-center justify-between gap-1 text-[11px] leading-tight text-muted-foreground">
                       <span className="flex min-w-0 items-center gap-1">
-                        {d.isNew && (
-                          <span className="shrink-0 rounded-full bg-primary px-1.5 text-[9px] font-black uppercase leading-4 text-primary-foreground">
-                            Nuevo
-                          </span>
-                        )}
-                        {d.isBeta && (
-                          <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-muted px-1.5 text-[9px] font-black uppercase leading-4 text-muted-foreground">
-                            <FlaskConical className="h-2.5 w-2.5" /> Beta
-                          </span>
-                        )}
                         {mastered && <MasteryBadge />}
                         <span className="truncate">
-                          {masteryLine(t) ??
-                            (free ? "Todos los juegos" : d.id === "vsOpen" || d.id === "vs3bet" ? "Solo Hold'em Long" : "Sin jugar")}
+                          {masteryLine(t) ?? "Sin jugar"}
                         </span>
                       </span>
                       {t && t.total > 0 && (
@@ -298,10 +239,9 @@ function DrillMenu({
                   </div>
                 </button>
               )
-            })}
-          </div>
-        </section>
-      ))}
+          })}
+        </div>
+      </section>
       <MasteryLegend />
     </div>
   )
@@ -314,6 +254,12 @@ export function EntrenarTab({
   me: Player | null
 }) {
   const playerId = me?.id ?? null
+  const [mode, setMode] = useState<PokerMode>("cajita")
+  /** Con qué juegos practicar en cada modo (de fábrica, mezclados). */
+  const [filters, setFilters] = useState<Record<PokerMode, VariantFilter>>({ cajita: MIXED, torneo: MIXED })
+  const filter = filters[mode]
+  /** El juego de la pregunta que está en pantalla. */
+  const [asked, setAsked] = useState<Variant>(HOLDEM_LONG)
   const [game, setGame] = useState<GameId>("holdem")
   const [deck, setDeck] = useState<DeckType>("long")
   const [subtab, setSubtab] = useState<Subtab>("ejercicios")
@@ -327,7 +273,34 @@ export function EntrenarTab({
   const [version, setVersion] = useState(0)
   const [challengeActive, setChallengeActive] = useState(false)
 
-  // Recordar el último juego elegido, en este dispositivo.
+  // Recordar el modo y los juegos elegidos, en este dispositivo.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(MODE_KEY) ?? "null")
+      if (POKER_MODES.includes(saved?.mode)) setMode(saved.mode)
+      setFilters({ cajita: validFilter("cajita", saved?.cajita), torneo: validFilter("torneo", saved?.torneo) })
+    } catch {
+      // sin storage: arrancamos en La Cajita
+    }
+  }, [])
+  const saveMode = (nextMode: PokerMode, nextFilters: Record<PokerMode, VariantFilter>) => {
+    setMode(nextMode)
+    setFilters(nextFilters)
+    try {
+      localStorage.setItem(MODE_KEY, JSON.stringify({ mode: nextMode, ...nextFilters }))
+    } catch {
+      // ignorar
+    }
+  }
+  const changeMode = (m: PokerMode) => m !== mode && saveMode(m, filters)
+  const changeFilter = (f: VariantFilter) => {
+    saveMode(mode, { ...filters, [mode]: f })
+    // La pregunta en pantalla se cambia solo si no es de lo que elegiste.
+    if (!matches(asked, f)) setAsked(pickVariant(mode, f))
+  }
+  /** "Siguiente": otro juego de los elegidos (el ejercicio arma la pregunta al cambiar). */
+  const nextAsked = useCallback(() => setAsked(pickVariant(mode, filter)), [mode, filter])
+
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")
@@ -401,7 +374,9 @@ export function EntrenarTab({
   const difficulty: Difficulty = playerLevel === null ? "media" : difficultyForLevel(playerLevel)
   const ctx = useMemo(() => ({ onAnswer, difficulty }), [onAnswer, difficulty])
 
-  const variant = useMemo<Variant>(() => ({ game, deck }), [game, deck])
+  // En Calc y las lecciones hay un juego puntual; Manhattan no está en Torneo.
+  const calcGame = MODES[mode].games.includes(game) ? game : "holdem"
+  const variant = useMemo<Variant>(() => ({ game: calcGame, deck }), [calcGame, deck])
 
   // Cada ejercicio es una pantalla propia: el "atrás" del celular vuelve al menú.
   const closeDrill = useCallback(() => setDrill(null), [])
@@ -417,7 +392,7 @@ export function EntrenarTab({
   const [bots, setBots] = useState(false)
   /** Estilo de bots para tu falla, si entraste desde "Qué jugador sos". */
   const [rival, setRival] = useState<BotStyle | null>(null)
-  /** Entraste por "Últimos 20 de un torneo". */
+  /** Torneo de varias mesas ("Últimos 20"). */
   const [lastTwenty, setLastTwenty] = useState(false)
   const closeBots = useCallback(() => {
     setBots(false)
@@ -435,16 +410,23 @@ export function EntrenarTab({
     topRef.current?.scrollIntoView({ block: "start" })
   }, [drill, bots, quick])
 
-  const entry = drill ? ENTRIES.find((e) => e.id === drill)! : null
   const inExercise =
     (subtab === "ejercicios" && (!!drill || !!practice || quick || challengeActive || bots)) || (subtab === "aprender" && inLesson)
   const heroName = me?.name ?? "Vos"
   const vsSituation = drill === "vsOpen" || drill === "vs3bet" ? drill : null
+  /** Solo en Hold'em Long: es lo que tiene tablas publicadas. */
+  const onlyHoldemLong = drill === "preflop" || vsSituation !== null
+  const shown = onlyHoldemLong ? HOLDEM_LONG : asked
+  /** Se elige con qué juegos (los de cuentas valen igual para todos). */
+  const picksGames = !!drill && !onlyHoldemLong && !isGameFree(toDrillId(drill))
 
-  /** Juego en una fila y mazo en otra (ver game-picker.tsx). */
-  const picker = <GameDeckPicker game={game} deck={deck} onGame={setGame} onDeck={setDeck} />
+  const picker = <GameDeckPicker games={MODES[mode].games} game={calcGame} deck={deck} onGame={setGame} onDeck={setDeck} />
 
-  const openPractice = (id: DrillChoice) => {
+  /** Abrir un ejercicio; Con luz y Posiciones son de un solo modo, así que lo cambian. */
+  const openDrill = (id: DrillChoice) => {
+    const m: PokerMode = id === "luz" ? "cajita" : id === "preflop" ? "torneo" : mode
+    changeMode(m)
+    setAsked(pickVariant(m, filters[m]))
     setSubtab("ejercicios")
     setDrill(id)
   }
@@ -452,6 +434,11 @@ export function EntrenarTab({
   return (
     <TrainingContext.Provider value={ctx}>
       <Tabs value={subtab} onValueChange={(v) => setSubtab(v as Subtab)} className="w-full">
+        {!inExercise && (
+          <div className="pt-3">
+            <ModeSwitch mode={mode} onChange={changeMode} />
+          </div>
+        )}
         {/* Dentro de un ejercicio (o el Desafío, o "Lo que más fallás") se sacan las pestañas: de lleno en el ejercicio; se vuelve con "Volver". */}
         {!inExercise && (
           <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm pt-3 pb-2 -mx-1 px-1">
@@ -470,7 +457,7 @@ export function EntrenarTab({
           {practice ? (
             <PracticeSession spots={practice} onExit={closePractice} />
           ) : quick ? (
-            <QuickSession icon={Zap} onExit={closeQuick} />
+            <QuickSession mode={mode} icon={Zap} onExit={closeQuick} />
           ) : bots ? (
             <div className="animate-fade-in space-y-3">
               <div className="flex items-center gap-2">
@@ -479,48 +466,43 @@ export function EntrenarTab({
                   Volver
                 </Button>
                 <div className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
-                  {progress ? `Meta de hoy: ${goalPoints(progress)}/${DAILY_GOAL}` : "Mesa de práctica"}
+                  {progress ? `Meta de hoy: ${goalPoints(progress)}/${DAILY_GOAL}` : MODES[mode].label}
                 </div>
               </div>
-              <BotTable heroName={heroName} difficulty={difficulty} level={playerLevel} suggested={rival} lastTwenty={lastTwenty} onHand={onHand} />
+              <BotTable mode={mode} heroName={heroName} difficulty={difficulty} level={playerLevel} suggested={rival} lastTwenty={lastTwenty} onHand={onHand} />
             </div>
           ) : (
             <>
-              {drill && entry ? (
-                <div className={cn("animate-fade-in space-y-3", !isGameFree(toDrillId(drill)) && deckClass(deck))}>
+              {drill ? (
+                <div className={cn("animate-fade-in space-y-3", !isGameFree(toDrillId(drill)) && deckClass(shown.deck))}>
                   <div className="flex items-center gap-2">
                     <Button variant="ghost" size="sm" className="-ml-2 gap-1 px-2" onClick={closeDrill}>
                       <ChevronLeft className="h-4 w-4" />
                       Volver
                     </Button>
                     <div className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
-                      {GROUPS.find((g) => g.drills.includes(entry))!.title}
+                      {MODES[mode].label}
                     </div>
                   </div>
-                  {!isGameFree(toDrillId(drill)) && picker}
-                  {drill === "usable" && <UsableDrill variant={variant} />}
-                  {drill === "whoWins" && <WhoWinsDrill variant={variant} />}
-                  {drill === "outs" && <OutsDrill variant={variant} />}
-                  {drill === "potOdds" && <PotOddsDrill variant={variant} />}
-                  {drill === "compare" && <CompareDrill variant={variant} />}
-                  {drill === "luz" && <LuzDrill variant={variant} />}
-                  {drill === "preflop" && <PreflopDrill variant={variant} />}
-                  {vsSituation &&
-                    (game === "holdem" && deck === "long" ? (
-                      <PreflopVsDrill variant={variant} situation={vsSituation} />
-                    ) : (
-                      // Sin fuente para otros juegos y no inventamos (ver preflop-vs.ts).
-                      <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-                        Pagar y resubir solo está para <b>Hold&apos;em Long</b>: es la única fuente publicada que encontramos
-                        (PokerStrategy.com) y no queremos inventar rangos para {GAMES[game].name}
-                        {deck === "short" ? " Short" : ""}. Cambiá el juego arriba para practicarlo.
-                      </p>
-                    ))}
-                  {drill === "gto" && <GtoDrill variant={variant} />}
-                  {drill === "betOrCheck" && <BetOrCheckDrill variant={variant} />}
-                  {drill === "semiBluff" && <SemiBluffDrill variant={variant} />}
-                  {drill === "shove" && <ShoveDrill variant={variant} />}
-                  {drill === "callDown" && <CallDownDrill variant={variant} />}
+                  {picksGames && <VariantFilterButton games={MODES[mode].games} value={filter} onChange={changeFilter} />}
+                  {/* El juego va escrito en el paño: cambia en cada pregunta. */}
+                  <TableVariantContext.Provider
+                    value={isGameFree(toDrillId(drill)) ? null : { label: `${GAMES[shown.game].name} · ${shown.deck === "short" ? "Short" : "Long"}`, accent: "primary" }}
+                  >
+                    {drill === "usable" && <UsableDrill variant={shown} onNext={nextAsked} />}
+                    {drill === "whoWins" && <WhoWinsDrill variant={shown} onNext={nextAsked} />}
+                    {drill === "outs" && <OutsDrill variant={shown} onNext={nextAsked} />}
+                    {drill === "potOdds" && <PotOddsDrill variant={shown} onNext={nextAsked} />}
+                    {drill === "compare" && <CompareDrill variant={shown} onNext={nextAsked} />}
+                    {drill === "luz" && <LuzDrill variant={shown} onNext={nextAsked} />}
+                    {drill === "preflop" && <PreflopDrill variant={shown} />}
+                    {vsSituation && <PreflopVsDrill variant={shown} situation={vsSituation} />}
+                  </TableVariantContext.Provider>
+                  {drill === "gto" && <GtoDrill variant={shown} />}
+                  {drill === "betOrCheck" && <BetOrCheckDrill variant={shown} />}
+                  {drill === "semiBluff" && <SemiBluffDrill variant={shown} />}
+                  {drill === "shove" && <ShoveDrill variant={shown} />}
+                  {drill === "callDown" && <CallDownDrill variant={shown} />}
                 </div>
               ) : (
                 <>
@@ -537,16 +519,33 @@ export function EntrenarTab({
                       playerId={playerId}
                       version={version}
                       onPlay={(style) => {
+                        // El tipo sale de las manos con luz: siempre la mesa de La Cajita.
+                        changeMode("cajita")
                         setRival(style)
                         setBots(true)
                       }}
-                      tableOpen={savedTableInfo() !== null}
+                      tableOpen={savedTableInfo("cajita") !== null}
                       onQuick={() => setQuick(true)}
-                      drillLabel={(d) => ENTRIES.find((e) => e.id === d)!.label}
-                      onDrill={setDrill}
+                      drillLabel={(d) => LABELS[d]}
+                      onDrill={openDrill}
                     />
                   )}
-                  {!challengeActive && <DrillMenu onOpen={setDrill} onPlay={() => setBots(true)} onLastTwenty={() => { setLastTwenty(true); setBots(true) }} onQuick={() => setQuick(true)} progress={progress} />}
+                  {!challengeActive && (
+                    <DrillMenu
+                      mode={mode}
+                      onOpen={openDrill}
+                      onPlay={(open) => {
+                        setLastTwenty(open?.field ?? false)
+                        setBots(true)
+                      }}
+                      onLastTwenty={() => {
+                        setLastTwenty(true)
+                        setBots(true)
+                      }}
+                      onQuick={() => setQuick(true)}
+                      progress={progress}
+                    />
+                  )}
                 </>
               )}
             </>
@@ -560,9 +559,10 @@ export function EntrenarTab({
 
         <TabsContent value="aprender" className="pt-1 pb-8 mt-0">
           <PokerAprender
+            mode={mode}
             picker={picker}
             variant={variant}
-            onPractice={openPractice}
+            onPractice={openDrill}
             onFinish={() => setSubtab("ejercicios")}
             onOpenChange={setInLesson}
           />

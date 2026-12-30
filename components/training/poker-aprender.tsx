@@ -1,11 +1,12 @@
 "use client"
 
-// Aprender (Poker), en tres partes: lo básico, La Cajita (con luz) y Torneo
-// (con ciegas). Antes estaba todo en una lista y se mezclaban (30/12/2026).
+// Aprender (Poker): lo básico, que vale siempre, y la parte del modo elegido
+// arriba de todo en Entrenar, La Cajita (con luz) o Torneo (con ciegas).
 
 import { useEffect, useState, type ReactNode } from "react"
 import { LessonsMenu } from "@/components/lessons-menu"
 import type { DrillId } from "@/lib/poker/drill-ids"
+import { MODES, type PokerMode } from "@/lib/poker/modes"
 import type { Variant } from "@/lib/poker/variants"
 import { cn } from "@/lib/utils"
 import { pokerLessons, type PokerPart } from "./poker-lessons"
@@ -13,12 +14,14 @@ import { pokerLessons, type PokerPart } from "./poker-lessons"
 const PART_KEY = "la-cajita:poker:aprender"
 
 export function PokerAprender({
+  mode,
   picker,
   variant,
   onPractice,
   onFinish,
   onOpenChange,
 }: {
+  mode: PokerMode
   picker: ReactNode
   variant: Variant
   onPractice: (drill: Exclude<DrillId, "preflopVs">) => void
@@ -26,17 +29,19 @@ export function PokerAprender({
   onFinish: () => void
   onOpenChange: (open: boolean) => void
 }) {
-  const parts = pokerLessons({ picker, variant })
-  const [id, setId] = useState<PokerPart["id"]>("basico")
+  const parts = pokerLessons({ picker, variant }).filter((p) => p.id === "basico" || p.id === mode)
+  /** Lo básico o la parte del modo: al cambiar de modo te quedás en la misma. */
+  const [basics, setBasics] = useState(true)
+  const id: PokerPart["id"] = basics ? "basico" : mode
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(PART_KEY)
-      if (saved === "cajita" || saved === "torneo") setId(saved)
+      setBasics(saved !== "cajita" && saved !== "torneo")
     } catch {}
   }, [])
   const pick = (next: PokerPart["id"]) => {
-    setId(next)
+    setBasics(next === "basico")
     try {
       localStorage.setItem(PART_KEY, next)
     } catch {}
@@ -53,7 +58,7 @@ export function PokerAprender({
       title={part.title}
       subtitle={part.subtitle}
       finish={
-        id === "basico" ? { label: "Seguir con La Cajita", onClick: () => pick("cajita") } : { label: "A practicar", onClick: onFinish }
+        id === "basico" ? { label: `Seguir con ${MODES[mode].label}`, onClick: () => pick(mode) } : { label: "A practicar", onClick: onFinish }
       }
       practice={(i) => {
         const p = part.lessons[i].practice
@@ -61,7 +66,7 @@ export function PokerAprender({
       }}
       onOpenChange={onOpenChange}
       header={
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Qué querés aprender">
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Qué querés aprender">
           {parts.map((p) => (
             <button
               key={p.id}

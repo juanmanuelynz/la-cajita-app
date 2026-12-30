@@ -7,6 +7,7 @@ import { ChipSpinner } from "@/components/poker-chip"
 import { playSound } from "@/lib/sounds"
 import { practiceSession, quickSession, type DailyQuestion, type WeakSpot } from "@/lib/poker/training"
 import type { Difficulty } from "@/lib/poker/difficulty"
+import { MODES, type PokerMode } from "@/lib/poker/modes"
 import { TrainingContext } from "./drill-shell"
 import { QuestionSession } from "./daily-challenge"
 
@@ -30,12 +31,12 @@ export function PracticeSession({ spots, onExit }: { spots: WeakSpot[]; onExit: 
   )
 }
 
-/** "Entrenar ahora": 10 preguntas mezcladas de todo el menú, sin elegir nada. */
-export function QuickSession({ icon, onExit }: { icon: LucideIcon; onExit: () => void }) {
-  const build = useCallback((difficulty: Difficulty) => quickSession(Math.random, difficulty), [])
+/** "Entrenar ahora": 10 preguntas mezcladas del modo elegido, sin elegir nada más. */
+export function QuickSession({ mode, icon, onExit }: { mode: PokerMode; icon: LucideIcon; onExit: () => void }) {
+  const build = useCallback((difficulty: Difficulty) => quickSession(mode, Math.random, difficulty), [mode])
   return (
     <SessionRunner
-      title="Entrenar ahora"
+      title={`Entrenar ahora · ${MODES[mode].label}`}
       icon={icon}
       build={build}
       loading="Mezclando las cartas…"

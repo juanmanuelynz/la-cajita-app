@@ -29,8 +29,8 @@ export interface DrillProps<T> {
 /**
  * Estado común de un ejercicio: genera la situación (solo en el cliente, para
  * no romper la hidratación con cartas al azar), lleva aciertos y racha, y la
- * vuelve a generar al cambiar de juego. Con `preset` usa esa situación y
- * "Siguiente" llama a `onNext`.
+ * vuelve a generar al cambiar de juego. Con `preset` usa esa situación. Si hay
+ * `onNext`, "Siguiente" lo llama en vez de armar otra del mismo juego.
  */
 export interface DrillScore {
   right: number
@@ -77,9 +77,11 @@ export function useDrill<T>(id: DrillId, { variant, preset, onNext }: DrillProps
 
   const next = useCallback(() => {
     setVerdict(null)
+    // Con `onNext` la pregunta que sigue la arma quien lo pasa: otro `preset`,
+    // u otro `variant` (juegos mezclados), que se genera en el efecto de abajo.
+    if (onNext) return onNext()
     pendingRef.current = true
-    if (onNext) onNext()
-    else setDrill(generate(variant))
+    setDrill(generate(variant))
   }, [generate, variant, onNext])
 
   useEffect(() => {

@@ -42,7 +42,7 @@ Están en `lib/poker/evaluator.ts` y los tests las verifican.
 | `lib/poker/daily-goal.ts` | Meta del día (20 puntos): 1 por respuesta y 1 por mano jugada en la Mesa de práctica, hasta 10; las manos cuentan para la racha de días pero no para el nivel |
 | `lib/poker/player-type.ts` | "Qué jugador sos": tipo y error más repetido a partir de las manos de la Mesa de práctica, y qué ejercicios proponer (la elección es nuestra). Referencia medida en `player-type-data.ts` con `scripts/lab/player-type.ts`; tests en `tests/player-type.test.ts` |
 | `lib/poker/review.ts` | Repaso de la mano de la Mesa de práctica: cada vez que te apostaron, pot odds contra tu chance (con lo que sabías, como lee un bot Difícil, y contra las cartas reales si se vieron); tests en `tests/review.test.ts` |
-| `components/training/bot-table.tsx` | Pantalla de "Mesa de práctica": armado (juego fijo o rotando, bots, nivel de los rivales —por defecto el tuyo—, Nano desde el nivel 9, cajita, luz o ciegas), la mesa con `RingTable` y tus botones; la mesa (y lo que Nano aprendió de vos) se guarda en localStorage |
+| `components/training/bot-table.tsx` | Pantalla de "Mesa de práctica": armado corto por modo (La Cajita con luz, o Torneo) y el resto en "Más opciones", Nano desde el nivel 9, la mesa con `RingTable` y tus botones; la mesa de cada modo (y lo que Nano aprendió de vos) se guarda en localStorage |
 | `lib/poker/ev.ts` | Ejercicios de valor esperado (¿Apostar o pasar?, Defender contra bluffs con chances, ¿All-in o fold?, ¿Qué le queda?) |
 | `lib/poker/tourney.ts` | Posiciones en torneo: tablas de PokerStrategy para ir all-in y para subir, según lugar y ciegas (datos en `tourney-data.ts`, leídos del color de cada casilla de la fuente; no editar a mano). Tests en `tests/tourney.test.ts` |
 | `components/training/poker-lessons.tsx` | Lecciones de Aprender en tres partes: Lo básico, La Cajita (con luz) y Torneo (con ciegas). Cada una con su `id` fijo |
@@ -95,10 +95,18 @@ mezcla juegos, y en Entrenar ahora sale solo en Hold'em Long (el único con fuen
 mostrar uno: sacarlo de `HIDDEN_DRILLS` y, si tiene que volver al Desafío,
 hacerlo desde una fecha nueva (como `GTO_IN_DAILY_FROM`).
 
+**La Cajita o Torneo** (30/12/2026, `lib/poker/modes.ts`, tests en
+`tests/modes.test.ts`): el selector de arriba de todo decide juegos, ejercicios,
+mesa y lecciones, y queda guardado en el celular. La Cajita: con luz, los tres
+juegos; Torneo: con ciegas, Hold'em y Omaha (los dos en Long y Short). El menú
+sale de `MODES[modo].drills`: un ejercicio nuevo se suma ahí. En los ejercicios
+los juegos vienen mezclados (cambian en cada pregunta, escritos en el paño) y el
+botón "Mezclado" deja elegir uno solo; Posiciones es siempre Hold'em Long. El
+Desafío, el nivel, el progreso y "Lo que más fallás" son comunes a los dos.
+
 **Menú** (`components/tabs/entrenar-tab.tsx`): arriba, lo que más se ve: el
-Desafío del día (tarjeta dorada) y, en "Jugar", la Mesa de práctica (tarjeta
-grande con la mesa); debajo, **Entrenar ahora** (`quickSession`: 10 preguntas al azar de `MENU_DRILLS`, juego y mazo
-mezclados, sin repetir ejercicio dos veces seguidas, con tu dificultad). Cada tarjeta tiene una mini escena con cartas de verdad
+Desafío del día (tarjeta dorada) y, en "Jugar", la mesa del modo (tarjeta
+grande; en Torneo, también Últimos 20); debajo, **Entrenar ahora** (`quickSession(modo)`: 10 preguntas al azar de los ejercicios y juegos del modo, sin repetir ejercicio dos veces seguidas, con tu dificultad). Cada tarjeta tiene una mini escena con cartas de verdad
 (`components/training/drill-scenes.tsx`; al agregar un ejercicio, sumarle su
 escena en `DrillScene`) y una estrella dorada cuando está **dominado**
 (`isMastered`: 50 respuestas o más con 80% o más de aciertos).
