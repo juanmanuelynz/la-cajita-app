@@ -5,7 +5,7 @@ import { makePreflopVs } from "./preflop-vs"
 import { makeTourney, type TourneyDrill } from "./tourney"
 import { makeGto } from "./gto"
 import { makeBetOrCheck, makeCallDown, makeSemiBluff, makeShove } from "./ev"
-import { LUZ_FREE_BEFORE, makeCompare, makeLuz, makeOuts, makePotOdds, makePreflop, makeUsable, makeWhoWins } from "./drills"
+import { LUZ_FREE_BEFORE, makeCompare, makeLuz, makeOuts, makePotOdds, makePreflop, makeUsable, makeUsableBefore, makeWhoWins } from "./drills"
 import type { Variant } from "./variants"
 import { withDifficulty, type Difficulty } from "./difficulty"
 import { POSITIONS_BY_TABLE } from "./preflop"
@@ -137,6 +137,8 @@ export const DAILY_REDRAWN: readonly string[] = ["2026-12-13"]
  * anteriores siguen dando las mismas preguntas.
  */
 export const LUZ_FREE_FROM = "2026-12-30"
+/** Desde esta fecha, en "¿Qué tenés?" la correcta cae en cualquier lugar (los días anteriores no cambian). */
+export const USABLE_PLACES_FROM = "2026-12-31"
 export function dailyDrills(date: string): readonly DrillId[] {
   const drills = DRILL_IDS.filter((d) => !NOT_IN_DAILY.includes(d))
   if (date >= HIDDEN_OUT_OF_DAILY_FROM) return drills.filter((d) => d !== "preflop" && !HIDDEN_DRILLS.includes(d))
@@ -159,7 +161,11 @@ export function dailyChallenge(date: string): DailyQuestion[] {
       deck: rng() < 0.5 ? "long" : "short",
     }
     const data =
-      drill === "luz" && date < LUZ_FREE_FROM ? makeLuz(variant, rng, undefined, LUZ_FREE_BEFORE) : MAKERS[drill](variant, rng)
+      drill === "luz" && date < LUZ_FREE_FROM
+        ? makeLuz(variant, rng, undefined, LUZ_FREE_BEFORE)
+        : drill === "usable" && date < USABLE_PLACES_FROM
+          ? makeUsableBefore(variant, rng)
+          : MAKERS[drill](variant, rng)
     questions.push({ drill, variant, data } as DailyQuestion)
   }
   return questions

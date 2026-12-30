@@ -195,7 +195,54 @@ export interface UsableDrill {
   options: Cat[]
 }
 
+/**
+ * La correcta puede caer en cualquiera de los 4 lugares. Van de la jugada más
+ * fuerte a la más floja, así que primero se sortea el lugar y después se busca
+ * una mano que deje poner tantas más fuertes arriba y tantas más flojas abajo.
+ */
 export function makeUsable(v: Variant, rng: Rng = Math.random): UsableDrill {
+  // En Omaha y Manhattan, casi siempre buscamos una mano con trampa: es
+  // donde se equivoca el que recién empieza.
+  const wantTrap = v.game !== "holdem" && rng() < 0.75
+  // La trampa es más fuerte que la correcta: ahí nunca puede ser la primera.
+  const place = wantTrap ? 1 + Math.floor(rng() * 3) : Math.floor(rng() * 4)
+  const order = categoryOrder(v.deck)
+  for (let tries = 0; ; tries++) {
+    const { holes, board } = deal(v, 1, GAMES[v.game].holeCount, 5, rng)
+    const hole = holes[0]
+    const hand = bestHand(hole, board, v.game, v.deck)!
+    const idx = order.indexOf(hand.cat)
+    const fits = idx >= place && order.length - 1 - idx >= 3 - place
+    if (!fits) continue
+    const any = bestAnyFive([...hole, ...board], v.deck)
+    const trap = any.cat !== hand.cat && any.score > hand.score ? any : null
+    if (wantTrap !== !!trap && tries < 400) continue
+    // Una trampa que no entra (la correcta va primera) no se puede mostrar.
+    if (trap && place === 0) continue
+
+    const up = nearest(order.slice(0, idx).reverse(), place, rng, trap?.cat)
+    const down = nearest(order.slice(idx + 1), 3 - place, rng)
+    const opts = new Set<Cat>([hand.cat, ...up, ...down])
+    return { kind: "usable", hole, board, hand, trap, options: order.filter((c) => opts.has(c)) }
+  }
+}
+
+/** `n` jugadas de la lista (de la más cercana a la más lejana), casi siempre las cercanas; `must` va sí o sí. */
+function nearest(cats: Cat[], n: number, rng: Rng, must?: Cat): Cat[] {
+  const out = must === undefined ? [] : [must]
+  const rest = cats.filter((c) => c !== must)
+  while (out.length < n) {
+    const i = rest.length > n - out.length && rng() < 0.15 ? 1 : 0
+    out.push(...rest.splice(i, 1))
+  }
+  return out
+}
+
+/**
+ * Como se armaba hasta el 30/12/2026: la correcta caía tercera más del 80% de
+ * las veces. Queda solo para que los desafíos ya jugados no cambien.
+ */
+export function makeUsableBefore(v: Variant, rng: Rng = Math.random): UsableDrill {
   const holeCount = GAMES[v.game].holeCount
   // En Omaha y Manhattan, casi siempre buscamos una mano con trampa: es
   // donde se equivoca el que recién empieza.

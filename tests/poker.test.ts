@@ -828,6 +828,38 @@ describe("ejercicios escondidos del menú", () => {
   })
 })
 
+describe("¿Qué tenés?: en qué lugar cae la correcta", () => {
+  it("ningún lugar se lleva la mayoría, en cada juego y dificultad", async () => {
+    const { makeUsable } = await import("../lib/poker/drills")
+    const { withDifficulty } = await import("../lib/poker/difficulty")
+    const { seededRng } = await import("../lib/poker/cards")
+    const rng = seededRng(7)
+    for (const game of ["holdem", "omaha", "manhattan"] as const)
+      for (const deck of ["long", "short"] as const)
+        for (const level of ["facil", "media", "dificil"] as const) {
+          const make = withDifficulty("usable", makeUsable, level)
+          const places = [0, 0, 0, 0]
+          for (let i = 0; i < 150; i++) {
+            const d = make({ game, deck }, rng)
+            expect(d.options).toHaveLength(4)
+            if (d.trap) expect(d.options).toContain(d.trap.cat)
+            places[d.options.indexOf(d.hand.cat)]++
+          }
+          expect(Math.max(...places) / 150, `${game} ${deck} ${level}: ${places}`).toBeLessThan(0.5)
+        }
+  })
+
+  it("los desafíos ya jugados siguen con las preguntas de antes", async () => {
+    const { makeUsableBefore } = await import("../lib/poker/drills")
+    const { dailyChallenge, USABLE_PLACES_FROM } = await import("../lib/poker/training")
+    const { seededRng } = await import("../lib/poker/cards")
+    expect(USABLE_PLACES_FROM).toBe("2026-12-31")
+    expect(dailyChallenge("2026-12-30")).toHaveLength(10)
+    const v = { game: "omaha", deck: "long" } as const
+    expect(makeUsableBefore(v, seededRng(1))).toEqual(makeUsableBefore(v, seededRng(1)))
+  })
+})
+
 describe("Entrenar ahora", () => {
   it("10 preguntas de los ejercicios del menú, sin repetir dos seguidas", async () => {
     const { quickSession, MENU_DRILLS, HIDDEN_DRILLS } = await import("../lib/poker/training")

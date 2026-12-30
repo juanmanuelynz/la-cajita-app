@@ -8,7 +8,6 @@
 // manos: esos reciben el rango buscado y lo filtran con una simulación rápida.
 
 import type { Rng } from "./cards"
-import { Cat } from "./evaluator"
 import {
   makeCompare,
   makeLuz,
@@ -53,8 +52,9 @@ export function difficultyScore(d: Scored | CompareDrill | LuzDrill | { kind: st
     case "usable": {
       const u = d as UsableDrill
       // La trampa (lo que parece que tenés y no podés armar) es lo difícil.
-      if (u.trap) return 1
-      return u.hand.cat >= Cat.Straight ? 0.4 : 0.1
+      // Sin trampa todas valen igual: preferir las manos fuertes haría que la
+      // correcta cayera casi siempre en el primer botón.
+      return u.trap ? 1 : 0.1
     }
     case "whoWins": {
       const w = d as WhoWinsDrill

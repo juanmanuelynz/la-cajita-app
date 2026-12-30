@@ -137,6 +137,10 @@ otro juego tiene que tener el error medido (`scripts/lab/`) o la etiqueta Beta.
   (`GTO_IN_DAILY_FROM`) y va **al
   final** de la lista de ejercicios. Usar una fecha que todavía no llegó (mañana
   o después), así nadie lo jugó con otras preguntas.
+- Lo mismo si cambia un generador: `LUZ_FREE_FROM` y, desde el 31/12/2026,
+  `USABLE_PLACES_FROM` (en ¿Qué tenés? la correcta caía tercera más del 80% de
+  las veces; ahora `makeUsable` sortea el lugar y `makeUsableBefore` queda para
+  los días viejos).
 - Los ejercicios en `BETA_DRILLS` (hoy los cuatro de valor esperado) no entran
   nunca; en el menú llevan la etiqueta Beta.
 
