@@ -2,6 +2,7 @@
 
 import { seededRng, type Rng } from "./cards"
 import { makePreflopVs } from "./preflop-vs"
+import { makeTourney, type TourneyDrill } from "./tourney"
 import { makeGto } from "./gto"
 import { makeBetOrCheck, makeCallDown, makeSemiBluff, makeShove } from "./ev"
 import { LUZ_FREE_BEFORE, makeCompare, makeLuz, makeOuts, makePotOdds, makePreflop, makeUsable, makeWhoWins } from "./drills"
@@ -78,13 +79,22 @@ const MAKERS = {
   callDown: (v: Variant, rng: Rng = Math.random) => makeCallDown(v, rng),
 } satisfies Record<DrillId, (v: Variant, rng?: Rng) => unknown>
 
+/**
+ * El generador para practicar (el Desafío usa siempre MAKERS, para que los días
+ * viejos no cambien). Posiciones en Hold'em Long es la de torneo (tourney.ts).
+ */
+function practiceMaker(drill: DrillId, v: Variant) {
+  const make = drill === "preflop" && v.game === "holdem" && v.deck === "long" ? (_v: Variant, rng?: Rng) => makeTourney(rng) : MAKERS[drill]
+  return make as (v: Variant, rng?: Rng) => { kind: string }
+}
+
 export type DailyQuestion =
   | { drill: "usable"; variant: Variant; data: ReturnType<typeof makeUsable> }
   | { drill: "whoWins"; variant: Variant; data: ReturnType<typeof makeWhoWins> }
   | { drill: "outs"; variant: Variant; data: ReturnType<typeof makeOuts> }
   | { drill: "potOdds"; variant: Variant; data: ReturnType<typeof makePotOdds> }
   | { drill: "compare"; variant: Variant; data: ReturnType<typeof makeCompare> }
-  | { drill: "preflop"; variant: Variant; data: ReturnType<typeof makePreflop> }
+  | { drill: "preflop"; variant: Variant; data: ReturnType<typeof makePreflop> | TourneyDrill }
   | { drill: "luz"; variant: Variant; data: ReturnType<typeof makeLuz> }
   | { drill: "gto"; variant: Variant; data: ReturnType<typeof makeGto> }
   | { drill: "preflopVs"; variant: Variant; data: ReturnType<typeof makePreflopVs> }
@@ -292,13 +302,16 @@ export function answerContext(data: unknown): { street: TrainingStreet | null; s
     seat?: number
     players?: number
     pos?: string
-    table?: 4 | 5 | 6
+    table?: number
     hero?: unknown
   }
   const kind = d?.kind as DrillId | undefined
   if (!kind) return { street: null, seat: null }
   if (kind === "outs" || kind === "potOdds" || kind === "semiBluff") {
     return { street: d.street === "flop" || d.street === "turn" ? d.street : null, seat: null }
+  }
+  if (d.kind === "tourney") {
+    return { street: "preflop", seat: d.pos === "BTN" ? "reparte" : d.pos === "SB" ? "ciega" : d.pos === "UTG" ? "primero" : "medio" }
   }
   const street = FIXED_STREET[kind] ?? null
   if (kind === "luz" && d.seat && d.players) {
@@ -310,7 +323,7 @@ export function answerContext(data: unknown): { street: TrainingStreet | null; s
   }
   if (kind === "preflop" && d.pos && d.table) {
     const seat: TrainingSeat =
-      d.pos === "BU" ? "reparte" : d.pos === "SB" ? "ciega" : POSITIONS_BY_TABLE[d.table][0] === d.pos ? "primero" : "medio"
+      d.pos === "BU" ? "reparte" : d.pos === "SB" ? "ciega" : POSITIONS_BY_TABLE[d.table as 4 | 5 | 6][0] === d.pos ? "primero" : "medio"
     return { street, seat }
   }
   return { street, seat: null }
@@ -396,7 +409,7 @@ export function practiceSession(
   difficulty: Difficulty = "media",
 ): DailyQuestion[] {
   return practicePlan(spots, rng).map(({ drill, variant }) => {
-    const make = withDifficulty(drill, MAKERS[drill] as (v: Variant, rng?: () => number) => { kind: string }, difficulty)
+    const make = withDifficulty(drill, practiceMaker(drill, variant), difficulty)
     return { drill, variant, data: make(variant, rng) } as DailyQuestion
   })
 }
@@ -419,7 +432,7 @@ export function quickSession(rng: () => number = Math.random, difficulty: Diffic
     const drill = pool[Math.floor(rng() * pool.length)]
     const mixed: Variant = { game: games[Math.floor(rng() * games.length)], deck: rng() < 0.5 ? "long" : "short" }
     const variant: Variant = drill === "preflop" ? { game: "holdem", deck: "long" } : mixed
-    const make = withDifficulty(drill, MAKERS[drill] as (v: Variant, rng?: () => number) => { kind: string }, difficulty)
+    const make = withDifficulty(drill, practiceMaker(drill, variant), difficulty)
     out.push({ drill, variant, data: make(variant, rng) } as DailyQuestion)
     prev = drill
   }

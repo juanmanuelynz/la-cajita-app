@@ -1,20 +1,23 @@
-// Lecciones de Aprender (Poker): las reglas del póker con ciegas (Hold'em,
-// Omaha y Manhattan), pedidas el 28/11/2026. Las reglas generales son las de
-// cualquier mesa de casino (orden de habla, mínimos, all-in, quién muestra
-// primero: las mismas que usa la Mesa de práctica, lib/poker/table.ts); lo
-// propio de La Cajita (Manhattan, short deck) sale del evaluador. La última,
-// "Cómo jugamos nosotros: con luz", son las reglas de la casa que confirmó el
-// grupo el 28/11/2026 (las mismas que la Mesa de práctica con luz).
+// Lecciones de Aprender (Poker), en tres partes desde el 30/12/2026 (pedido:
+// no mezclar luz con ciegas): lo básico (vale siempre), La Cajita (con luz) y
+// Torneo (con ciegas). Las reglas generales son las de cualquier mesa de casino
+// y las mismas que usa la Mesa de práctica (lib/poker/table.ts); lo propio de
+// La Cajita (Manhattan, short deck) sale del evaluador, y las reglas con luz
+// son las que confirmó el grupo el 28/11/2026. `id` es con lo que se guarda
+// cada lección como leída: a una nueva, el número que sigue (el próximo es 18).
 
 import type { ReactNode } from "react"
 import type { Lesson } from "@/components/lessons-menu"
 import { parseCards } from "@/lib/poker/cards"
 import type { DrillId } from "@/lib/poker/drill-ids"
+import { POSITION_INFO, type PositionName } from "@/lib/poker/positions"
 import { GAMES, type Variant } from "@/lib/poker/variants"
+import { cn } from "@/lib/utils"
 import { HandRankings } from "./hand-rankings"
 import { OmahaPrinciples } from "./omaha-principles"
 import { CardRow } from "./playing-card"
 import { PreflopRanges } from "./preflop"
+import { TourneyRanges } from "./tourney-drill"
 
 function Tip({ children }: { children: ReactNode }) {
   return <p className="rounded-lg border-l-4 border-primary bg-primary/10 px-3 py-2 text-sm">{children}</p>
@@ -45,14 +48,43 @@ const List = ({ children }: { children: ReactNode }) => <ul className="list-disc
 const Steps = ({ children }: { children: ReactNode }) => <ol className="list-decimal space-y-1 pl-5">{children}</ol>
 
 export interface PokerLesson extends Lesson {
+  id: number
   /** Ejercicio de Entrenar para practicar lo de la lección. */
   practice?: { drill: Exclude<DrillId, "preflopVs">; label: string }
 }
 
+export interface PokerPart {
+  id: "basico" | "cajita" | "torneo"
+  /** Botón para elegirla. */
+  tab: string
+  hint: string
+  title: string
+  subtitle: string
+  lessons: PokerLesson[]
+}
+
+/** Las dos formas de jugar, comparadas (reglas de la casa y de la Mesa de práctica). */
+const VERSUS: { what: string; luz: string; ciegas: string }[] = [
+  { what: "Antes de repartir", luz: "Pone la luz cada uno que quiere entrar", ciegas: "Ponen dos: ciega chica y ciega grande (y a veces todos, el ante)" },
+  { what: "Si no querés jugar", luz: "No entrás y no ponés nada", ciegas: "Te vas sin poner nada, salvo las ciegas cuando te tocan (y el ante)" },
+  { what: "Antes del flop", luz: "Se puede pasar: la luz no es una apuesta", ciegas: "Hay que pagar la ciega grande, subir o irse" },
+  { what: "Habla primero desde el flop", luz: "El último que apostó o subió", ciegas: "El primero a la izquierda del botón" },
+  { what: "Apuesta mínima", luz: "La luz, igual toda la noche", ciegas: "La ciega grande, que va subiendo" },
+  { what: "Sin fichas", luz: "Otra cajita, entre manos", ciegas: "Quedás afuera" },
+]
+
 /** `picker` es el selector de juego y mazo de Entrenar; `variant`, lo elegido. */
-export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: Variant }): PokerLesson[] {
+export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: Variant }): PokerPart[] {
   return [
     {
+      id: "basico",
+      tab: "Lo básico",
+      hint: "vale siempre",
+      title: "Lo básico",
+      subtitle: "Vale para La Cajita y para un torneo.",
+      lessons: [
+    {
+      id: 0,
       title: "Las jugadas",
       summary: "De la escalera real a la carta alta",
       practice: { drill: "whoWins", label: "Practicar: ¿Quién gana?" },
@@ -69,6 +101,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
       ),
     },
     {
+      id: 1,
       title: "Long y Short",
       summary: "Mazo de 52 o de 36 cartas",
       practice: { drill: "compare", label: "Practicar: ¿Cuál es mejor?" },
@@ -104,6 +137,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
       ),
     },
     {
+      id: 2,
       title: "Hold'em, Omaha y Manhattan",
       summary: "Cuántas cartas te tocan y cuántas usás",
       practice: { drill: "usable", label: "Practicar: ¿Qué tenés?" },
@@ -138,44 +172,9 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
       ),
     },
     {
-      title: "El botón y las ciegas",
-      summary: "Quién reparte y quién pone antes de ver las cartas",
-      body: () => (
-        <>
-          <p>
-            En cada mano, uno de la mesa es el que <b>reparte</b>: se lo marca con el <b>botón</b> (la ficha con la
-            «D»). Después de cada mano el botón pasa al de su izquierda, así todos van rotando.
-          </p>
-          <H>Las ciegas</H>
-          <p>Antes de repartir, los dos de la izquierda del botón ponen plata sin ver sus cartas:</p>
-          <List>
-            <li>
-              <b>Ciega chica:</b> el de la izquierda del botón. Suele ser la mitad de la grande.
-            </li>
-            <li>
-              <b>Ciega grande:</b> el siguiente. Es la apuesta mínima de la mano.
-            </li>
-          </List>
-          <p>
-            Así siempre hay algo en el pozo para pelear. Como el botón rota, todos ponen las ciegas la misma cantidad de
-            veces.
-          </p>
-          <H>El reparto</H>
-          <p>
-            Se reparte de a una carta, empezando por la ciega chica y siguiendo hacia la izquierda, hasta que cada uno
-            tiene las suyas (2 en Hold&apos;em, 4 en Omaha, 5 en Manhattan). Antes del flop, del turn y del river se
-            «quema» una carta: se descarta boca abajo, para que nadie pueda ver la que viene.
-          </p>
-          <Tip>
-            <b>Mano a mano</b> (quedan dos) cambia: el que tiene el botón pone la ciega chica y el otro la grande.
-          </Tip>
-        </>
-      ),
-    },
-    {
+      id: 4,
       title: "Las rondas de apuestas",
       summary: "Antes del flop, flop, turn y river",
-      practice: { drill: "preflop", label: "Practicar: Posiciones" },
       body: () => (
         <>
           <H>Lo que podés hacer cuando te toca</H>
@@ -200,8 +199,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
           <H>Las cuatro rondas</H>
           <Steps>
             <li>
-              <b>Antes del flop</b>, con tus cartas nomás. Habla primero el de la izquierda de la ciega grande y la
-              grande habla última: si nadie subió, puede pasar o subir (ya puso la apuesta).
+              <b>Antes del flop</b>, con tus cartas nomás.
             </li>
             <li>
               <b>Flop:</b> se dan vuelta 3 cartas en la mesa.
@@ -214,52 +212,18 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
             </li>
           </Steps>
           <p>
-            Desde el flop habla primero el primero que sigue en la mano a la izquierda del botón, y el botón habla
-            último. Hablar último es una ventaja: decidís sabiendo qué hicieron los demás.
+            Se habla siempre hacia la izquierda. <b>Quién habla primero</b> cambia si se juega con luz o con ciegas: está en
+            cada parte. Hablar último es una ventaja: decidís sabiendo qué hicieron los demás.
           </p>
           <p>
-            Una ronda termina cuando todos los que siguen pusieron lo mismo (o pasaron). Si en algún momento quedan todos
-            ido menos uno, ese gana el pozo sin mostrar.
+            Una ronda termina cuando todos los que siguen pusieron lo mismo (o pasaron). Si en algún momento se fueron todos
+            menos uno, ese gana el pozo sin mostrar.
           </p>
-          <Tip>
-            Mano a mano: antes del flop el botón (ciega chica) habla primero; desde el flop, último.
-          </Tip>
         </>
       ),
     },
     {
-      title: "Cuánto se puede apostar",
-      summary: "Sin límite y límite del pozo",
-      practice: { drill: "potOdds", label: "Practicar: ¿Call o fold?" },
-      body: () => (
-        <>
-          <H>Sin límite (no limit)</H>
-          <List>
-            <li>
-              La apuesta mínima es la <b>ciega grande</b>.
-            </li>
-            <li>
-              Para subir tenés que subir <b>al menos lo mismo que la última subida</b>. Si apostaron $200 y otro subió a
-              $600 (subió $400), el siguiente tiene que subir a $1.000 o más.
-            </li>
-            <li>
-              El máximo son todas tus fichas: el <b>all-in</b>.
-            </li>
-          </List>
-          <H>Límite del pozo (pot limit)</H>
-          <p>
-            Igual que sin límite, pero lo más que podés subir es <b>lo que habría en el pozo después de pagar</b>. Si en
-            el pozo hay $1.000 y te apuestan $500: pagás $500 (el pozo queda en $2.000) y podés subir $2.000 más, o sea a
-            $2.500.
-          </p>
-          <Tip>
-            En los casinos el Hold&apos;em se juega casi siempre sin límite y el Omaha casi siempre con límite del pozo.
-            La Mesa de práctica juega los tres juegos sin límite.
-          </Tip>
-        </>
-      ),
-    },
-    {
+      id: 6,
       title: "All-in y pozo aparte",
       summary: "Cuando alguien no tiene fichas para pagar",
       body: () => (
@@ -291,6 +255,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
       ),
     },
     {
+      id: 7,
       title: "Mostrar las cartas",
       summary: "Quién muestra primero y cómo se reparte",
       practice: { drill: "whoWins", label: "Practicar: ¿Quién gana?" },
@@ -324,32 +289,54 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
       ),
     },
     {
-      title: "Con qué manos entrar",
-      summary: "Qué manos jugar antes del flop",
-      practice: { drill: "preflop", label: "Practicar: Posiciones" },
+      id: 13,
+      title: "Con luz o con ciegas",
+      summary: "Las dos formas de jugar, lado a lado",
       body: () => (
         <>
           <p>
-            La mayoría de las manos se tiran antes del flop. Cuanto más cerca del botón estás, más manos podés jugar,
-            porque hablás después que los demás en todas las rondas.
+            Hasta acá todo vale siempre. Lo que cambia es <b>cómo se pone plata antes de ver las cartas</b>, y con eso cambia
+            bastante el juego.
           </p>
-          {picker}
-          <PreflopRanges variant={variant} />
-          <OmahaPrinciples variant={variant} />
+          <div className="overflow-hidden rounded-xl border text-sm">
+            <div className="grid grid-cols-2 bg-muted font-bold">
+              <div className="p-2">La Cajita · luz</div>
+              <div className="border-l p-2">Torneo · ciegas</div>
+            </div>
+            {VERSUS.map((v) => (
+              <div key={v.what} className="border-t">
+                <div className="px-2 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{v.what}</div>
+                <div className="grid grid-cols-2">
+                  <div className="px-2 pb-2">{v.luz}</div>
+                  <div className="border-l px-2 pb-2">{v.ciegas}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p>Cada una tiene su parte acá en Aprender: elegila arriba, en el menú.</p>
         </>
       ),
     },
+      ],
+    },
     {
-      title: "Cómo jugamos nosotros: con luz",
-      summary: "Las reglas de la casa en La Cajita",
-      practice: { drill: "luz", label: "Practicar: Con luz" },
+      id: "cajita",
+      tab: "La Cajita",
+      hint: "con luz",
+      title: "La Cajita, con luz",
+      subtitle: "Cómo jugamos nosotros.",
+      lessons: [
+    {
+      id: 9,
+      title: "La luz",
+      summary: "Quién entra a la mano y cuánto pone",
       body: () => (
         <>
           <p>
-            En La Cajita no hay ciegas: se juega con <b>luz</b>. Todo lo demás (las jugadas, cómo se arma la mano en
-            cada juego, el all-in, mostrar las cartas) es igual que en las lecciones anteriores.
+            En La Cajita no hay ciegas: se juega con <b>luz</b>. Las jugadas, cómo se arma la mano en cada juego, el
+            all-in y mostrar las cartas son como en Lo básico.
           </p>
-          <H>La luz</H>
+          <H>Cómo se pone</H>
           <List>
             <li>
               <b>Antes de repartir</b>, cada uno decide si entra a la mano. Los que entran ponen la luz; los que no,
@@ -362,7 +349,15 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
               La luz va al pozo pero no es una apuesta: antes del flop <b>se puede pasar</b>.
             </li>
           </List>
-          <H>Quién habla primero</H>
+        </>
+      ),
+    },
+    {
+      id: 11,
+      title: "Quién habla primero",
+      summary: "El que apuesta manda en la ronda siguiente",
+      body: () => (
+        <>
           <List>
             <li>
               Siempre arranca <b>la mano</b>: el primero a la izquierda del que reparte (entre los que entraron).
@@ -378,6 +373,15 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
             todos, en el turn sigue hablando primero Caro. Si en el turn Ana apuesta, en el river habla primero{" "}
             <b>Ana</b>.
           </div>
+        </>
+      ),
+    },
+    {
+      id: 12,
+      title: "Las apuestas y las cajitas",
+      summary: "Mínimo, cajitas de más y cartas quemadas",
+      body: () => (
+        <>
           <H>Cuánto se apuesta</H>
           <List>
             <li>
@@ -402,6 +406,231 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
           </p>
         </>
       ),
+    },
+    {
+      id: 17,
+      title: "¿Cuándo pagar?",
+      summary: "La cuenta con las luces adentro del pozo",
+      practice: { drill: "luz", label: "Practicar: Con luz" },
+      body: () => (
+        <>
+          <p>
+            Como todos los que entraron pusieron luz, <b>antes de la primera apuesta ya hay plata en el pozo</b>. Eso abarata
+            pagar.
+          </p>
+          <H>La cuenta</H>
+          <p>
+            Dividí lo que te cuesta pagar por lo que va a quedar en el pozo después de que pagues. Si ganás más seguido que eso,
+            conviene pagar.
+          </p>
+          <div className="rounded-xl bg-muted p-3 text-sm">
+            Entran 5 con luz de $100: hay $500. Uno apuesta $300 y los demás se van. Pagar te cuesta $300 y el pozo queda en
+            $1.100: 300 ÷ 1.100 = <b>27%</b>. Sin las luces, pagarías $300 para un pozo de $600: haría falta ganar el{" "}
+            <b>50%</b>.
+          </div>
+          <Tip>
+            Lo que ya pusiste no cuenta: la luz y lo que apostaste antes ya son del pozo. Mirá solo lo que te falta pagar.
+          </Tip>
+          <p>Si nadie apostó, nunca te vayas: pasar es gratis.</p>
+        </>
+      ),
+    },
+      ],
+    },
+    {
+      id: "torneo",
+      tab: "Torneo",
+      hint: "con ciegas",
+      title: "Torneo, con ciegas",
+      subtitle: "Ciegas que suben, posiciones y pocas fichas.",
+      lessons: [
+    {
+      id: 14,
+      title: "Cómo es un torneo",
+      summary: "Fichas, niveles y eliminación",
+      body: () => (
+        <>
+          <List>
+            <li>
+              Todos arrancan con <b>las mismas fichas</b>. No son plata: no te podés levantar y cambiarlas.
+            </li>
+            <li>
+              Las ciegas <b>suben por niveles</b>, cada tantos minutos. Con las mismas fichas, cada vez te alcanza para menos.
+            </li>
+            <li>
+              El que se queda sin fichas <b>queda afuera</b> (algunos torneos dejan volver a entrar al principio).
+            </li>
+            <li>Cuando se va gente, las mesas se juntan, hasta que queda una sola: la mesa final.</li>
+            <li>Se cobra según el puesto, no según las fichas.</li>
+          </List>
+          <H>Contá en ciegas, no en fichas</H>
+          <p>
+            Lo que importa es <b>cuántas ciegas grandes te quedan</b>. Con 20.000 fichas y la ciega grande en 1.000 tenés 20
+            ciegas. Si sube a 2.000, sin perder una mano te quedan 10.
+          </p>
+          <Tip>
+            Esperar siempre la mano perfecta sale caro: las ciegas y el ante te van comiendo. Por eso con pocas ciegas se juegan{" "}
+            <b>más</b> manos, no menos.
+          </Tip>
+          <p>
+            Lo podés practicar en la Mesa de práctica (tipo de mesa: Torneo) y en «Últimos 20 de un torneo», en Ejercicios.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 3,
+      title: "El botón, las ciegas y el ante",
+      summary: "Quién reparte y quién pone antes de ver las cartas",
+      body: () => (
+        <>
+          <p>
+            En cada mano, uno de la mesa es el que <b>reparte</b>: se lo marca con el <b>botón</b> (la ficha con la
+            «D»). Después de cada mano el botón pasa al de su izquierda, así todos van rotando.
+          </p>
+          <H>Las ciegas</H>
+          <p>Antes de repartir, los dos de la izquierda del botón ponen fichas sin ver sus cartas:</p>
+          <List>
+            <li>
+              <b>Ciega chica:</b> el de la izquierda del botón. Suele ser la mitad de la grande.
+            </li>
+            <li>
+              <b>Ciega grande:</b> el siguiente. Es la apuesta mínima de la mano.
+            </li>
+          </List>
+          <p>
+            Así siempre hay algo en el pozo para pelear. Como el botón rota, todos ponen las ciegas la misma cantidad de
+            veces.
+          </p>
+          <H>El ante</H>
+          <p>
+            En muchos torneos, además, <b>cada uno</b> pone una ficha chica en todas las manos: el ante. Va al pozo y no
+            cuenta como apuesta. Con ante hay más para ganar antes del flop, así que conviene pelear más manos.
+          </p>
+          <H>El reparto</H>
+          <p>
+            Se reparte de a una carta, empezando por la ciega chica y siguiendo hacia la izquierda, hasta que cada uno
+            tiene las suyas (2 en Hold&apos;em, 4 en Omaha, 5 en Manhattan). Antes del flop, del turn y del river se
+            «quema» una carta: se descarta boca abajo, para que nadie pueda ver la que viene.
+          </p>
+          <Tip>
+            <b>Mano a mano</b> (quedan dos) cambia: el que tiene el botón pone la ciega chica y el otro la grande.
+          </Tip>
+        </>
+      ),
+    },
+    {
+      id: 15,
+      title: "Las posiciones",
+      summary: "UTG, HJ, CO, BTN… y quién habla primero",
+      practice: { drill: "preflop", label: "Practicar: Posiciones" },
+      body: () => (
+        <>
+          <p>
+            Cada lugar tiene un nombre según lo lejos que está del botón. Es de lo más importante en un torneo: con la misma
+            mano, en un lugar subís y en otro la tirás.
+          </p>
+          <ul className="space-y-2">
+            {(Object.keys(POSITION_INFO) as PositionName[]).map((p) => (
+              <li key={p} className="flex gap-2 text-sm">
+                <b className={cn("h-5 w-14 shrink-0 rounded text-center text-xs leading-5", p === "BTN" ? "bg-amber-400 text-black" : "bg-muted")}>{p}</b>
+                <span>
+                  <b>{POSITION_INFO[p].name}.</b> <span className="text-muted-foreground">{POSITION_INFO[p].hint}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-muted-foreground">Es una mesa de 8. Con 6 no están UTG+1 ni LJ.</p>
+          <H>Quién habla primero</H>
+          <List>
+            <li>
+              <b>Antes del flop:</b> UTG, el de la izquierda de la ciega grande. La grande habla última: si nadie subió, puede
+              pasar o subir.
+            </li>
+            <li>
+              <b>Desde el flop:</b> el primero que sigue en la mano a la izquierda del botón. El botón habla último.
+            </li>
+            <li>
+              <b>Mano a mano:</b> el botón es la ciega chica. Antes del flop habla primero; desde el flop, último.
+            </li>
+          </List>
+        </>
+      ),
+    },
+    {
+      id: 5,
+      title: "Cuánto se puede apostar",
+      summary: "Sin límite y límite del pozo",
+      practice: { drill: "potOdds", label: "Practicar: ¿Call o fold?" },
+      body: () => (
+        <>
+          <H>Sin límite (no limit)</H>
+          <List>
+            <li>
+              La apuesta mínima es la <b>ciega grande</b>.
+            </li>
+            <li>
+              Para subir tenés que subir <b>al menos lo mismo que la última subida</b>. Si apostaron 200 y otro subió a 600
+              (subió 400), el siguiente tiene que subir a 1.000 o más.
+            </li>
+            <li>
+              El máximo son todas tus fichas: el <b>all-in</b>.
+            </li>
+          </List>
+          <H>Límite del pozo (pot limit)</H>
+          <p>
+            Igual que sin límite, pero lo más que podés subir es <b>lo que habría en el pozo después de pagar</b>. Si en
+            el pozo hay 1.000 y te apuestan 500: pagás 500 (el pozo queda en 2.000) y podés subir 2.000 más, o sea a 2.500.
+          </p>
+          <Tip>
+            En los casinos el Hold&apos;em se juega casi siempre sin límite y el Omaha casi siempre con límite del pozo.
+            La Mesa de práctica juega los tres juegos sin límite.
+          </Tip>
+        </>
+      ),
+    },
+    {
+      id: 8,
+      title: "Con qué manos entrar",
+      summary: "Qué manos jugar antes del flop",
+      practice: { drill: "preflop", label: "Practicar: Posiciones" },
+      body: () => (
+        <>
+          <p>
+            La mayoría de las manos se tiran antes del flop. Cuanto más cerca del botón estás, más manos podés jugar, porque
+            quedan menos por hablar y después del flop decidís viendo lo que hicieron los demás.
+          </p>
+          <p>Con 15 ciegas o más, cuando todos los de antes hicieron fold, estas son las manos para subir.</p>
+          {picker}
+          {variant.game === "holdem" && variant.deck === "long" ? <TourneyRanges mode="raise" /> : <PreflopRanges variant={variant} />}
+          <OmahaPrinciples variant={variant} />
+        </>
+      ),
+    },
+    {
+      id: 16,
+      title: "Pocas ciegas: all-in o fold",
+      summary: "Qué hacer con menos de 14",
+      practice: { drill: "preflop", label: "Practicar: Posiciones" },
+      body: () => (
+        <>
+          <p>
+            Con menos de 14 ciegas casi no queda lugar para subir chico y después irse: ya pusiste demasiado. Cuando te llega el
+            turno y nadie entró, las opciones son <b>all-in o fold</b>.
+          </p>
+          <p>
+            El all-in gana de dos maneras: porque se van todos y te llevás las ciegas y los antes, o porque te pagan y ganás la
+            mano. Pagar un all-in es otra cosa: ahí solo ganás de la segunda, así que hace falta una mano mejor.
+          </p>
+          <TourneyRanges mode="push" />
+          <Tip>
+            Las tablas son para <b>Hold&apos;em Long</b> y con ante. Sin ante, la fuente dice de dividir los límites por 1,75:
+            «menos de 14» pasa a ser «menos de 8». Para Omaha y Short no encontramos tablas publicadas.
+          </Tip>
+        </>
+      ),
+    },
+      ],
     },
   ]
 }

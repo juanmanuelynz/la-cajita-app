@@ -14,6 +14,8 @@ import type { CajitaAppName } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 export interface Lesson {
+  /** Con qué número se guarda como leída; sin él, su lugar en la lista. No reusar números. */
+  id?: number
   title: string
   /** Una línea para el menú. */
   summary: string
@@ -30,11 +32,12 @@ export function LessonsMenu({
   practice,
   onOpenChange,
   app,
+  header,
 }: {
   lessons: Lesson[]
   /** Para contar las lecciones abiertas (Configuración → Uso). */
   app: CajitaAppName
-  /** Dónde se guardan las leídas (índices). */
+  /** Dónde se guardan las leídas (ver Lesson.id). */
   storageKey: string
   /** Clave para useBackToClose. */
   backKey: string
@@ -46,7 +49,10 @@ export function LessonsMenu({
   /** Botón para practicar lo de esa lección (debajo de la lección), si hay. */
   practice?: (index: number) => { label: string; onClick: () => void } | null
   onOpenChange?: (open: boolean) => void
+  /** Va arriba del menú (no dentro de una lección). */
+  header?: ReactNode
 }) {
+  const idOf = (i: number) => lessons[i].id ?? i
   const [open, setOpen] = useState<number | null>(null)
   const [read, setRead] = useState<number[]>([])
   const topRef = useRef<HTMLDivElement>(null)
@@ -63,10 +69,11 @@ export function LessonsMenu({
     onOpenChange?.(open !== null)
     if (open === null) return
     topRef.current?.scrollIntoView({ block: "start" })
-    track(app, "lesson", String(open))
+    const id = idOf(open)
+    track(app, "lesson", String(id))
     setRead((prev) => {
-      if (prev.includes(open)) return prev
-      const next = [...prev, open]
+      if (prev.includes(id)) return prev
+      const next = [...prev, id]
       try {
         localStorage.setItem(storageKey, JSON.stringify(next))
       } catch {}
@@ -90,7 +97,7 @@ export function LessonsMenu({
     close()
   }
 
-  const nextUnread = lessons.findIndex((_, i) => !read.includes(i))
+  const nextUnread = lessons.findIndex((_, i) => !read.includes(idOf(i)))
 
   if (open !== null) {
     const lesson = lessons[open]
@@ -150,14 +157,15 @@ export function LessonsMenu({
 
   return (
     <div className="space-y-3 pt-4 pb-8">
+      {header}
       <div className="px-1">
         <h2 className="text-xl font-bold">{title}</h2>
         <p className="text-sm text-muted-foreground">
-          {subtitle} {read.length} de {lessons.length} leídas.
+          {subtitle} {lessons.filter((_, i) => read.includes(idOf(i))).length} de {lessons.length} leídas.
         </p>
       </div>
       {lessons.map((l, i) => {
-        const done = read.includes(i)
+        const done = read.includes(idOf(i))
         const next = i === nextUnread
         return (
           <button

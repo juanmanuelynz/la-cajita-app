@@ -26,10 +26,9 @@ import { LuzDrill } from "@/components/training/luz-drill"
 import { OutsDrill } from "@/components/training/outs-drill"
 import { PotOddsDrill } from "@/components/training/pot-odds-drill"
 import { EquityCalculator } from "@/components/training/equity-calculator"
-import { pokerLessons } from "@/components/training/poker-lessons"
+import { PokerAprender } from "@/components/training/poker-aprender"
 import { GameDeckPicker } from "@/components/training/game-picker"
 import { deckClass } from "@/components/training/playing-card"
-import { LessonsMenu } from "@/components/lessons-menu"
 import { GtoDrill } from "@/components/training/gto-drill"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "@/components/training/ev-drills"
 import { PlayerTypeCard } from "@/components/training/player-type-card"
@@ -77,6 +76,8 @@ interface DrillEntry {
   label: string
   icon: LucideIcon
   isNew?: boolean
+  /** De qué forma de jugar es: con luz (La Cajita) o con ciegas (torneo). */
+  mode?: "La Cajita" | "Torneo"
   /** Todavía no está claro: etiqueta Beta y no entra al desafío (BETA_DRILLS). */
   isBeta?: boolean
 }
@@ -99,7 +100,8 @@ const GROUPS: { title: string; drills: DrillEntry[] }[] = [
   {
     title: "Antes del flop",
     drills: [
-      { id: "preflop", label: "Posiciones", icon: DoorOpen },
+      { id: "luz", label: "Con luz", icon: Coins, mode: "La Cajita" },
+      { id: "preflop", label: "Posiciones", icon: DoorOpen, mode: "Torneo" },
       { id: "vsOpen", label: "Te suben", icon: ArrowUp },
       { id: "vs3bet", label: "Te resuben", icon: ChevronsUp },
     ],
@@ -107,7 +109,6 @@ const GROUPS: { title: string; drills: DrillEntry[] }[] = [
   {
     title: "Pagar o no",
     drills: [
-      { id: "luz", label: "Con luz", icon: Coins },
       { id: "outs", label: "Outs", icon: Target },
       { id: "potOdds", label: "¿Call o fold?", icon: Scale },
       { id: "shove", label: "¿All-in o fold?", icon: Rocket, isBeta: true },
@@ -254,6 +255,7 @@ function DrillMenu({
                     <DrillScene drill={toDrillId(d.id)} />
                   </Felt>
                   <div className={cn("min-w-0 flex-1 px-2.5 pb-3", wide ? "flex flex-col justify-center pt-2" : "pt-1.5")}>
+                    {d.mode && <div className="text-[10px] font-semibold uppercase leading-tight tracking-wide text-primary">{d.mode}</div>}
                     <div className="text-sm font-bold leading-tight">{d.label}</div>
                     <div className="mt-0.5 flex items-center justify-between gap-1 text-[11px] leading-tight text-muted-foreground">
                       <span className="flex min-w-0 items-center gap-1">
@@ -442,7 +444,6 @@ export function EntrenarTab({
   /** Juego en una fila y mazo en otra (ver game-picker.tsx). */
   const picker = <GameDeckPicker game={game} deck={deck} onGame={setGame} onDeck={setDeck} />
 
-  const lessons = pokerLessons({ picker, variant })
   const openPractice = (id: DrillChoice) => {
     setSubtab("ejercicios")
     setDrill(id)
@@ -558,18 +559,11 @@ export function EntrenarTab({
         </TabsContent>
 
         <TabsContent value="aprender" className="pt-1 pb-8 mt-0">
-          <LessonsMenu
-            lessons={lessons}
-            app="poker"
-            storageKey="la-cajita:poker:lecciones-leidas"
-            backKey="poker-leccion"
-            title="Aprender a jugar"
-            subtitle="Las reglas del póker con ciegas: Hold'em, Omaha y Manhattan."
-            finish={{ label: "A practicar", onClick: () => setSubtab("ejercicios") }}
-            practice={(i) => {
-              const p = lessons[i].practice
-              return p ? { label: p.label, onClick: () => openPractice(p.drill) } : null
-            }}
+          <PokerAprender
+            picker={picker}
+            variant={variant}
+            onPractice={openPractice}
+            onFinish={() => setSubtab("ejercicios")}
             onOpenChange={setInLesson}
           />
         </TabsContent>

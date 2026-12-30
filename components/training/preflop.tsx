@@ -7,7 +7,6 @@ import {
   OPEN_RANGES,
   POSITIONS_BY_TABLE,
   PREFLOP_SOURCE,
-  gridClasses,
   openPercent,
   openRange,
   describeClass,
@@ -16,10 +15,13 @@ import {
 } from "@/lib/poker/preflop"
 import { POSITION_INFO, shownPos } from "@/lib/poker/positions"
 import { BETA_VALIDATION, betaThreshold, shortOpens } from "@/lib/poker/preflop-beta"
+import type { TourneyDrill as TourneyData } from "@/lib/poker/tourney"
 import type { Card } from "@/lib/poker/cards"
 import { GAMES, type Variant } from "@/lib/poker/variants"
 import { cn } from "@/lib/utils"
+import { HandGrid } from "./hand-grid"
 import { RingTable, type RingSeat } from "./table-view"
+import { TourneyDrill } from "./tourney-drill"
 import { AnswerButton, DrillShell, answerTone, Stats, pct, useDrill, type DrillProps } from "./drill-shell"
 
 const TABLE_SIZES = [4, 5, 6] as const
@@ -32,32 +34,8 @@ function holdemOpens(v: Variant, cls: HandClass, pos: Position) {
   return v.deck === "long" ? openRange(pos).has(cls) : shortOpens(cls, pos)
 }
 
-/** Grilla 13×13 (9×9 en short): arriba a la derecha las del mismo palo, abajo a la izquierda las de distinto palo. */
-export function RangeGrid({ variant, pos, highlight }: { variant: Variant; pos: Position; highlight?: HandClass | null }) {
-  const grid = gridClasses(variant.deck)
-  return (
-    <div
-      className="grid gap-px rounded overflow-hidden bg-border"
-      style={{ gridTemplateColumns: `repeat(${grid.length}, minmax(0, 1fr))` }}
-    >
-      {grid.flat().map((h) => {
-        const inRange = holdemOpens(variant, h, pos)
-        return (
-          <div
-            key={h}
-            className={cn(
-              "aspect-square flex items-center justify-center leading-none font-medium tabular-nums",
-              grid.length > 9 ? "text-[8px]" : "text-[10px]",
-              inRange ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground",
-              h === highlight && "ring-2 ring-amber-400 ring-inset z-10 font-bold",
-            )}
-          >
-            {h.length === 2 ? h : h.slice(0, 2)}
-          </div>
-        )
-      })}
-    </div>
-  )
+function RangeGrid({ variant, pos, highlight }: { variant: Variant; pos: Position; highlight?: HandClass | null }) {
+  return <HandGrid deck={variant.deck} inRange={(h) => holdemOpens(variant, h, pos)} highlight={highlight} />
 }
 
 export function BetaBadge() {
@@ -134,7 +112,18 @@ function blindSeats(table: 4 | 5 | 6, pos: Position, cards: readonly Card[]): Ri
   }))
 }
 
-export function PreflopDrill(props: DrillProps<PreflopData>) {
+/**
+ * Posiciones. En Hold'em Long es de torneo (tablas publicadas según tus
+ * ciegas, tourney-drill.tsx); los demás juegos no tienen fuente y siguen con el
+ * Beta. Los desafíos viejos traen la suya (`preset`).
+ */
+export function PreflopDrill({ preset, ...rest }: DrillProps<PreflopData | TourneyData>) {
+  if (preset?.kind === "preflop") return <OpenDrill {...rest} preset={preset} />
+  if (preset || isSourced(rest.variant)) return <TourneyDrill {...rest} preset={preset} />
+  return <OpenDrill {...rest} />
+}
+
+function OpenDrill(props: DrillProps<PreflopData>) {
   const { variant } = props
   const [table, setTable] = useState<4 | 5 | 6>(6)
   const make = useCallback((v: Variant) => makePreflop(v, Math.random, table), [table])

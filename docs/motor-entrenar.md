@@ -44,6 +44,8 @@ Están en `lib/poker/evaluator.ts` y los tests las verifican.
 | `lib/poker/review.ts` | Repaso de la mano de la Mesa de práctica: cada vez que te apostaron, pot odds contra tu chance (con lo que sabías, como lee un bot Difícil, y contra las cartas reales si se vieron); tests en `tests/review.test.ts` |
 | `components/training/bot-table.tsx` | Pantalla de "Mesa de práctica": armado (juego fijo o rotando, bots, nivel de los rivales —por defecto el tuyo—, Nano desde el nivel 9, cajita, luz o ciegas), la mesa con `RingTable` y tus botones; la mesa (y lo que Nano aprendió de vos) se guarda en localStorage |
 | `lib/poker/ev.ts` | Ejercicios de valor esperado (¿Apostar o pasar?, Defender contra bluffs con chances, ¿All-in o fold?, ¿Qué le queda?) |
+| `lib/poker/tourney.ts` | Posiciones en torneo: tablas de PokerStrategy para ir all-in y para subir, según lugar y ciegas (datos en `tourney-data.ts`, leídos del color de cada casilla de la fuente; no editar a mano). Tests en `tests/tourney.test.ts` |
+| `components/training/poker-lessons.tsx` | Lecciones de Aprender en tres partes: Lo básico, La Cajita (con luz) y Torneo (con ciegas). Cada una con su `id` fijo |
 | `lib/poker/preflop.ts` | Rangos de apertura con ciegas (PokerStrategy) |
 | `lib/poker/preflop-vs.ts` + `preflop-vs-data.ts` | Pagar / resubir cuando te suben (PokerStrategy) |
 | `lib/poker/preflop-beta.ts` + `preflop-beta-data.ts` | Apertura **Beta** para los juegos sin fuente |
@@ -73,8 +75,8 @@ Nivel de confianza (el mismo del [playbook](playbook-daily-dose-gto.md)):
 | ¿Qué tenés? (`usable`) | Leer la mano | Todos | Exacto | Sí |
 | ¿Quién gana? (`whoWins`) | Leer la mano | Todos | Exacto | Sí |
 | ¿Cuál es mejor? (`compare`) | Leer la mano | Todos | Simulado | Sí |
-| Con luz (`luz`) | Pagar o no | Todos | Simulado (la cuenta de pagar es exacta). Sin apuesta, 5% de las veces | Sí |
-| Posiciones (`preflop`, antes "Abrir (ciegas)") | Antes del flop | Hold'em Long: Fuente; el resto: Beta | Fuente / Beta | Hasta 12/12 |
+| Con luz (`luz`) | Antes del flop (La Cajita) | Todos | Simulado (la cuenta de pagar es exacta). Sin apuesta, 5% de las veces | Sí |
+| Posiciones (`preflop`, antes "Abrir (ciegas)") | Antes del flop (Torneo) | Hold'em Long: torneo con ante, all-in o fold con menos de 14 ciegas y subir o fold con 15 o más; el resto: Beta | Fuente / Beta | Hasta 12/12 |
 | Te suben / Te resuben (`preflopVs`) | Antes del flop (escondido) | Solo Hold'em Long | Fuente | No |
 | Outs (`outs`) | Pagar o no | Todos | Exacto | Sí |
 | ¿Call o fold? (`potOdds`) | Pagar o no | Todos | Exacto | Sí |
@@ -103,6 +105,7 @@ escena en `DrillScene`) y una estrella dorada cuando está **dominado**
 
 Fuentes:
 
+- **PokerStrategy.com**, "Open Raising Charts" y "Open Pushing Charts" (torneo con ante): Posiciones en Hold'em Long.
 - **PokerStrategy.com**, lecciones de 6-max: rangos de apertura y de pagar o
   resubir. Los tests verifican cada rango contra la cantidad de combinaciones
   que publica la fuente. Para mesas de 4 y 5 jugadores la adaptación es nuestra

@@ -248,7 +248,7 @@ const BETA_TRIALS: Record<Variant["game"], number> = { holdem: 0, omaha: 1500, m
 /** Omaha/Manhattan: descartar manos tan cerca del umbral que la simulación no alcanza para decidir. */
 const BETA_MARGIN = 0.025
 
-function holdemCards(deck: "long" | "short", rng: Rng): Card[] {
+export function holdemCards(deck: "long" | "short", rng: Rng): Card[] {
   // Mitad de las veces reparto al azar y mitad una casilla de la grilla al
   // azar (así aparecen más manos de borde y no todo es "tirar").
   if (rng() < 0.5) return deal({ game: "holdem", deck }, 1, 2, 0, rng).holes[0]
