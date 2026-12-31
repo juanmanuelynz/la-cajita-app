@@ -77,19 +77,30 @@ const cl = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
 let tmp: HTMLCanvasElement | undefined
 /** Momentos de la intro, en segundos. */
 export const T = {
-  sign: 1.1,
-  room: 4.3,
-  door: 4.6,
-  walk: 4.9,
-  sit: 7.5,
-  lamp: 8.3,
-  arms: 8.9,
-  look: 9.6,
-  eyes: 10.5,
-  back: 11.9,
-  push: 12.7,
-  logo: 13.0,
-  ready: 15.1,
+  sign: 1.5,
+  room: 7.7,
+  door: 8.2,
+  walk: 8.7,
+  sit: 11.7,
+  lamp: 12.6,
+  arms: 13.7,
+  look: 14.7,
+  eyes: 15.8,
+  back: 17.5,
+  push: 18.5,
+  logo: 19.0,
+  ready: 21.5,
+}
+/** Los tiempos de la apertura, contados desde que cae el letrero (los usan el dibujo y el sonido). */
+const OPEN = {
+  letters: 0.45,
+  letter: 0.06,
+  cards: 1.4,
+  cardGap: 0.25,
+  cardTime: 0.5,
+  arrives: 2.85,
+  title1: 3.2,
+  title2: 3.75,
 }
 const WK = 14
 const RAMP = [
@@ -220,15 +231,15 @@ function drawAttention(c: CanvasRenderingContext2D, now: number, H: number, f: n
     }
   })
   const word = "¡ATENCIÓN!",
-    lit = Math.floor((t - 0.45) / 0.05)
+    lit = Math.floor((t - OPEN.letters) / OPEN.letter)
   for (let i = 0; i < word.length; i++) {
-    const on = i <= lit && (t < 1.05 || (f >> 4) % 4 !== 3)
+    const on = i <= lit && (t < 1.15 || (f >> 4) % 4 !== 3)
     text(c, word[i], 39 + i * 18, top + 23, on ? GREENS[4] : GREENS[0], 3, on ? GREENS[1] : null)
   }
   // los 3, de a uno y desde los costados
   const cardY = Math.round(H * 0.3) - 2
   for (let i = 0; i < 4; i++) {
-    const p = seg(t, 0.85 + i * 0.14, 1.25 + i * 0.14)
+    const p = seg(t, OPEN.cards + i * OPEN.cardGap, OPEN.cards + i * OPEN.cardGap + OPEN.cardTime)
     if (p <= 0) continue
     const go = 1 - (1 - seg(p, 0, 0.6)) ** 2,
       x = 41 + i * 58
@@ -239,7 +250,7 @@ function drawAttention(c: CanvasRenderingContext2D, now: number, H: number, f: n
   c.drawImage(img, pile[0], pile[1], pile[2], pile[3], 0, H - Math.round((pile[3] - 6) * (1 - (1 - seg(t, 0.3, 0.8)) ** 2)), pile[2], pile[3])
   // a quién se viene: dos golpes
   const y0 = cardY + 92
-  if (t > 1.7) {
+  if (t > OPEN.arrives) {
     text(c, "LLEGA", "c", y0, GREENS[3], 2, DARK)
     const line = (part: "t1" | "t2", at: number, y: number) => {
       if (t < at) return
@@ -247,10 +258,10 @@ function drawAttention(c: CanvasRenderingContext2D, now: number, H: number, f: n
         k = 1 + Math.round((1 - seg(t, at, at + 0.1)) * 2)
       c.drawImage(img, px, py, w, h, Math.round((W - w * k) / 2), Math.round(y + (h * (1 - k)) / 2), w * k, h * k)
     }
-    line("t1", 1.85, y0 + 19)
-    line("t2", 2.1, y0 + 84)
+    line("t1", OPEN.title1, y0 + 19)
+    line("t2", OPEN.title2, y0 + 84)
   }
-  if ((t > 1.94 && t < 1.98) || (t > 2.19 && t < 2.23)) {
+  if ([OPEN.title1, OPEN.title2].some((at) => t > at + 0.09 && t < at + 0.13)) {
     c.fillStyle = "rgba(242,250,220,.35)"
     c.fillRect(0, 0, W, H)
   }
@@ -516,28 +527,29 @@ export function playIntroSound(a: BaseAudioContext, t0: number, out: AudioNode, 
   }
   // la hoja: sube en cinco saltos y estalla en un acorde
   for (let i = 0; i < 5; i++) note(0.08 + i * 0.06, [294, 349, 440, 587, 698][i], 0.06, 0.24)
-  for (const n of [147, 440, 587, 880]) note(0.38, n, 0.6, 0.15, "triangle")
+  for (const n of [147, 440, 587, 880]) note(0.38, n, 1.05, 0.15, "triangle")
   noise(0.38, 0.35, 0.5, 7000, 800)
   // apertura: el letrero que cae, las letras que se prenden, los 3 y los dos golpes
   const A = T.sign
   noise(A + 0.33, 0.12, 1, 1400, 200)
-  for (let i = 0; i < 10; i++) note(A + 0.45 + i * 0.05, i % 2 ? 1175 : 880, 0.035, 0.22)
+  for (let i = 0; i < 10; i++) note(A + OPEN.letters + i * OPEN.letter, i % 2 ? 1175 : 880, 0.035, 0.22)
   for (let i = 0; i < 4; i++) {
-    noise(A + 0.85 + i * 0.14, 0.07, 0.6, 6000)
-    note(A + 1.17 + i * 0.14, [587, 698, 880, 1175][i], 0.12, 0.28)
+    const at = A + OPEN.cards + i * OPEN.cardGap
+    noise(at, 0.07, 0.6, 6000)
+    note(at + OPEN.cardTime * 0.8, [587, 698, 880, 1175][i], 0.12, 0.28)
   }
   for (const [at, f] of [
-    [A + 1.92, 73],
-    [A + 2.17, 73],
+    [A + OPEN.title1 + 0.07, 73],
+    [A + OPEN.title2 + 0.07, 73],
   ]) {
     note(at, f * 2.4, 0.3, 0.8, "square", f * 0.6)
     noise(at, 0.25, 1.2, 3000, 100)
     for (const n of [294, 440, 587]) note(at, n, 0.22, 0.16)
   }
-  for (let i = 0; i < 12; i++) noise(A + 2.55 + i * 0.05, 0.04, 0.12 + i * 0.045, 4000, 900)
+  for (let i = 0; i < 12; i++) noise(T.room - 0.65 + i * 0.05, 0.04, 0.12 + i * 0.045, 4000, 900)
   note(T.door, 196, 0.5, 0.12, "sawtooth", 330)
   noise(T.door, 0.4, 0.4, 1400, 300)
-  for (let i = 0; i < 7; i++) noise(T.walk + 0.12 + i * 0.37, 0.11, 0.55 + i * 0.09, 420, 90)
+  for (let i = 0; i < 7; i++) noise(T.walk + 0.12 + (i * (T.sit - T.walk)) / 7, 0.11, 0.55 + i * 0.09, 420, 90)
   // Tema propio, arcade de los 80: re menor, Dm-Bb-C-Dm/A7, bajo saltando en octavas, acordes
   // arpegiados rápido (como los chips de pocas voces) y melodía con onda de pulso. S = una semicorchea.
   const S = 0.11,
@@ -590,6 +602,8 @@ export function playIntroSound(a: BaseAudioContext, t0: number, out: AudioNode, 
       }
     }
   }
+  // mientras se lee el título
+  groove(A + OPEN.title2 + 0.35, T.room - 0.7, { arp: 0.12 })
   groove(T.walk, T.sit, { arp: 0, drums: false, bass: 0.5 })
   groove(T.lamp + 0.3, T.eyes, { lead: 0.26 })
   groove(T.back, T.logo, { arp: 0.14 })
@@ -607,8 +621,9 @@ export function playIntroSound(a: BaseAudioContext, t0: number, out: AudioNode, 
   noise(T.arms + 0.6, 0.08, 0.5, 700, 90)
   noise(T.look, 0.09, 0.7, 5000)
   noise(T.look + 0.07, 0.09, 0.6, 6500)
-  for (let i = 0; i < 20; i++) {
-    const t = i < 12 ? T.back + 0.1 + i * 0.06 : T.push + 0.02 + (i - 12) * 0.035
+  const riffle = Math.floor((T.push - T.back - 0.15) / 0.06)
+  for (let i = 0; i < riffle + 8; i++) {
+    const t = i < riffle ? T.back + 0.1 + i * 0.06 : T.push + 0.02 + (i - riffle) * 0.035
     note(t, 2400 + ((i * 631) % 1500), 0.03, 0.2)
     noise(t, 0.03, 0.4, 8000)
   }

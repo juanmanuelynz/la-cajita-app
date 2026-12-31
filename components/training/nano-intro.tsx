@@ -11,7 +11,7 @@ import { openSynth } from "@/lib/sounds"
 /** Los primeros toques no cuentan: podría ser el doble toque de "Sentarse a jugar". */
 const MIN_MS = 500
 /** Hasta cuándo sigue la música si nadie toca. */
-const MUSIC_END = 26
+const MUSIC_END = T.ready + 11
 
 export function NanoIntro({ onDone }: { onDone: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
