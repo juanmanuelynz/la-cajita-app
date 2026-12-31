@@ -56,6 +56,6 @@ function openLastApp(request: NextRequest) {
 export const config = {
   // Excluye assets estáticos, PWA y sonidos (el login también los usa). Cualquier ruta de app pasa por el middleware.
   matcher: [
-    "/((?!_next/static|_next/image|favicon|icon-|manifest.json|browserconfig.xml|sw.js|workbox-|sounds/).*)",
+    "/((?!_next/static|_next/image|favicon|icon-|manifest.json|browserconfig.xml|sw.js|workbox-|sounds/|nano-intro.png).*)",
   ],
 }

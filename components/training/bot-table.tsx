@@ -66,6 +66,7 @@ import { GAMES, isOffered, type Variant } from "@/lib/poker/variants"
 import { MIXED, MODES, modeVariants, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
 import { gameForHand, PF_MAX_SEATS, startParFull, winningParFull, actParFull, type PFState } from "@/lib/poker/par-full"
 import { OpeningNote, ParFullBoard, ParFullHelp, ParFullPanel, ParFullPhase, parFullSeats, parFullTurn, useParFullHand } from "./par-full-hand"
+import { NanoIntro } from "./nano-intro"
 import { CardRow, deckClass } from "./playing-card"
 import { VariantFilterPicker } from "./game-picker"
 import { PotPill, RingTable, type RingSeat } from "./table-view"
@@ -1411,6 +1412,8 @@ export function BotTable({
   const countedHand = useRef<number | null>(null)
   /** Mientras se anuncia el juego de la mano, al repartir. */
   const [announce, setAnnounce] = useState(false)
+  /** Mesa con Nano recién armada: primero su intro y después se reparte. */
+  const [intro, setIntro] = useState<Setup | null>(null)
 
   // Retomar la mesa guardada (en useEffect: el reparto es al azar y no puede salir en el servidor).
   useEffect(() => {
@@ -1674,11 +1677,21 @@ export function BotTable({
   if (!loaded) return null
   if (!table)
     return loaded ? (
+      <>
       <SetupScreen
         mode={mode}
         field={lastTwenty}
         initial={{ ...setup, ...(suggested && { style: suggested }) }}
-        onStart={start} playerDifficulty={difficulty} nanoUnlocked={nanoUnlocked} suggested={suggested} />
+        onStart={(s) => (s.nano && nanoUnlocked ? setIntro(s) : start(s))} playerDifficulty={difficulty} nanoUnlocked={nanoUnlocked} suggested={suggested} />
+        {intro && (
+          <NanoIntro
+            onDone={() => {
+              setIntro(null)
+              start(intro)
+            }}
+          />
+        )}
+      </>
     ) : null
   const newTable = () => {
     setTable(null)

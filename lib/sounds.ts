@@ -278,3 +278,26 @@ export function playSequence(steps: { name: SoundName; at: number; volume?: numb
     stops.forEach((stop) => stop())
   }
 }
+
+/**
+ * Salida para sonidos sintetizados (la intro de Nano): el mismo contexto que el
+ * resto, ya despierto. null si están apagados o el teléfono no deja sonar.
+ */
+export async function openSynth(): Promise<{ ctx: AudioContext; out: AudioNode; stop: () => void } | null> {
+  if (!isSoundEnabled()) return null
+  const c = getContext()
+  if (!c) return null
+  if (c.state !== "running") await Promise.race([c.resume().catch(() => {}), new Promise((r) => setTimeout(r, 600))])
+  if (c.state !== "running") return null
+  const out = c.createGain()
+  out.connect(c.destination)
+  return {
+    ctx: c,
+    out,
+    stop: () => {
+      out.gain.setValueAtTime(1, c.currentTime)
+      out.gain.linearRampToValueAtTime(0, c.currentTime + 0.15)
+      setTimeout(() => out.disconnect(), 250)
+    },
+  }
+}

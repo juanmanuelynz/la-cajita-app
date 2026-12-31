@@ -486,3 +486,12 @@ reparto jugado dos veces con los asientos al revés. En luces cada 100 manos.
   Ajustar el azar después de probarlos, no antes.
 - **Pozos laterales:** es la parte del motor más fácil de hacer mal; por eso
   va con los tests más cuidadosos.
+
+## Intro de Nano
+
+Desde el 31/12/2026, al armar una mesa con Nano (La Cajita, Mesa final o Últimos 20)
+primero sale su intro, como la entrada del jefe en una máquina de los 80: entra al
+salón en un solo tono de verde, se sienta, se prende la lámpara y aparece el color.
+Se saltea con un toque, no se repite al retomar una mesa y respeta los sonidos
+apagados y "reducir movimiento" (solo el cuadro final). La mano se reparte después.
+La música es propia. El dibujo salió de una foto que no se publica.
