@@ -1,6 +1,6 @@
 // Intro de Nano: cuando se sienta a la Mesa de práctica, como la entrada del
 // jefe en una máquina de los 80/90. 256 puntos de ancho y todo en función del
-// tiempo `t` (segundos). El dibujo está en public/nano-intro.png y las partes
+// tiempo `t` (segundos). El dibujo está en public/nano-intro-2.png y las partes
 // en nano-intro-atlas.json: se generaron fuera del repo a partir de una foto
 // que no se publica. La música es propia: no copia la de ningún juego.
 // La muestra components/training/nano-intro.tsx.
@@ -89,11 +89,10 @@ export const T = {
   back: 10.8,
   push: 11.6,
   logo: 11.9,
-  say: 12.8,
+
   ready: 14.0,
 }
-const WK = 14,
-  SAY = "NANO SE SIENTA A TU MESA."
+const WK = 14
 const RAMP = [
   [4, 14, 10],
   [14, 42, 30],
@@ -125,22 +124,8 @@ function mono(c: CanvasRenderingContext2D, H: number, r: number, cx: number, cy:
 }
 const DARK = "#040e0a"
 const GREENS = ["#0e2a1e", "#22543a", "#5c9662", "#cee8aa", "#f2fadc"]
-/** Los cuatro palos, en 11×11 puntos (una fila por número, bit alto a la izquierda). */
-const SUITS = [
-  [32, 112, 248, 508, 1022, 2047, 2047, 2047, 891, 112, 248], // picas
-  [0, 924, 2046, 2047, 2047, 2047, 1022, 508, 248, 112, 32], // corazones
-  [112, 248, 248, 112, 891, 2047, 2047, 891, 32, 112, 248], // tréboles
-  [32, 112, 248, 508, 1022, 2047, 1022, 508, 248, 112, 32], // diamantes
-]
-function suit(c: CanvasRenderingContext2D, i: number, x: number, y: number, k: number, col: string) {
-  c.fillStyle = col
-  SUITS[i].forEach((row, r) => {
-    for (let q = 0; q < 11; q++) if (row & (1024 >> q)) c.fillRect(x + q * k, y + r * k, k, k)
-  })
-}
-
 /** Un 3 que llega girando y se da vuelta. `q`: 0 (sale) a 1 (en su lugar, boca arriba). */
-function three(c: CanvasRenderingContext2D, i: number, x: number, y: number, q: number) {
+function three(c: CanvasRenderingContext2D, img: CanvasImageSource, i: number, x: number, y: number, q: number) {
   const flip = q < 0.6 ? 1 : Math.abs(1 - (q - 0.6) / 0.2),
     front = q > 0.8,
     w = Math.max(2, Math.round(50 * flip)),
@@ -157,16 +142,9 @@ function three(c: CanvasRenderingContext2D, i: number, x: number, y: number, q: 
     c.fillRect(l + 3, y + 4, w - 6, h - 8)
     c.fillStyle = GREENS[2]
     for (let r = 0; r < h - 10; r++) for (let q2 = (r % 6) - 6; q2 < w - 8; q2 += 6) if (q2 >= 0) c.fillRect(l + 4 + q2, y + 5 + r, 1, 1)
-  } else if (flip > 0.7) {
-    const col = i % 2 ? GREENS[2] : DARK
-    c.save()
-    c.beginPath()
-    c.rect(l, y, w, h)
-    c.clip()
-    text(c, "3", l + 4, y + 5, col, 2, null)
-    suit(c, i, l + 4, y + 22, 1, col)
-    suit(c, i, l + 15, y + 34, 3, col)
-    c.restore()
+  } else {
+    const [px, py, pw, ph] = ATLAS[(["c0", "c1", "c2", "c3"] as const)[i]]
+    c.drawImage(img, px, py, pw, ph, l, y, w, h)
   }
 }
 
@@ -234,7 +212,7 @@ function drawAttention(c: CanvasRenderingContext2D, t: number, H: number, f: num
     if (p <= 0) continue
     const go = 1 - (1 - seg(p, 0, 0.6)) ** 2,
       x = 41 + i * 58
-    three(c, i, Math.round((i < 2 ? -40 : W + 40) * (1 - go) + x * go), cardY + (i === 0 || i === 3 ? 6 : 0), p)
+    three(c, img, i, Math.round((i < 2 ? -40 : W + 40) * (1 - go) + x * go), cardY + (i === 0 || i === 3 ? 6 : 0), p)
   }
   // las fichas suben al pie
   const pile = ATLAS.pilas
@@ -365,7 +343,7 @@ export function drawIntro(c: CanvasRenderingContext2D, t: number, H: number, img
   let face = "open"
   if (t < T.lamp + 0.65 || (t >= T.look + 0.1 && t < T.eyes)) face = "down"
   else if (t >= T.back && t < T.logo) face = "brow"
-  else if (t >= T.logo && t < T.say + 1.2) face = "grin"
+  else if (t >= T.logo && t < T.ready) face = "grin"
   if (face === "open" && (f % 190 < 7 || (f % 430 > 200 && f % 430 < 207))) face = "shut"
   if (lit) {
     c.save()
@@ -465,23 +443,7 @@ export function drawIntro(c: CanvasRenderingContext2D, t: number, H: number, img
       if (u >= 1) text(c, "EL AMO DE LOS 3", "c", y + 4, "#fff6d6")
     }
   }
-  if (t >= T.say) {
-    const y = ny + 87,
-      m = Math.floor((t - T.say) * 24),
-      bw = 172,
-      bx = 42
-    c.fillStyle = "#fff6d6"
-    c.fillRect(bx, y, bw, 21)
-    c.fillStyle = "#08100c"
-    c.fillRect(bx + 1, y + 1, bw - 2, 19)
-    c.fillStyle = "#fff6d6"
-    c.fillRect(bx + 3, y + 3, bw - 6, 1)
-    c.fillRect(bx + 3, y + 17, bw - 6, 1)
-    c.fillRect(bx + 3, y + 3, 1, 15)
-    c.fillRect(bx + bw - 4, y + 3, 1, 15)
-    text(c, SAY.slice(0, m), 54, y + 7, "#fff6d6", 1, null)
-    if (t > T.ready && (f >> 5) % 2) text(c, "TOCÁ PARA JUGAR", "c", y + 27, "#f0c050")
-  }
+  if (t > T.ready && (f >> 5) % 2) text(c, "TOCÁ PARA JUGAR", "c", ny + 92, "#f0c050")
 }
 // ── Sonido: ondas cuadradas y ruido, como un chip de los 80/90 ──
 /** Programa toda la música y los efectos desde `t0`; la música termina en el segundo `end`. */
@@ -640,5 +602,4 @@ export function playIntroSound(a: BaseAudioContext, t0: number, out: AudioNode, 
     note(T.logo + 0.25 + t, f, d, 0.35)
     note(T.logo + 0.25 + t, f / 2, d, 0.45, "triangle")
   })
-  for (let i = 0; i < 24; i += 2) note(T.say + 0.7 * 0 + i / 22, 880, 0.02, 0.12)
 }

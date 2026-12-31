@@ -54,7 +54,7 @@ export function NanoIntro({ onDone }: { onDone: () => void }) {
       }
       frame()
     }
-    img.src = "/nano-intro.png"
+    img.src = "/nano-intro-2.png"
     window.addEventListener("resize", size)
     return () => {
       cancelled = true
@@ -69,7 +69,7 @@ export function NanoIntro({ onDone }: { onDone: () => void }) {
     <button
       type="button"
       autoFocus
-      aria-label="Nano, el amo de los 3, se sienta a tu mesa. Tocá para jugar"
+      aria-label="Nano, el amo de los 3. Tocá para jugar"
       className="fixed inset-0 z-[100] flex touch-none justify-center bg-black outline-none"
       onClick={() => performance.now() - openedAt.current > MIN_MS && onDone()}
     >
