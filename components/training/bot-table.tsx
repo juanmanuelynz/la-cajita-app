@@ -362,18 +362,13 @@ export function Field({ title, children }: { title: string; children: ReactNode 
   )
 }
 
-/** Si los bots usan rangos de PokerStrategy o nuestra cuenta. */
-function usesRanges(structure: Structure, variants: Variant[], players: number) {
-  return (
-    structure === "ciegas" &&
-    variants.some((v) => v.game === "holdem" && v.deck === "long") &&
-    players >= 4 &&
-    players <= 6
-  )
+/** Si los bots usan las tablas de torneo de PokerStrategy o nuestra cuenta. */
+function usesRanges(structure: Structure, variants: Variant[]) {
+  return structure === "ciegas" && variants.some((v) => v.game === "holdem" && v.deck === "long")
 }
 
-function BotsNote({ structure, variants, players }: { structure: Structure; variants: Variant[]; players: number }) {
-  const ranges = usesRanges(structure, variants, players)
+function BotsNote({ structure, variants }: { structure: Structure; variants: Variant[] }) {
+  const ranges = usesRanges(structure, variants)
   return (
     <p className="flex gap-2 rounded-xl border border-dashed p-3 text-xs text-muted-foreground">
       <Bot className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -381,9 +376,9 @@ function BotsNote({ structure, variants, players }: { structure: Structure; vari
         <b className="text-foreground">Cómo juegan:</b> deciden con su chance de ganar contra lo que tienen que pagar,
         teniendo en cuenta lo que apostaste (cuenta nuestra, medida en simulaciones).
         {ranges
-          ? " En Hold'em Long, antes del flop, siguen los rangos de PokerStrategy."
+          ? " En Hold'em Long, si nadie entró, siguen las mismas tablas que Posiciones: con menos de 14 ciegas van all-in o se van."
           : structure === "ciegas"
-            ? " Los rangos de PokerStrategy solo se usan en Hold'em Long con ciegas y de 4 a 6 jugadores."
+            ? " Los rangos de PokerStrategy solo se usan en Hold'em Long con ciegas."
             : " Con luz no usan rangos: los de PokerStrategy son para mesas con ciegas."}
         {ranges && " Los de nivel Fácil no los siguen: entran con cualquier cosa."}
       </span>
@@ -862,11 +857,10 @@ function SetupScreen({
           <BotsNote
             structure={tour ? "ciegas" : "luz"}
             variants={variants}
-            players={field ? Math.floor(s.f.left / Math.ceil(s.f.left / fieldCap(s))) : s.bots + 1}
           />
           {tour && (
             <p className="px-1 text-xs text-muted-foreground">
-              Los bots no juegan distinto por estar en un torneo: no aflojan cerca de los premios ni saben cuánto paga cada puesto.
+              Los bots no aflojan cerca de los premios ni saben cuánto paga cada puesto.
             </p>
           )}
         </div>

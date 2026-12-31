@@ -54,6 +54,22 @@ export const TOURNEY_SEATS: Record<6 | 8, { pos: TourneyPos; group: TourneyGroup
   ],
 }
 
+/**
+ * El grupo de la tabla para un lugar en una mesa de `players`. La fuente dice
+ * de sacar los primeros lugares cuando hay menos gente. Mano a mano el botón
+ * es la ciega chica. La grande no abre: null.
+ */
+export function tourneyGroup(pos: PositionName, players: number): TourneyGroup | null {
+  if (pos === "BB") return null
+  if (pos === "SB" || players === 2) return "SB"
+  if (pos === "BTN") return "BU"
+  if (pos === "CO") return "CO"
+  return players >= 7 && (pos === "UTG" || pos === "UTG+1") ? "EP" : "MP"
+}
+
+/** Con menos de estas ciegas (las tuyas o las del rival que más tiene, la menor) es all-in o fold. */
+export const PUSH_UNDER = 14
+
 const GRID = gridClasses("long")
 const toMap = (rows: readonly string[]) =>
   new Map(GRID.flatMap((r, i) => r.map((cls, j) => [cls, rows[i][j] === "." ? null : Number(rows[i][j])] as const)))

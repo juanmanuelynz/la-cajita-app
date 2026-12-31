@@ -1,8 +1,11 @@
 // Modo torneo de la Mesa de práctica: ante, niveles, eliminación y escenarios.
 import { describe, expect, it } from "vitest"
-import { seededRng } from "../lib/poker/cards"
-import { botAct, makeBots } from "../lib/poker/bot"
-import { createTable, DEFAULT_CONFIG, startHand, type TableConfig, type TableState } from "../lib/poker/table"
+import { parseCards, seededRng } from "../lib/poker/cards"
+import { botAct, botDecide, keepFor, makeBots, tourneyBigOf } from "../lib/poker/bot"
+import { handClass } from "../lib/poker/preflop"
+import { reviewHand } from "../lib/poker/review"
+import { tourneyPlays } from "../lib/poker/tourney"
+import { act, createTable, DEFAULT_CONFIG, startHand, type TableConfig, type TableState } from "../lib/poker/table"
 import {
   alive,
   eliminate,
@@ -143,5 +146,63 @@ describe("Torneo", () => {
     expect(scenarioStacks("corto", 8, 25)[0]).toBe(10)
     expect(inBB(18_000, 1_000)).toBe("18 BB")
     expect(inBB(2_500, 1_000)).toBe("2.5 BB")
+  })
+})
+
+describe("Bots de torneo: antes del flop según las ciegas que quedan", () => {
+  // 6 jugadores, botón 0: chica 1, grande 2, UTG 3, HJ 4, CO 5.
+  const table = (bbs: number | number[], n = 6) => {
+    const t = createTable(tourConfig(), makeBots("dificil", n, false, seededRng(1)))
+    t.seats.forEach((s, i) => (s.stack = 100 * (Array.isArray(bbs) ? bbs[i] : bbs)))
+    t.button = n - 1
+    return t
+  }
+  const utg = (bbs: number | number[], hand: string) => {
+    const others = ["9c 4d", "Tc 5d", "Jc 6d", hand, "8c 3d", "Qc 7d"].map((x) => parseCards(x))
+    const t = startHand(table(bbs), seededRng(1), { holes: Object.fromEntries(others.map((h, i) => [i, h])), board: parseCards("2h 3h 4h 5h 6s") })
+    expect(t.hand!.toAct).toBe(3)
+    return t
+  }
+
+  it("con menos de 14 va all-in o se va; con más, sube al doble de la ciega", () => {
+    expect(botDecide(utg(10, "As Ad"), seededRng(2)).action).toEqual({ type: "raise", to: 1000 - 12 })
+    expect(botDecide(utg(10, "7c 2d"), seededRng(2)).action.type).toBe("fold")
+    const d = botDecide(utg(30, "As Ad"), seededRng(2))
+    expect(d.action).toEqual({ type: "raise", to: 200 })
+    expect(d.source).toBe("pokerstrategy")
+  })
+
+  it("cuentan las ciegas en juego: con muchas, contra rivales cortos, también es all-in o fold", () => {
+    expect(botDecide(utg([8, 8, 8, 60, 8, 8], "As Ad"), seededRng(2)).action).toEqual({ type: "raise", to: 6000 - 12 })
+    expect(botDecide(utg([8, 40, 8, 60, 8, 8], "As Ad"), seededRng(2)).action).toEqual({ type: "raise", to: 200 })
+  })
+
+  it("en cada tamaño de mesa sigue la tabla del primer lugar", () => {
+    for (const [n, group] of [[2, "SB"], [3, "BU"], [4, "CO"], [5, "MP"], [6, "MP"], [7, "EP"], [8, "EP"]] as const)
+      for (const bbs of [5, 9, 13, 18, 30])
+        for (let seed = 0; seed < 12; seed++) {
+          const t = startHand(table(bbs, n), seededRng(seed))
+          const me = t.hand!.players.find((p) => p.seat === t.hand!.toAct)!
+          const left = bbs - 0.12
+          const plays = tourneyPlays(left < 14 ? "push" : "raise", group, handClass(me.hole[0], me.hole[1]), left)
+          expect(botDecide(t, seededRng(1)).action.type, `${n} jugadores, ${bbs} ciegas`).toBe(plays ? "raise" : "fold")
+        }
+  })
+
+  it("un all-in con pocas ciegas se lee con más manos que uno con muchas, y el Repaso lo ve igual", () => {
+    const shove = (bbs: number) => {
+      const t = utg(bbs, "As Ad")
+      return act(t, { type: "raise", to: bbs * 100 - 12 })
+    }
+    const keep = (t: TableState) => keepFor(t.hand!, 3, tourneyBigOf(t.config))
+    expect(keep(shove(5))).toBeGreaterThan(keep(shove(13)) * 1.5)
+    // Todos se van menos la grande, que paga: contra 5 ciegas la misma mano vale más que contra 13.
+    const equity = (bbs: number) => {
+      let t = shove(bbs)
+      while (t.hand!.toAct !== 2) t = act(t, { type: "fold" })
+      t = act(t, { type: "call" })
+      return reviewHand(t.hand!, 2, "ciegas", 100, seededRng(4), 4000)[0].equity
+    }
+    expect(equity(5)).toBeGreaterThan(equity(13))
   })
 })

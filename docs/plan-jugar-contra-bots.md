@@ -88,9 +88,23 @@ cuando las ciegas te comen.
 - **Tarjetas de tiempo** de GGPoker (5 al arrancar, +1 en el nivel 21; Lomba
   cree que de 10 o 15 s): no están, porque la Mesa de práctica no tiene reloj
   por jugada.
-- **Los bots no juegan "de torneo":** deciden igual que en la mesa de la casa
-  (chance contra lo que pagan); no ajustan por ICM ni por stack corto más allá
-  de eso.
+- **Los bots juegan según las ciegas que quedan** (desde el 30/12/2026; todos
+  menos Fácil, Hold'em Long, de 2 a 8 jugadores): si nadie entró, con menos de
+  14 ciegas en juego van all-in o fold y con más suben al doble de la ciega o
+  fold, con las mismas tablas de PokerStrategy que Posiciones
+  (`tourneyDecision` en `bot.ts`). A quien abre lo leen con esas tablas
+  (`keepFor`), así que pagan más un all-in de 5 ciegas que uno de 13; el Repaso
+  de la mano también. Nuestro, sin fuente: resubir poniendo un tercio o más de
+  lo que tienen es all-in. No cuentan premios ni burbuja (ICM). En Omaha y
+  Short siguen con su cuenta de siempre.
+
+  Medido con `scripts/lab/tourney-bots.ts` contra los bots de antes (Difícil,
+  solo fichas, ciegas cada 100 manos): con 5 ciegas +9,4 ± 3,7; con 8, entre
+  +1,3 y +3,6 en cuatro corridas de 6 (± 5) y +4,8 ± 4,6 de 8 jugadores; de 11 a
+  50, parejo dentro del error, salvo 16 ciegas de 6 jugadores, que dio
+  negativo en las cuatro corridas (−1,0 a −4,7, ± 5,5; de 8 jugadores, +5,4 ± 5,8).
+  O sea: el cambio es sobre todo para que jueguen como enseña Posiciones, y
+  los hace más fuertes con muy pocas ciegas.
 
 #### Últimos 20 (29/12/2026)
 
@@ -139,9 +153,6 @@ cada nivel; el 61 suma +1 tarjeta de tiempo):
 60 3.000.000/6.000.000 · 750.000 — 61 4.000.000/8.000.000 · 1.000.000 —
 62 5.000.000/10.000.000 · 1.250.000 — 63 6.000.000/12.000.000 · 1.500.000 —
 64 8.000.000/16.000.000 · 2.000.000.
-
-Mejora posible, sin pedir todavía: que los bots jueguen "de torneo" (push/fold
-con stack corto); Lomba todavía no lo probó.
 
 ### Reglas
 

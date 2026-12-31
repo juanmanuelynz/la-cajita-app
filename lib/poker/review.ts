@@ -93,6 +93,12 @@ export function reviewSpots(h: HandState, seat: number, structure: Structure, bi
   return spots
 }
 
+/** ¿Se jugó con ante? Alguien que no es ciega puso algo antes de hablar (o, mano a mano, la grande puso de más). */
+function hasAnte(h: HandState, bigBlind: number): boolean {
+  const posted = h.players.map((p) => p.committed - h.log.filter((x) => x.seat === p.seat).reduce((a, x) => a + x.amount, 0))
+  return posted.slice(2).some((x) => x > 0) || Math.max(...posted) > bigBlind
+}
+
 /** Lo bueno o malo de una decisión según la chance y lo necesario. */
 export function verdictFor(played: ReviewSpot["played"], equity: number, needed: number): ReviewedSpot["verdict"] {
   if (Math.abs(equity - needed) < REVIEW_CLOSE) return "justo"
@@ -116,12 +122,14 @@ export function reviewHand(
   const me = h.players.find((p) => p.seat === seat)
   if (!me) return []
   const read = BOT_PROFILES.dificil
+  // Torneo = ciegas con ante.
+  const tourneyBig = structure === "ciegas" && hasAnte(h, bigBlind) ? bigBlind : undefined
   // Cartas de rivales que se vieron al final (los que llegaron a mostrar).
   const shown = new Set(h.result?.showdown ? h.players.filter((p) => !p.folded).map((p) => p.seat) : [])
   return reviewSpots(h, seat, structure, bigBlind).map((s) => {
     const board = h.board.slice(0, BOARD_AT[s.street])
     const before = { ...h, street: s.street, log: h.log.slice(0, s.index) }
-    const ranges = s.opponents.map((o) => ({ keep: Math.pow(keepFor(before, o), read.reads), bluffMix: bluffMixOf(o) ?? read.bluffMix }))
+    const ranges = s.opponents.map((o) => ({ keep: Math.pow(keepFor(before, o, tourneyBig), read.reads), bluffMix: bluffMixOf(o) ?? read.bluffMix }))
     const equity = estimateRangeEquity(me.hole, board, h.variant, ranges, trials, rng)
     let actual: number | null = null
     if (withActual && s.opponents.length > 0 && s.opponents.every((o) => shown.has(o))) {

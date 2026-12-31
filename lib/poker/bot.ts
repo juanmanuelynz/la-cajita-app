@@ -12,6 +12,7 @@
 // subida y contestar a una resubida. Con 4 o 5 se sacan las primeras
 // posiciones, como en Entrenar (adaptación nuestra). Los tamaños de las
 // subidas fuera de la apertura (3× la subida, 2,5× la resubida) son nuestros.
+// En torneo (con ante) usan las tablas según las ciegas que quedan (tourneyDecision).
 //
 // Para que no sean 100% previsibles: a veces bluffean (también re-suben de bluff
 // cuando les apuestan, desde el 17/12/2026), a veces juegan lento una
@@ -23,7 +24,8 @@
 // cuánto le gana cada nivel al otro está medido en
 // scripts/lab/bot-levels.ts (resultados en docs/plan-jugar-contra-bots.md).
 
-import { shownPos } from "./positions"
+import { positionsOf, shownPos } from "./positions"
+import { PUSH_UNDER, tourneyGroup, tourneyPercent, tourneyPlays } from "./tourney"
 import { remainingDeck, type Card, type Rng } from "./cards"
 import { bestScore } from "./evaluator"
 import { act, canRequestCajita, legalActions, potTotal, type Action, type BettingStreet, type HandState, type Legal, type TableState } from "./table"
@@ -220,14 +222,38 @@ export function estimateRangeEquity(
   return eq / trials
 }
 
-/** Qué le queda a `seat` según lo que hizo en la mano: lo de esta calle pesa entero, lo de antes a medias. */
-export function keepFor(h: HandState, seat: number): number {
+/**
+ * En torneo, qué parte de las manos juega quien abrió (el primero que subió, con
+ * todos los de antes en fold), según las tablas de PokerStrategy: con 5 ciegas
+ * se va all-in con mucho más que con 13. null si `seat` no abrió así.
+ */
+function tourneyOpenKeep(h: HandState, seat: number, bigBlind: number): number | null {
+  if (h.variant.game !== "holdem" || h.variant.deck !== "long") return null
+  const first = h.log.find((x) => x.action !== "fold")
+  if (!first || first.seat !== seat || first.street !== "preflop" || first.to === undefined) return null
+  const pos = positionsOf(h).get(seat)
+  const group = pos && tourneyGroup(pos, h.players.length)
+  if (!group) return null
+  const bbs = first.to / bigBlind
+  // Una subida chica (hasta 3 ciegas) sin ir all-in es de la tabla de subir; más grande cuenta como all-in.
+  if (first.action !== "allIn" && bbs <= 3) return tourneyPercent("raise", group, PUSH_UNDER + 1)
+  return tourneyPercent("push", group, Math.min(bbs, PUSH_UNDER - 0.1))
+}
+
+/**
+ * Qué le queda a `seat` según lo que hizo en la mano: lo de esta calle pesa
+ * entero, lo de antes a medias. `tourneyBig`: la ciega grande si es un torneo.
+ */
+export function keepFor(h: HandState, seat: number, tourneyBig?: number): number {
   let keep = 1
+  const open = tourneyBig ? tourneyOpenKeep(h, seat, tourneyBig) : null
+  let opened = false
   for (const x of h.log) {
     if (x.seat !== seat || x.action === "fold" || x.action === "check") continue
     const pre = x.street === "preflop"
     const aggressive = x.to !== undefined
-    const f = aggressive ? (pre ? KEEP.preflopRaise : KEEP.raise) : pre ? KEEP.preflopCall : KEEP.call
+    const f = open !== null && !opened ? open : aggressive ? (pre ? KEEP.preflopRaise : KEEP.raise) : pre ? KEEP.preflopCall : KEEP.call
+    opened = true
     keep *= x.street === h.street ? f : Math.sqrt(f)
   }
   return Math.max(KEEP.floor, keep)
@@ -626,6 +652,42 @@ export function rangeDecision(t: TableState, legal: Legal): BotDecision | null {
   return null
 }
 
+/** La ciega grande si la mesa es un torneo (ciegas con ante); si no, undefined. */
+export const tourneyBigOf = (c: TableState["config"]): number | undefined =>
+  c.structure === "ciegas" && c.ante ? c.blinds.big : undefined
+
+/**
+ * Torneo, antes del flop en Hold'em Long y sin que haya entrado nadie: las
+ * tablas de PokerStrategy según tu lugar y las ciegas que quedan. Con menos de
+ * 14, all-in o fold; con más, subir al doble de la ciega o fold. Cuentan las
+ * ciegas en juego: las tuyas o las del que más tiene de los que faltan hablar.
+ */
+export function tourneyDecision(t: TableState, legal: Legal): BotDecision | null {
+  const h = t.hand!
+  const big = tourneyBigOf(t.config)
+  if (!big || h.street !== "preflop" || h.variant.game !== "holdem" || h.variant.deck !== "long") return null
+  if (h.log.some((x) => x.action !== "fold")) return null
+  const pos = positionsOf(h).get(legal.seat)
+  const group = pos && tourneyGroup(pos, h.players.length)
+  if (!group) return null
+  const total = (seat: number) => t.seats[seat].stack + h.players.find((p) => p.seat === seat)!.streetBet
+  const rivals = h.players.filter((p) => !p.folded && p.seat !== legal.seat).map((p) => total(p.seat))
+  const effective = Math.min(total(legal.seat), Math.max(...rivals))
+  const bbs = effective / big
+  const mode = bbs < PUSH_UNDER ? "push" : "raise"
+  const me = h.players.find((p) => p.seat === legal.seat)!
+  const cls = handClass(me.hole[0], me.hole[1])
+  const from = `desde ${pos} con ${Math.floor(bbs)} ciegas`
+  const out = (action: Action, reason: string): BotDecision => ({ action, equity: NaN, source: "pokerstrategy", reason })
+  if (!tourneyPlays(mode, group, cls, bbs)) {
+    return out(legal.canCheck ? { type: "check" } : { type: "fold" }, `Se fue con ${cls} ${from}: no está en la tabla de PokerStrategy`)
+  }
+  // Si no puede subir (le queda menos que la ciega), jugarla es pagar.
+  if (!legal.canRaise) return out(legal.canCheck ? { type: "check" } : { type: "call" }, `Jugó ${cls} ${from}`)
+  if (mode === "push") return out({ type: "raise", to: legal.maxTo }, `Fue all-in con ${cls} ${from}: está en la tabla de PokerStrategy`)
+  return out({ type: "raise", to: sizeTo(legal, 2 * big, t.config.chip) }, `Subió ${cls} ${from}: está en la tabla de PokerStrategy`)
+}
+
 /** ¿`seat` habla último en esta calle? (entre los que siguen y no están all-in) */
 function lastToAct(h: HandState, seat: number): boolean {
   const live = h.players.filter((p) => !p.folded && !p.allIn)
@@ -652,8 +714,9 @@ export function botDecide(t: TableState, rng: Rng = Math.random, opts: number | 
   if (!h || !legal) throw new Error("No le toca hablar a nadie")
   const id = t.seats[legal.seat].id
   const profile = withStyle(BOT_PROFILES[botLevelOf(id)], botStyleOf(id))
+  const tourneyBig = tourneyBigOf(t.config)
   if (profile.ranges) {
-    const byRange = rangeDecision(t, legal)
+    const byRange = tourneyBig ? tourneyDecision(t, legal) : rangeDecision(t, legal)
     if (byRange) return byRange
   }
   const me = h.players.find((p) => p.seat === legal.seat)!
@@ -670,15 +733,20 @@ export function botDecide(t: TableState, rng: Rng = Math.random, opts: number | 
     // Nano: a quien vio bluffear al mostrar le cree menos; a quien siempre mostró la buena, más.
     const r = profile.adapts ? exploitOf(o.reads?.[p.seat]) : null
     if (r?.bluffRate != null && h.street === "river") bluffMix = Math.max(0.04, Math.min(0.5, r.bluffRate))
-    return { keep: Math.pow(keepFor(h, p.seat), profile.reads), bluffMix }
+    return { keep: Math.pow(keepFor(h, p.seat, tourneyBig), profile.reads), bluffMix }
   })
   const trials = o.trials ?? BOT_TRIALS[h.variant.game]
   const equity = estimateRangeEquity(me.hole, h.board, h.variant, ranges, trials, rng)
-  return decide(
+  const d = decide(
     { legal, pot: potTotal(h), opponents: rivals.length, equity, chip: t.config.betStep ?? t.config.chip, street: h.street, inPosition: h.street === "preflop" ? undefined : lastToAct(h, me.seat), exploit, raises: raisesThisStreet(h) },
     rng,
     profile,
   )
+  // Torneo: resubir poniendo un tercio o más de lo que tiene ya lo deja jugado, así que va all-in (regla nuestra).
+  if (tourneyBig && profile.ranges && h.street === "preflop" && d.action.type === "raise" && d.action.to >= legal.maxTo / 3) {
+    return { ...d, action: { type: "raise", to: legal.maxTo } }
+  }
+  return d
 }
 
 /** Juega por el bot que habla y devuelve la mesa nueva. */
