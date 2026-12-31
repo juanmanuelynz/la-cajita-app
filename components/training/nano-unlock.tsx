@@ -90,7 +90,7 @@ export function NanoUnlock({
       </div>
       <p className="max-w-xs text-muted-foreground">Hay alguien que te estaba esperando.</p>
       <Button autoFocus className="h-14 w-full max-w-xs text-lg font-black" onClick={() => setIntro(true)}>
-        Ver quién es
+        Acepto el desafío
       </Button>
     </div>,
     document.body,
