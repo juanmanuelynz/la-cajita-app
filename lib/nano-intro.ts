@@ -1,6 +1,6 @@
 // Intro de Nano: cuando se sienta a la Mesa de práctica, como la entrada del
 // jefe en una máquina de los 80/90. 256 puntos de ancho y todo en función del
-// tiempo `t` (segundos). El dibujo está en public/nano-intro-4.png y las partes
+// tiempo `t` (segundos). El dibujo está en public/nano-intro-5.png y las partes
 // en nano-intro-atlas.json: se generaron fuera del repo a partir de una foto
 // que no se publica. La música es propia: no copia la de ningún juego.
 // La muestra components/training/nano-intro.tsx.
