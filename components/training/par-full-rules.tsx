@@ -39,6 +39,10 @@ export function ParFullRules() {
         Cada uno cambia <b>hasta 2 cartas</b> de su mano. Después hay una última vuelta, donde cualquiera puede apostar. Gana la{" "}
         <b>mejor mano de 5 entre las 9</b>: tus 5 y las 4 de la mesa, combinadas como quieras.
       </p>
+      <H>No se miente con la apertura</H>
+      <p>
+        Cuando termina la mano, el que abrió <b>muestra con qué abrió</b>, aunque se hayan ido todos. Muestra solo esas cartas.
+      </p>
       <H>Si nadie abre</H>
       <p>
         A par o a full, <b>se reparte de nuevo</b>: el pozo queda, no se pone otra luz y juegan solo los que seguían. Si están todos

@@ -129,8 +129,16 @@ y las tuyas. Está en Entrenar → Torneo → Últimos 20
   sigla (UTG, UTG+1, LJ, HJ, CO, BTN, SB, BB; nombres de Upswing Poker) y abajo
   de la mesa se ve la tuya y qué es cada una. En la mesa de la casa no van: ahí
   las habíamos sacado y no se usan (`lib/poker/positions.ts`).
-- **Falta:** premios. No tenemos una tabla publicada, así que no se muestran, y
-  los bots no aflojan cerca de los premios (como en la mesa final).
+- **Premios** (31/12/2026, también en la mesa final): las tablas de PokerStars que
+  publica PokerStrategy (`lib/poker/payouts.ts`), no las del torneo de GGPoker. Va la
+  más grande en la que todavía falta que se vaya alguien para cobrar (con 20, la de 180:
+  cobran 18). El "Repaso de la mano" juzga contando los premios (ICM exacto, con las
+  fichas de todas las mesas: `icmOne`). Los bots siguen contando solo fichas.
+- **Arreglado el 31/12/2026:** el repaso sumaba al pozo las fichas que le sobraban al
+  rival. Con 1.000 contra un all-in de 10.000 decía que alcanzaba con 8% y hace falta 45%.
+  **Pendiente:** los bots hacen esa misma cuenta (`potTotal` en `botDecide`), así que con
+  pocas fichas pagan de más. Al arreglarlo hay que volver a medir los niveles y
+  regenerar `player-type-data.ts`.
 
 #### Pendiente del modo torneo (al 19/12/2026)
 
@@ -453,6 +461,9 @@ reglas para leer en `components/training/par-full-rules.tsx` (la mesa y la lecci
 - Gana la mejor mano de 5 entre las 9 (5 propias y 4 de la mesa).
 - Si nadie abre (a par o a full) se reparte de nuevo: sigue el pozo, sin otra luz, solo
   para los que seguían. Con todos all-in se dan las 5 de una y se arranca por el par.
+- No se puede mentir con la apertura (pedido el 31/12/2026): al terminar la mano, o si
+  hay que repartir de nuevo, los que abrieron muestran con qué, aunque se hayan ido
+  todos. Se ven solo esas cartas, las que tenían al abrir (después pueden cambiarlas).
 
 ### Lo que decidimos nosotros
 

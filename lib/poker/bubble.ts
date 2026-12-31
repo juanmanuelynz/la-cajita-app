@@ -12,17 +12,18 @@ import { deal } from "./equity"
 import type { Card, Rng } from "./cards"
 import { PUSH_EQUITY } from "./bubble-data"
 import { icm, neededEquity } from "./icm"
+import { PRIZES } from "./payouts"
 import type { PositionName } from "./positions"
 import { comboCount, gridClasses, handClass, type HandClass } from "./preflop"
 import { PUSH_BELOW, tourneyGroup, tourneyPercent, tourneyPlays, type TourneyGroup } from "./tourney"
 
 /** Los torneos en los que la burbuja se juega en una sola mesa: la cuenta es exacta. */
 export const BUBBLE_FIELDS = [
-  { players: 18, prizes: [40, 30, 20, 10], seats: ["HJ", "CO", "BTN", "SB", "BB"], small: 300, big: 600, ante: 50 },
-  { players: 27, prizes: [37, 27, 18, 10, 8], seats: ["UTG", "HJ", "CO", "BTN", "SB", "BB"], small: 400, big: 800, ante: 50 },
+  { players: 18, prizes: PRIZES[18], seats: ["HJ", "CO", "BTN", "SB", "BB"], small: 300, big: 600, ante: 50 },
+  { players: 27, prizes: PRIZES[27], seats: ["UTG", "HJ", "CO", "BTN", "SB", "BB"], small: 400, big: 800, ante: 50 },
   {
     players: 45,
-    prizes: [31, 21, 17, 12, 9, 6, 4],
+    prizes: PRIZES[45],
     seats: ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
     small: 400,
     big: 800,
@@ -100,15 +101,18 @@ const bucketOf = (bigs: number) => PUSH_BELOW.filter((b) => bigs < b).length - 1
 export const pushEquity = (hand: HandClass, group: TourneyGroup, bigs: number) =>
   PUSH_EQUITY[hand][GROUP_ORDER.indexOf(group) * PUSH_BELOW.length + bucketOf(bigs)] / 1000
 
-export const pushShare = (m: BubbleMath) => tourneyPercent("push", m.group, m.bigs)
-export const pushes = (hand: HandClass, m: BubbleMath) => tourneyPlays("push", m.group, hand, m.bigs)
+/** Lo que hace falta para saber si se paga un all-in (La burbuja y ¿Pagás el all-in?). */
+export type CallMath = Pick<BubbleMath, "needChips" | "needPrizes" | "group" | "bigs">
+
+export const pushShare = (m: CallMath) => tourneyPercent("push", m.group, m.bigs)
+export const pushes = (hand: HandClass, m: CallMath) => tourneyPlays("push", m.group, hand, m.bigs)
 
 /** ¿Se paga con esta mano? Con los premios, o contando solo fichas. */
-export const callsWith = (hand: HandClass, m: BubbleMath, by: "chips" | "prizes") =>
+export const callsWith = (hand: HandClass, m: CallMath, by: "chips" | "prizes") =>
   pushEquity(hand, m.group, m.bigs) >= (by === "chips" ? m.needChips : m.needPrizes)
 
 const CLASSES = gridClasses("long").flat()
-export const callShare = (m: BubbleMath, by: "chips" | "prizes") =>
+export const callShare = (m: CallMath, by: "chips" | "prizes") =>
   CLASSES.reduce((a, c) => a + (callsWith(c, m, by) ? comboCount(c) : 0), 0) / 1326
 
 /** Lo que cambia con la mano que te toca: `trap` es call en fichas y fold con los premios. */
@@ -150,11 +154,11 @@ function randomSpot(rng: Rng): BubbleSpot & BubbleMath {
   }
 }
 
-const caseOf = (equity: number, m: BubbleMath): BubbleCase =>
+export const caseOf = (equity: number, m: CallMath): BubbleCase =>
   equity >= m.needPrizes ? "call" : equity >= m.needChips ? "trap" : "fold"
 
 /** Que haga pensar: ni AA para pagar, ni 7-2 para irse, ni una trampa que por fichas era por un pelo. */
-const teaches = (kind: BubbleCase, equity: number, m: BubbleMath) =>
+export const teaches = (kind: BubbleCase, equity: number, m: CallMath) =>
   kind === "trap" ? equity > m.needChips + 0.04 : kind === "call" ? equity < m.needPrizes + 0.15 : equity > m.needChips - 0.12
 
 export function makeBubble(rng: Rng = Math.random): BubbleDrill {

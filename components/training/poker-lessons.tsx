@@ -4,7 +4,7 @@
 // y las mismas que usa la Mesa de práctica (lib/poker/table.ts); lo propio de
 // La Cajita (Manhattan, short deck) sale del evaluador, y las reglas con luz
 // son las que confirmó el grupo el 28/11/2026. `id` es con lo que se guarda
-// cada lección como leída: a una nueva, el número que sigue (el próximo es 22).
+// cada lección como leída: a una nueva, el número que sigue (el próximo es 23).
 
 import type { ReactNode } from "react"
 import type { Lesson } from "@/components/lessons-menu"
@@ -644,6 +644,62 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
             Las tablas son para <b>Hold&apos;em Long</b> y con ante. Sin ante, la fuente dice de dividir los límites por 1,75:
             «menos de 14» pasa a ser «menos de 8». Para Omaha y Short no encontramos tablas publicadas.
           </Tip>
+        </>
+      ),
+    },
+    {
+      id: 22,
+      title: "Cuando otro entró antes",
+      summary: "Pagar un all-in, pagar una subida o irte",
+      practice: { drill: "callShove", label: "Practicar: ¿Pagás el all-in?" },
+      body: () => (
+        <>
+          <p>
+            Si otro ya subió o fue all-in hace falta una mano mejor que para abrir: él ya mostró fuerza y vos solo ganás si tenés la
+            mejor o si lo hacés ir.
+          </p>
+          <H>Te va all-in: la cuenta</H>
+          <Steps>
+            <li>
+              <b>Las fichas.</b> Lo que pagás, dividido por el pozo con tu pago incluido.
+            </li>
+            <li>
+              <b>Los premios.</b> Sumá la ventaja extra: poca al principio, unos 9 puntos en la burbuja y casi 11 en la mesa final.
+            </li>
+            <li>
+              <b>Los que faltan hablar.</b> Medio punto por cada uno: alguno puede pagar también.
+            </li>
+            <li>
+              <b>Sus manos.</b> Mirá de qué lugar viene y cuántas ciegas tiene, y si tu mano gana más que ese número.
+            </li>
+          </Steps>
+          <p>
+            Ejemplo: van all-in 2.000 y el pozo es de 2.525. Por las fichas hace falta 44%. Con 5,5 por los premios y las dos ciegas
+            por hablar, queda en 51%. Si va con una de cada seis manos, pagás solo con par de 8 o mejor, A-J del mismo palo o A-Q.
+          </p>
+          <H>Te suben chico</H>
+          <List>
+            <li>
+              <b>Pagar</b> solo si cuesta hasta el 10% de tus fichas. Si es más, resubí o andate.
+            </li>
+            <li>
+              <b>Resubir chico</b> solo si ponés hasta el 25% de tus fichas. Si es más, ya no te podés ir: all-in o fold.
+            </li>
+            <li>
+              <b>Desde la ciega chica</b> evitá pagar: después del flop hablás primero. Resubí o andate.
+            </li>
+            <li>
+              <b>Desde la ciega grande</b> podés pagar con más manos: ya pusiste una parte y no falta nadie.
+            </li>
+          </List>
+          <Tip>
+            Cuanto antes habló el que subió, mejor es su mano. Contra UTG se juega muy poco; contra el botón o la ciega chica, bastante
+            más.
+          </Tip>
+          <p className="text-sm text-muted-foreground">
+            La cuenta y las reglas son de PokerStrategy. Para el «te suben chico» no encontramos tablas completas de torneo, por eso no
+            hay ejercicio.
+          </p>
         </>
       ),
     },

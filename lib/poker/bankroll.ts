@@ -2,23 +2,17 @@
 // seguidos para ver cuánto baja la banca solo por suerte. Todo se cuenta en
 // entradas (1 = lo que sale anotarse, comisión incluida). Puro y con semilla.
 //
-// De afuera: los premios (PokerStrategy, "Multi-table SnGs": tablas de
-// PokerStars, copiadas tal cual). La comisión de 10% ($10 + $1) y el 20% de
+// De afuera: los premios (payouts.ts). La comisión de 10% ($10 + $1) y el 20% de
 // ganancia de quien juega bien son los del video de Fabiano Ferreira ("Cómo no
 // quebrar en el póker").
 // Nuestro: que jugar mejor sube por igual la chance de cada puesto que cobra.
 // tests/bankroll.test.ts lo compara con la simulación que publica PokerStrategy.
 
 import type { Rng } from "./cards"
+import { PRIZES } from "./payouts"
 
-/** % del pozo para cada puesto que cobra, según cuántos juegan. */
-export const PAYOUTS = {
-  18: [40, 30, 20, 10],
-  45: [31, 21, 17, 12, 9, 6, 4],
-  // Así la publica la fuente (suma 100,05): se reparte en proporción.
-  90: [27.6, 18.5, 14, 9.5, 7, 5.25, 4.25, 3.6, 3, 2.45, 2.45, 2.45],
-  180: [30, 20, 11.9, 8, 6.5, 5, 3.5, 2.6, 1.7, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2],
-} as const satisfies Record<number, readonly number[]>
+/** Los torneos del simulador, con su tabla de premios (la de 90 suma 100,05: se reparte en proporción). */
+export const PAYOUTS = { 18: PRIZES[18], 45: PRIZES[45], 90: PRIZES[90], 180: PRIZES[180] } as const
 export type FieldSize = keyof typeof PAYOUTS
 export const FIELD_SIZES = [18, 45, 90, 180] as const satisfies readonly FieldSize[]
 

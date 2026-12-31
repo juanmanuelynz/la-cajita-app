@@ -17,6 +17,10 @@
 //   luz, y juegan solo los que seguían. Si ya nadie puede apostar, se dan las 5
 //   de una y se arranca por el par.
 //
+// - No se puede mentir con la apertura: al terminar (o si hay que repartir de
+//   nuevo), el que abrió muestra con qué, aunque se hayan ido todos (pedido el
+//   31/12/2026). Solo esas cartas, no la mano entera.
+//
 // Nuestro, para un caso que las reglas no dicen: el que está all-in no puede
 // apostar, así que si tiene apertura se cuenta como abierta.
 //
@@ -63,6 +67,8 @@ export interface PFState {
   waiting: "par" | "full" | null
   /** Quiénes apostaron o subieron en cada apertura: seguro la tenían. */
   opened: { par: number[]; full: number[] }
+  /** Con qué cartas abrió cada uno: se guardan porque después puede cambiarlas. Sin el campo: mano guardada antes de que se mostraran. */
+  openings?: { seat: number; phase: "par" | "full"; hole: Card[] }[]
   /** A quién le toca cambiar cartas. */
   toChange: number | null
   /** Cuántas cambió cada uno. */
@@ -137,6 +143,33 @@ export function opensFull(hole: readonly Card[], board: readonly Card[]): boolea
 /** En Long las categorías van en orden de fuerza. */
 const FULL = Cat.FullHouse as number
 
+/**
+ * Las cartas que prueban la apertura (sin las que no hacen falta) y cómo se
+ * llama: el par, el doble par, el full… o las cuatro del proyecto.
+ */
+export function openingProof(hole: readonly Card[], board: readonly Card[], phase: "par" | "full"): { cards: Card[]; name: string } {
+  const all = [...hole, ...board]
+  const best = handOf(all)
+  const cat = categoryOf(best.score, "long")
+  if (phase === "full" && best.score >> 20 < FULL) {
+    const cards = combos(all.length, 4).map((c) => c.map((i) => all[i])).find((four) => straightFlushDraw(four)) ?? []
+    return { cards, name: "Proyecto de escalera de color" }
+  }
+  // En par, doble par, pierna y póker la carta suelta no prueba nada.
+  const loose = cat === Cat.Pair || cat === Cat.TwoPair || cat === Cat.Trips || cat === Cat.Quads
+  const twice = (c: Card) => best.cards.filter((x) => rankOf(x) === rankOf(c)).length > 1
+  return { cards: loose ? best.cards.filter(twice) : best.cards, name: best.name }
+}
+
+/** Lo que muestran los que abrieron, cuando ya no se juega más con esas cartas (si no, vacío). */
+export function shownOpenings(s: PFState): { seat: number; phase: "par" | "full"; hole: Card[]; board: Card[]; name: string }[] {
+  if (!s.table.hand!.result && !s.waiting) return []
+  return (s.openings ?? []).map(({ seat, phase, hole }) => {
+    const { cards, name } = openingProof(hole, phase === "par" ? [s.up] : [s.up, ...s.flop], phase)
+    return { seat, phase, hole: cards.filter((c) => hole.includes(c)), board: cards.filter((c) => !hole.includes(c)), name }
+  })
+}
+
 /** ¿Este asiento puede apostar o subir en esta ronda? */
 export function canOpen(s: PFState, seat: number): boolean {
   const hole = s.table.hand!.players.find((p) => p.seat === seat)?.hole ?? []
@@ -187,6 +220,7 @@ export function startParFull(t: TableState, rng: Rng = Math.random, sitOut: read
     deals: 0,
     waiting: null,
     opened: { par: [], full: [] },
+    openings: [],
     toChange: null,
     changed: {},
     log: [],
@@ -213,6 +247,7 @@ function dealNew(s: PFState, deck: Card[]) {
   s.deals++
   s.waiting = null
   s.opened = { par: [], full: [] }
+  s.openings = []
   s.changed = {}
   s.toChange = null
   for (const p of h.players) p.hole = []
@@ -276,6 +311,8 @@ function closeRound(s: PFState) {
         s.waiting = phase
         return
       }
+      // Abierta por uno que está all-in y no podía apostar: también muestra.
+      if (s.opened[phase].length === 0) for (const p of inHand(s)) if (canOpen(s, p.seat)) keepOpening(s, p.seat, phase)
       if (phase === "par") startRound(s, "full", s.opened.par[0] ?? null)
       else {
         s.phase = "cambio"
@@ -297,6 +334,11 @@ function isOpen(s: PFState, phase: "par" | "full"): boolean {
   return inHand(s).some((p) => (p.allIn || nobodyCanBet) && canOpen(s, p.seat))
 }
 
+function keepOpening(s: PFState, seat: number, phase: "par" | "full") {
+  const hole = [...s.table.hand!.players.find((p) => p.seat === seat)!.hole]
+  s.openings = [...(s.openings ?? []), { seat, phase, hole }]
+}
+
 /** Pasar, pagar, apostar, subir o irse. */
 export function actParFull(prev: PFState, action: Action): PFState {
   const seat = prev.table.hand?.toAct
@@ -305,7 +347,10 @@ export function actParFull(prev: PFState, action: Action): PFState {
   const s: PFState = structuredClone({ ...prev, table })
   const last = table.hand!.log[table.hand!.log.length - 1]
   s.log.push({ ...last, phase: s.phase, deal: s.deals })
-  if (action.type === "raise" && (s.phase === "par" || s.phase === "full") && !s.opened[s.phase].includes(seat!)) s.opened[s.phase].push(seat!)
+  if (action.type === "raise" && (s.phase === "par" || s.phase === "full") && !s.opened[s.phase].includes(seat!)) {
+    s.opened[s.phase].push(seat!)
+    keepOpening(s, seat!, s.phase)
+  }
   if (closed) closeRound(s)
   else onlyOpeners(s)
   return s

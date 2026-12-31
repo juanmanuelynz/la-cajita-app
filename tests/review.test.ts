@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
+import { BUBBLE_FIELDS, bubbleMath } from "../lib/poker/bubble"
+import { PRIZES } from "../lib/poker/payouts"
 import { parseCards, seededRng } from "../lib/poker/cards"
-import { REVIEW_CLOSE, reviewHand, reviewSpots, verdictFor } from "../lib/poker/review"
+import { REVIEW_CLOSE, reviewHand, reviewSpots, startStacks, verdictFor } from "../lib/poker/review"
 import { act, createTable, DEFAULT_CONFIG, startHand, type TableState } from "../lib/poker/table"
 
 const names = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `b${i}`, name: `P${i}` }))
@@ -38,6 +40,44 @@ describe("Repaso de la mano", () => {
     t = act(t, { type: "call" }) // 2 paga $400
     const [s] = reviewSpots(t.hand!, 2, "ciegas", 200)
     expect(s).toMatchObject({ street: "preflop", toCall: 400, pot: 900, played: "call" })
+  })
+
+  it("contra uno con más fichas, lo que le sobra no cuenta: pagar 900 para ganar 2.000", () => {
+    const deal = () => {
+      const t = createTable({ ...DEFAULT_CONFIG, structure: "ciegas", blinds: { small: 50, big: 100 }, chip: 1 }, names(2))
+      t.seats[0].stack = 1000
+      t.seats[1].stack = 10000
+      t.button = 0 // el 1 reparte: chica y habla primero
+      return act(startHand(t, seededRng(1)), { type: "raise", to: 10000 })
+    }
+    for (const type of ["fold", "call"] as const) {
+      const t = act(deal(), { type })
+      expect(startStacks(t)).toEqual({ 0: 1000, 1: 10000 })
+      const [s] = reviewSpots(t.hand!, 0, "ciegas", 100, startStacks(t))
+      expect(s).toMatchObject({ toCall: 900, pot: 1100, played: type })
+      expect(s.needed).toBeCloseTo(0.45)
+    }
+  })
+
+  it("en torneo hace falta más chance por los premios, y es lo mismo que en La burbuja", () => {
+    // Quedan 5 y cobran 4. El que reparte va all-in, la chica se va y vos sos la grande.
+    const field = BUBBLE_FIELDS[0]
+    const stacks = [9000, 6000, 3600, 3400, 5000] // HJ, CO, BTN, SB, BB
+    const t0 = createTable({ ...DEFAULT_CONFIG, structure: "ciegas", blinds: { small: field.small, big: field.big }, ante: field.ante, chip: 1 }, names(5))
+    stacks.forEach((s, i) => (t0.seats[i].stack = s))
+    t0.button = 1 // pasa al 2
+    let t = startHand(t0, seededRng(3))
+    expect(t.hand!.toAct).toBe(0)
+    t = act(t, { type: "fold" })
+    t = act(t, { type: "fold" })
+    t = act(t, { type: "raise", to: 3550 })
+    t = act(t, { type: "fold" })
+    t = act(t, { type: "call" })
+    const m = bubbleMath({ field, stacks, shover: 2 })
+    const [s] = reviewHand(t.hand!, 4, "ciegas", field.big, seededRng(1), 200, false, undefined, startStacks(t), { prizes: PRIZES[18], others: [] })
+    expect(s.needed).toBeCloseTo(m.needChips)
+    expect(s.neededPrizes!).toBeCloseTo(m.needPrizes)
+    expect(s.verdict).toBe(verdictFor("call", s.equity, m.needPrizes))
   })
 
   it("el veredicto: bien, mal o da casi lo mismo", () => {

@@ -6,6 +6,7 @@
 // se inventan: los montos son los publicados y lo único que elegís es cada
 // cuánto se pasa de nivel (cada X manos o cada X minutos).
 
+import { prizeTableFor, type PrizeTable } from "./payouts"
 import { setAway, type TableState } from "./table"
 
 export interface BlindLevel {
@@ -116,6 +117,8 @@ export interface TournamentState {
   startHands: number
   /** Puesto final de cada asiento eliminado (1 = ganó). */
   places: Record<number, number>
+  /** De qué torneo son los premios (payouts.ts). Sin el campo: uno armado antes de que hubiera premios. */
+  prizes?: PrizeTable
 }
 
 export function newTournament(
@@ -124,6 +127,8 @@ export function newTournament(
   levelBy: LevelBy,
   every: number,
   now: number,
+  /** Cuántos quedan al arrancar: decide la tabla de premios. */
+  left?: number,
 ): TournamentState {
   const st = structureById(structureId)
   if (every < 1) throw new Error("Cada cuánto sube tiene que ser al menos 1")
@@ -135,6 +140,7 @@ export function newTournament(
     startedAt: now,
     startHands: 0,
     places: {},
+    ...(left && { prizes: prizeTableFor(left) }),
   }
 }
 

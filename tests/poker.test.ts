@@ -793,7 +793,7 @@ describe("Cuentas de valor esperado (ideas de Daily Dose of GTO)", () => {
 
   it("están en Beta: no entran al desafío y no cambian los días anteriores", async () => {
     const { dailyChallenge, dailyDrills } = await import("../lib/poker/training")
-    for (const d of ["betOrCheck", "semiBluff", "shove", "callDown", "preflopVs", "bubble"] as const) {
+    for (const d of ["betOrCheck", "semiBluff", "shove", "callDown", "preflopVs", "bubble", "callShove"] as const) {
       expect(dailyDrills("2026-11-26")).not.toContain(d)
       expect(dailyDrills("2027-06-01")).not.toContain(d)
     }
@@ -864,14 +864,14 @@ describe("Entrenar ahora", () => {
   it("10 preguntas de los ejercicios del menú, sin repetir dos seguidas", async () => {
     const { quickSession, MENU_DRILLS, HIDDEN_DRILLS } = await import("../lib/poker/training")
     const { seededRng } = await import("../lib/poker/cards")
-    expect(MENU_DRILLS).toEqual(["usable", "whoWins", "outs", "potOdds", "compare", "preflop", "luz", "bubble"])
+    expect(MENU_DRILLS).toEqual(["usable", "whoWins", "outs", "potOdds", "compare", "preflop", "luz", "bubble", "callShove"])
     for (let seed = 1; seed <= 5; seed++) {
       const qs = quickSession(seed % 2 ? "torneo" : "cajita", seededRng(seed))
       expect(qs).toHaveLength(10)
       qs.forEach((q, i) => {
         expect(HIDDEN_DRILLS).not.toContain(q.drill)
         // Posiciones, solo donde hay fuente.
-        if (q.drill === "preflop" || q.drill === "bubble") expect(q.variant).toEqual({ game: "holdem", deck: "long" })
+        if (q.drill === "preflop" || q.drill === "bubble" || q.drill === "callShove") expect(q.variant).toEqual({ game: "holdem", deck: "long" })
         if (i > 0) expect(q.drill).not.toBe(qs[i - 1].drill)
       })
     }

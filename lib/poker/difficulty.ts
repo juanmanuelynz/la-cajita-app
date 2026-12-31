@@ -19,6 +19,7 @@ import {
   type WhoWinsDrill,
 } from "./drills"
 import type { BubbleDrill } from "./bubble"
+import type { CallShoveDrill } from "./call-shove"
 import type { BetOrCheckDrill, ShoveDrill } from "./ev"
 import type { Variant } from "./variants"
 import { GAME_FREE_DRILLS } from "./drill-ids"
@@ -78,8 +79,9 @@ export function difficultyScore(d: Scored | CompareDrill | LuzDrill | { kind: st
       const l = d as LuzDrill
       return l.bet ? marginScore(Math.abs(l.bet.equity - l.bet.needed), 0.03) : 0.2
     }
-    case "bubble": {
-      const b = d as BubbleDrill
+    case "bubble":
+    case "callShove": {
+      const b = d as BubbleDrill | CallShoveDrill
       return marginScore(Math.abs(b.equity - b.needPrizes), 0.02)
     }
     case "shove": {

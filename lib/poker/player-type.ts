@@ -11,7 +11,7 @@ import type { BotStyle } from "./bot-styles"
 import type { DeckType, Rng } from "./cards"
 import type { DrillId } from "./drill-ids"
 import { PLAYER_TYPE_REF } from "./player-type-data"
-import { reviewHand } from "./review"
+import { reviewHand, type ReviewPrizes } from "./review"
 import type { HandState, Structure } from "./table"
 import type { GameId } from "./variants"
 
@@ -64,8 +64,8 @@ export function handActions(h: HandState, seat: number): Pick<HandStats, "played
 }
 
 /** Todo lo de la mano. Las subidas no se juzgan: pueden ser un bluff bien hecho. */
-export function handStats(h: HandState, seat: number, structure: Structure, bigBlind: number, rng?: Rng, trials?: number, bluffMixOf?: (seat: number) => number | undefined): HandStats {
-  const spots = reviewHand(h, seat, structure, bigBlind, rng, trials, false, bluffMixOf)
+export function handStats(h: HandState, seat: number, structure: Structure, bigBlind: number, rng?: Rng, trials?: number, bluffMixOf?: (seat: number) => number | undefined, start?: Record<number, number>, prizes?: ReviewPrizes | null): HandStats {
+  const spots = reviewHand(h, seat, structure, bigBlind, rng, trials, false, bluffMixOf, start, prizes)
   const calls = spots.filter((s) => s.played === "call")
   const folds = spots.filter((s) => s.played === "fold")
   return {

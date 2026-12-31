@@ -139,6 +139,15 @@ export function DrillScene({ drill }: { drill: DrillId }) {
           <Fan cards="Kd 9d" tilt={6} />
         </div>
       )
+    case "callShove":
+      // Todas sus fichas al medio, y tu mano.
+      return (
+        <div className="flex items-end gap-2">
+          <span className="mb-0.5 rounded bg-rose-500 px-1 text-[9px] font-black uppercase leading-[14px] text-white">All-in</span>
+          <Chips colors={[1, 1, 0, 4, 2, 2]} />
+          <Fan cards="Ah Ts" tilt={6} />
+        </div>
+      )
     case "bubble":
       // Los que quedan por fichas, el corte de los que cobran, y tu mano.
       return (

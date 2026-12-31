@@ -50,6 +50,8 @@ Están en `lib/poker/evaluator.ts` y los tests las verifican.
 | `lib/poker/ev.ts` | Ejercicios de valor esperado (¿Apostar o pasar?, Defender contra bluffs con chances, ¿All-in o fold?, ¿Qué le queda?) |
 | `lib/poker/tourney.ts` | Posiciones en torneo: tablas de PokerStrategy para ir all-in y para subir, según lugar y ciegas (datos en `tourney-data.ts`, leídos del color de cada casilla de la fuente; no editar a mano). Tests en `tests/tourney.test.ts` |
 | `lib/poker/icm.ts` + `lib/poker/bubble.ts` | "La burbuja": cuánto valen las fichas en premios (ICM) y si conviene pagar un all-in en la burbuja. Las chances contra cada rango están en `bubble-data.ts`, generado con `npx tsx scripts/gen-bubble-equity.ts` (no editar a mano; repetirlo si cambian las tablas de all-in). Tests en `tests/bubble.test.ts` |
+| `lib/poker/call-shove.ts` | "¿Pagás el all-in?": la cuenta de PokerStrategy (fichas + premios + los que faltan hablar) en cuatro momentos de un torneo de 180. Tests en `tests/bubble.test.ts` |
+| `lib/poker/payouts.ts` | Las tablas de premios (PokerStrategy), para La sequía, La burbuja y las mesas de torneo |
 | `lib/poker/bankroll.ts` + `components/training/bank-simulator.tsx` | "La sequía" (solo Torneo): simula cientos de torneos y muestra cuánto baja la banca. Premios de PokerStrategy; no es un ejercicio y no guarda nada. Tests en `tests/bankroll.test.ts` |
 | `components/training/poker-lessons.tsx` | Lecciones de Aprender en tres partes: Lo básico, La Cajita (con luz) y Torneo (con ciegas). Cada una con su `id` fijo |
 | `lib/poker/preflop.ts` | Rangos de apertura con ciegas (PokerStrategy) |
@@ -83,6 +85,7 @@ Nivel de confianza (el mismo del [playbook](playbook-daily-dose-gto.md)):
 | ¿Cuál es mejor? (`compare`) | Leer la mano | Todos | Simulado | Sí |
 | Con luz (`luz`) | Antes del flop (La Cajita) | Todos | Simulado (la cuenta de pagar es exacta). Sin apuesta, 5% de las veces | Sí |
 | Posiciones (`preflop`, antes "Abrir (ciegas)") | Antes del flop (Torneo) | Hold'em Long: torneo con ante, all-in o fold con menos de 14 ciegas y subir o fold con 15 o más; el resto: Beta | Fuente / Beta | Hasta 12/12 |
+| ¿Pagás el all-in? (`callShove`) | Torneo | Solo Hold'em Long | Fuente; tu chance: simulado | No |
 | La burbuja (`bubble`) | Torneo | Solo Hold'em Long | Premios (ICM): exacto; tu chance: simulado; las manos del all-in: fuente | No |
 | Te suben / Te resuben (`preflopVs`) | Antes del flop (escondido) | Solo Hold'em Long | Fuente | No |
 | Outs (`outs`) | Pagar o no | Todos | Exacto | Sí |
@@ -125,6 +128,12 @@ Fuentes:
   resubir. Los tests verifican cada rango contra la cantidad de combinaciones
   que publica la fuente. Para mesas de 4 y 5 jugadores la adaptación es nuestra
   (se sacan los primeros lugares) y la app lo dice.
+- **¿Pagás el all-in?** (31/12/2026, lección 22): el método y los números, de
+  [Calling and Isolating All-Ins Charts](https://www.pokerstrategy.com/strategy/sit-and-go/preflop-strategy-calling-isolating-all-ins-charts/);
+  los tests lo comparan con sus dos tablas (con cuántas manos va all-in cada lugar y con
+  cuántas se paga). Ahí el torneo de 180 paga 27 puestos; la tabla de premios de las mesas,
+  de otra lección de la misma fuente, paga 18. "Te suben chico" no tiene ejercicio: solo
+  hay tablas sueltas; en la lección van las reglas publicadas (10% para pagar, 25% para resubir).
 - **La burbuja** (31/12/2026, lección 21): el modelo y los premios, de
   [PokerStrategy](https://www.pokerstrategy.com/strategy/sit-and-go/chip-value-independent-icm-model/);
   la cuenta de pagar, de [GTO Wizard](https://blog.gtowizard.com/icm-basics/); torneos,

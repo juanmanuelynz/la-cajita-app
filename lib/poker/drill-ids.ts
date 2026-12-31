@@ -18,6 +18,7 @@ export const DRILL_IDS = [
   "shove",
   "callDown",
   "bubble",
+  "callShove",
 ] as const
 export type DrillId = (typeof DRILL_IDS)[number]
 

@@ -7,7 +7,7 @@ import { enqueue, flushPending } from "@/lib/offline"
 import { sendPending } from "@/lib/offline-send"
 import type { Player } from "@/lib/types"
 import { DAILY_GOAL, goalPoints } from "@/lib/poker/daily-goal"
-import { isGameFree, isMastered, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
+import { isGameFree, isMastered, ONLY_HOLDEM_LONG, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
 import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
 import { TrainingContext } from "@/components/training/drill-shell"
 import { TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
@@ -32,6 +32,7 @@ import { GameDeckPicker, ModeSwitch, VariantFilterButton } from "@/components/tr
 import { TableVariantContext } from "@/components/training/table-view"
 import { deckClass } from "@/components/training/playing-card"
 import { BubbleDrill } from "@/components/training/bubble-drill"
+import { CallShoveDrill } from "@/components/training/call-shove-drill"
 import { GtoDrill } from "@/components/training/gto-drill"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "@/components/training/ev-drills"
 import { PlayerTypeCard } from "@/components/training/player-type-card"
@@ -81,6 +82,7 @@ const LABELS: Record<DrillChoice, string> = {
   semiBluff: "Bluffs con chances",
   callDown: "¿Qué le queda?",
   bubble: "La burbuja",
+  callShove: "¿Pagás el all-in?",
 }
 
 /** El juego elegido en Calc y en las lecciones. */
@@ -445,16 +447,16 @@ export function EntrenarTab({
   const heroName = me?.name ?? "Vos"
   const vsSituation = drill === "vsOpen" || drill === "vs3bet" ? drill : null
   /** Solo en Hold'em Long: es lo que tiene tablas publicadas. */
-  const onlyHoldemLong = drill === "preflop" || drill === "bubble" || vsSituation !== null
+  const onlyHoldemLong = drill !== null && ONLY_HOLDEM_LONG.includes(toDrillId(drill))
   const shown = onlyHoldemLong ? HOLDEM_LONG : asked
   /** Se elige con qué juegos (los de cuentas valen igual para todos). */
   const picksGames = !!drill && !onlyHoldemLong && !isGameFree(toDrillId(drill))
 
   const picker = <GameDeckPicker games={MODES[mode].games} game={calcGame} deck={calcDeck} onGame={setGame} onDeck={setDeck} />
 
-  /** Abrir un ejercicio; Con luz, Posiciones y La burbuja son de un solo modo, así que lo cambian. */
+  /** Abrir un ejercicio; Con luz y los de Hold'em Long (torneo) son de un solo modo, así que lo cambian. */
   const openDrill = (id: DrillChoice) => {
-    const m: PokerMode = id === "luz" ? "cajita" : id === "preflop" || id === "bubble" ? "torneo" : mode
+    const m: PokerMode = id === "luz" ? "cajita" : ONLY_HOLDEM_LONG.includes(toDrillId(id)) ? "torneo" : mode
     changeMode(m)
     setAsked(pickVariant(m, filters[m]))
     setSubtab("ejercicios")
@@ -534,6 +536,7 @@ export function EntrenarTab({
                     {drill === "compare" && <CompareDrill variant={shown} onNext={nextAsked} />}
                     {drill === "luz" && <LuzDrill variant={shown} onNext={nextAsked} />}
                     {drill === "preflop" && <PreflopDrill variant={shown} />}
+                    {drill === "callShove" && <CallShoveDrill variant={shown} />}
                     {drill === "bubble" && <BubbleDrill variant={shown} />}
                     {vsSituation && <PreflopVsDrill variant={shown} situation={vsSituation} />}
                   </TableVariantContext.Provider>

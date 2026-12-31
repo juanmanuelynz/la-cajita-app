@@ -42,7 +42,8 @@ import type { Card } from "@/lib/poker/cards"
 import { DIFFICULTY_NAMES, type Difficulty } from "@/lib/poker/difficulty"
 import { handStats, type HandPlace, type HandStats } from "@/lib/poker/player-type"
 import { POSITION_INFO, positionsOf, type PositionName } from "@/lib/poker/positions"
-import { reviewHand, reviewSpots, type ReviewedSpot } from "@/lib/poker/review"
+import { PRIZES, prizeOf, prizeTableFor, type PrizeTable } from "@/lib/poker/payouts"
+import { reviewHand, reviewSpots, startStacks, type ReviewedSpot, type ReviewPrizes } from "@/lib/poker/review"
 import {
   canRequestCajita,
   createTable,
@@ -64,8 +65,8 @@ import {
 } from "@/lib/poker/table"
 import { GAMES, isOffered, type Variant } from "@/lib/poker/variants"
 import { MIXED, MODES, modeVariants, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
-import { gameForHand, PF_MAX_SEATS, startParFull, winningParFull, actParFull, type PFState } from "@/lib/poker/par-full"
-import { OpeningNote, ParFullBoard, ParFullHelp, ParFullPanel, ParFullPhase, parFullSeats, parFullTurn, useParFullHand } from "./par-full-hand"
+import { gameForHand, PF_MAX_SEATS, shownOpenings, startParFull, winningParFull, actParFull, type PFState } from "@/lib/poker/par-full"
+import { OpeningNote, ParFullBoard, ParFullHelp, ParFullOpenings, ParFullPanel, ParFullPhase, parFullSeats, parFullTurn, useParFullHand } from "./par-full-hand"
 import { NanoIntro } from "./nano-intro"
 import { CardRow, deckClass } from "./playing-card"
 import { VariantFilterPicker } from "./game-picker"
@@ -613,6 +614,8 @@ function SetupScreen({
   const tLevel = tStruct.levels[levelNow]
   const variants = variantsOf(s, mode)
   const own = field ? s.f.own : s.tChips[HERO]
+  /** Cuántos arrancan (de eso depende cuántos cobran). */
+  const left = field ? s.f.left : s.bots + 1
 
   const botsStepper = (
     <>
@@ -680,6 +683,9 @@ function SetupScreen({
             )}
             <p className="px-1 text-xs text-muted-foreground">
               Vos: {fichas(own)} fichas ({inBB(own, tLevel.big)}). Ciegas {fichas(tLevel.small)}/{fichas(tLevel.big)}.
+            </p>
+            <p className="px-1 text-xs text-muted-foreground">
+              Cobran {PRIZES[prizeTableFor(left)].length} de los {left} que arrancan.
             </p>
           </Field>
         </>
@@ -919,7 +925,7 @@ function SetupScreen({
           />
           {tour && (
             <p className="px-1 text-xs text-muted-foreground">
-              Los bots no aflojan cerca de los premios ni saben cuánto paga cada puesto.
+              Los bots juegan contando solo fichas: no aflojan cerca de los premios. El repaso de la mano sí los cuenta.
             </p>
           )}
         </div>
@@ -1123,7 +1129,8 @@ export function ActionBar({ t, onAct }: { t: TableState; onAct: (a: Action) => v
 }
 
 /** Cómo se repartieron los pozos al terminar la mano. */
-export function PotsResult({ t, name }: { t: TableState; name: (seat: number) => string }) {
+/** `shows`: aunque se hayan ido todos, se muestra con qué abrieron (Par o Full). */
+export function PotsResult({ t, name, shows = false }: { t: TableState; name: (seat: number) => string; shows?: boolean }) {
   const r = t.hand!.result!
   const m = moneyOf(t)
   return (
@@ -1170,7 +1177,7 @@ export function PotsResult({ t, name }: { t: TableState; name: (seat: number) =>
           Hubo pozo aparte: el que fue all-in con menos fichas solo juega por lo que puso.
         </div>
       )}
-      {!r.showdown && <div className="text-xs text-muted-foreground">Se fueron todos: gana sin mostrar.</div>}
+      {!r.showdown && <div className="text-xs text-muted-foreground">{shows ? "Se fueron todos: solo se muestra la apertura." : "Se fueron todos: gana sin mostrar."}</div>}
     </>
   )
 }
@@ -1226,13 +1233,79 @@ export function Summary({ t, heroName, onNew }: { t: TableState; heroName: strin
   )
 }
 
+/** Los premios del torneo y las fichas de las otras mesas, para el repaso (null: sin premios). */
+const reviewPrizes = (tour: TournamentState | null, field: FieldState | null): ReviewPrizes | null =>
+  tour?.prizes ? { prizes: PRIZES[tour.prizes], others: (field?.others ?? []).flatMap((t) => Object.values(startStacks(t))) } : null
+
+const share = (x: number) => `${x.toLocaleString("es-AR")}%`
+
+/** Cuánto falta para cobrar y, al tocarlo, lo que cobra cada puesto. */
+function PrizesBar({ table, left }: { table: PrizeTable; left: number }) {
+  const [open, setOpen] = useState(false)
+  const prizes: readonly number[] = PRIZES[table]
+  const missing = left - prizes.length
+  const bubble = missing === 1
+  return (
+    <div className={cn("rounded-xl border text-xs", bubble ? "border-rose-500/60 bg-rose-500/10" : "border-border")}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left">
+        <span>
+          {bubble ? (
+            <>
+              <b className="text-rose-500">Burbuja:</b> el próximo que se va no cobra.
+            </>
+          ) : missing > 1 ? (
+            `Cobran ${prizes.length}: faltan ${missing} para cobrar.`
+          ) : left > 1 ? (
+            <>
+              <b>Ya cobrás.</b> El próximo que se va se lleva {share(prizeOf(table, left))}.
+            </>
+          ) : (
+            "Terminó el torneo."
+          )}
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
+          Premios
+          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
+        </span>
+      </button>
+      {open && (
+        <div className="space-y-1.5 border-t px-3 py-2">
+          <ol className="grid grid-cols-3 gap-x-3 gap-y-0.5 tabular-nums">
+            {prizes.map((x, i) => (
+              <li key={i} className="flex justify-between">
+                <span className="text-muted-foreground">{i + 1}º</span> <b>{share(x)}</b>
+              </li>
+            ))}
+          </ol>
+          <p className="text-muted-foreground">Del total de premios. {prizesNote(table)}</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** De dónde sale la tabla: no es la del torneo del que copiamos las ciegas. */
+const prizesNote = (table: PrizeTable) =>
+  `Es la tabla de ${table === 9 ? "una mesa de 9" : `un torneo de ${table} de PokerStars`}, publicada por PokerStrategy, no la del torneo de GGPoker.`
+
+/** En la lista del final: lo que cobró cada uno. */
+const outText = (tour: TournamentState, place: number) => (tour.prizes && prizeOf(tour.prizes, place) > 0 ? share(prizeOf(tour.prizes, place)) : "Afuera")
+const champion = (tour: TournamentState) => (tour.prizes ? `Campeón · ${share(prizeOf(tour.prizes, 1))}` : "Campeón")
+
+/** Lo que se cobra por terminar en ese puesto. */
+const prizeText = (tour: TournamentState, place: number) => {
+  if (!tour.prizes) return null
+  const prize = prizeOf(tour.prizes, place)
+  return prize > 0 ? `Cobrás ${share(prize)} de los premios.` : `No cobraste: faltaban ${place - PRIZES[tour.prizes].length} ${place - PRIZES[tour.prizes].length === 1 ? "puesto" : "puestos"}.`
+}
+
 /** Fin de "últimos 20": tu puesto, desde dónde arrancaste y los demás. */
 function FieldSummary({ t, tour, field, heroName, onNew }: { t: TableState; tour: TournamentState; field: FieldState; heroName: string; onNew: () => void }) {
   const place = tour.places[HERO] ?? null
   const big = t.config.blinds.big
   const rows = [
-    ...standings(t, field).map((x) => ({ name: x.hero ? heroName : x.name, hero: x.hero, place: place === 1 ? 1 : null, right: place === 1 ? "Campeón" : inBB(x.chips, big) })),
-    ...field.out.map((o) => ({ name: o.place === place ? heroName : o.name, hero: o.place === place, place: o.place as number | null, right: "Afuera" })),
+    ...standings(t, field).map((x) => ({ name: x.hero ? heroName : x.name, hero: x.hero, place: place === 1 ? 1 : null, right: place === 1 ? champion(tour) : inBB(x.chips, big) })),
+    ...field.out.map((o) => ({ name: o.place === place ? heroName : o.name, hero: o.place === place, place: o.place as number | null, right: outText(tour, o.place) })),
   ]
   return (
     <div className="space-y-4">
@@ -1241,6 +1314,7 @@ function FieldSummary({ t, tour, field, heroName, onNew }: { t: TableState; tour
         <div className="text-sm text-muted-foreground">
           Arrancaste {field.startRank}º en fichas{!place && `, ibas ${field.rank}º de ${playersLeft(field)}`} · {t.handsPlayed} {t.handsPlayed === 1 ? "mano" : "manos"}
         </div>
+        {place && prizeText(tour, place) && <div className="text-sm font-semibold">{prizeText(tour, place)}</div>}
       </div>
       <div className="divide-y rounded-2xl border">
         {rows.map((r) => (
@@ -1279,6 +1353,7 @@ function TournamentSummary({ t, tour, heroName, onNew }: { t: TableState; tour: 
         <div className="text-sm text-muted-foreground">
           {t.handsPlayed} {t.handsPlayed === 1 ? "mano" : "manos"} · nivel {Math.max(0, structureById(tour.structureId).levels.findIndex((l) => l.big === t.config.blinds.big)) + 1}
         </div>
+        {heroPlace && prizeText(tour, heroPlace) && <div className="text-sm font-semibold">{prizeText(tour, heroPlace)}</div>}
       </div>
       <div className="divide-y rounded-2xl border">
         {rows.map((r) => (
@@ -1288,7 +1363,7 @@ function TournamentSummary({ t, tour, heroName, onNew }: { t: TableState; tour: 
               {r.seat === HERO ? heroName : t.seats[r.seat].name}
             </span>
             <span className="text-sm text-muted-foreground">
-              {r.place === 1 ? "Campeón" : r.place ? "Afuera" : `Sigue con ${inBB(t.seats[r.seat].stack, t.config.blinds.big)}`}
+              {r.place === 1 ? champion(tour) : r.place ? outText(tour, r.place) : `Sigue con ${inBB(t.seats[r.seat].stack, t.config.blinds.big)}`}
             </span>
           </div>
         ))}
@@ -1326,8 +1401,14 @@ function HandReview({ spots, m = pesos }: { spots: ReviewedSpot[]; m?: (n: numbe
               <span className="w-12 shrink-0 text-muted-foreground">{STREET_NAMES[s.street]}</span>
               <span className="min-w-0 flex-1 space-y-0.5">
                 <span className="block">
-                  Pagabas {m(s.toCall)} para un pozo de {m(s.pot + s.toCall)}: necesitabas <b>{pct(s.needed)}</b>, tenías{" "}
-                  <b className={s.equity >= s.needed ? "text-emerald-500" : "text-rose-500"}>{pct(s.equity)}</b>.
+                  Pagabas {m(s.toCall)} para un pozo de {m(s.pot + s.toCall)}: necesitabas <b>{pct(s.needed)}</b>
+                  {s.neededPrizes !== undefined && (
+                    <>
+                      {" "}
+                      por las fichas y <b>{pct(s.neededPrizes)}</b> por los premios
+                    </>
+                  )}
+                  , tenías <b className={s.equity >= (s.neededPrizes ?? s.needed) ? "text-emerald-500" : "text-rose-500"}>{pct(s.equity)}</b>.
                 </span>
                 <span className={cn("block font-semibold", v.tone)}>
                   {v.icon} {verdictText(s)}
@@ -1343,6 +1424,8 @@ function HandReview({ spots, m = pesos }: { spots: ReviewedSpot[]; m?: (n: numbe
       <p className="text-muted-foreground">
         Tu chance se calcula con lo que sabías: contra las manos que podía tener cada uno según cómo apostó y cuánto farolea su estilo. Como en
         &quot;¿Call o fold?&quot;, no cuenta lo que puedas ganar después.
+        {spots.some((s) => s.neededPrizes !== undefined) &&
+          " En torneo vale lo que hace falta por los premios (ICM), que supone que todos juegan igual de bien."}
       </p>
     </div>
   )
@@ -1478,8 +1561,8 @@ export function BotTable({
     }
     // Simula para juzgar tus decisiones: después de mostrar el resultado, sin
     // trabar la pantalla. No se cancela si pasás rápido a la mano siguiente.
-    setTimeout(() => onHand(place, handStats(finished, HERO, structure, blinds.big, Math.random, BOT_TRIALS[finished.variant.game], bluffMixAt(table))), 400)
-  }, [finished, table, tour, onHand, pfHand])
+    setTimeout(() => onHand(place, handStats(finished, HERO, structure, blinds.big, Math.random, BOT_TRIALS[finished.variant.game], bluffMixAt(table), startStacks(table), reviewPrizes(tour, field))), 400)
+  }, [finished, table, tour, field, onHand, pfHand])
 
   // Torneo: al terminar cada mano, los que se quedaron sin fichas quedan afuera con su puesto.
   useEffect(() => {
@@ -1554,7 +1637,7 @@ export function BotTable({
         ante: level.ante,
         betStep: level.small,
       }
-      setTour(newTournament(st.id, startLevel, s.tLevelBy, s.tLevelBy === "hands" ? s.tEveryHands : s.tEveryMinutes, Date.now()))
+      setTour(newTournament(st.id, startLevel, s.tLevelBy, s.tLevelBy === "hands" ? s.tEveryHands : s.tEveryMinutes, Date.now(), chips ? s.f.left : s.bots + 1))
       if (chips) {
         const cap = fieldCap(s)
         const made = newField(tConfig, players, chips.stacks, cap)
@@ -1656,12 +1739,12 @@ export function BotTable({
   }, [table, heroName, pf, pfWinning])
   // Momentos en que te apostaron (sin chances: es rápido). Sin ninguno no hay repaso.
   const spotCount = useMemo(
-    () => (table?.hand?.result && !pfHand ? reviewSpots(table.hand, HERO, table.config.structure, table.config.blinds.big).length : 0),
+    () => (table?.hand?.result && !pfHand ? reviewSpots(table.hand, HERO, table.config.structure, table.config.blinds.big, startStacks(table)).length : 0),
     [table, pfHand],
   )
   const openReview = () => {
     if (!table?.hand) return
-    if (!review) setReview(reviewHand(table.hand, HERO, table.config.structure, table.config.blinds.big, Math.random, undefined, true, bluffMixAt(table)))
+    if (!review) setReview(reviewHand(table.hand, HERO, table.config.structure, table.config.blinds.big, Math.random, undefined, true, bluffMixAt(table), startStacks(table), reviewPrizes(tour, field)))
     setShowReview((v) => !v)
   }
 
@@ -1764,6 +1847,10 @@ export function BotTable({
         </div>
       )}
 
+      {tour?.prizes && (
+        <PrizesBar table={tour.prizes} left={field ? playersLeft(field) : table.seats.filter((_, i) => alive(table, i)).length} />
+      )}
+
       {rotating && (
         <div key={h.number} className="animate-bubble-pop rounded-xl border border-primary/40 bg-primary/10 px-3 py-1.5 text-center">
           <div className="text-lg font-black leading-tight">{gameName(game)}</div>
@@ -1806,7 +1893,8 @@ export function BotTable({
 
       {r ? (
         <div className="space-y-2 rounded-2xl border bg-card p-3 text-sm">
-          <PotsResult t={table} name={seatName} />
+          <PotsResult t={table} name={seatName} shows={!!pf && shownOpenings(pf).length > 0} />
+          {pf && <ParFullOpenings s={pf} name={seatName} />}
           {r.showdown && heroPlayer && !heroPlayer.folded && !winners.includes(HERO) && r.handNames[HERO] && (
             <div className="text-xs text-muted-foreground">Vos: {r.handNames[HERO]}</div>
           )}
@@ -1814,6 +1902,7 @@ export function BotTable({
             <div className="space-y-2 pt-1">
               <p className={cn("text-center font-semibold", heroPlace === 1 ? "text-amber-400" : "")}>
                 {heroPlace === 1 ? "¡Ganaste el torneo!" : `Quedaste afuera: terminaste ${heroPlace}º${field ? ` de ${field.total}` : ""}.`}
+                {prizeText(tour!, heroPlace) && <span className="block text-sm">{prizeText(tour!, heroPlace)}</span>}
               </p>
               <Button className="w-full font-bold" onClick={() => setEnded(true)}>
                 Ver cómo terminó
@@ -1826,7 +1915,7 @@ export function BotTable({
               Sigue: <b className="text-primary">{gameName(gameForHand(table, table.handsPlayed + 1))}</b>
             </p>
           )}
-          <div className="flex gap-2 pt-1">
+          <div className="flex flex-wrap gap-2 pt-1">
             {canAsk && (
               <Button variant="outline" className="flex-1" onClick={() => setTable(requestCajita(table, HERO))}>
                 Pedir cajita
@@ -1854,7 +1943,7 @@ export function BotTable({
           {table.seats[HERO].pending > 0 && <p className="text-xs text-muted-foreground">Tu cajita entra en la mano siguiente.</p>}
         </div>
       ) : pf && (pf.waiting || pf.toChange === HERO) ? (
-        <ParFullPanel s={pf} onChange={setPf} />
+        <ParFullPanel s={pf} onChange={setPf} name={seatName} />
       ) : heroTurn ? (
         <div className="space-y-2">
           {pf && <OpeningNote s={pf} />}

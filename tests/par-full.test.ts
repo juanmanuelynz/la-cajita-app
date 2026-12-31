@@ -4,6 +4,8 @@ import { botSeatId } from "../lib/poker/bot"
 import {
   actParFull,
   canOpen,
+  openingProof,
+  shownOpenings,
   changeCards,
   createParFull,
   gameForHand,
@@ -147,6 +149,47 @@ describe("Par o Full: la mano", () => {
     expect(r.handNames[0]).toBe("Full de 9 con K")
     expect(winningParFull(s)!.table).toHaveLength(3)
     expect(total(s)).toBe(6000)
+  })
+
+  it("el que abrió muestra con qué, aunque se vayan todos y aunque después cambie esas cartas", () => {
+    let s = toPar(start())
+    s = actParFull(s, { type: "check" }) // el 1 no tiene
+    s = actParFull(s, { type: "raise", to: 200 }) // el 2 abre con par de J
+    expect(shownOpenings(s)).toEqual([]) // durante la mano no se ve
+    s = actParFull(s, { type: "fold" })
+    s = actParFull(s, { type: "fold" })
+    expect(s.table.hand!.result!.showdown).toBe(false)
+    expect(shownOpenings(s)).toEqual([{ seat: 2, phase: "par", hole: c("Js Jd"), board: [], name: "Par de J" }])
+
+    // Con un 9 y el 9 de la mesa: la de la mesa va aparte. Y el que cambia sus cartas muestra las de antes.
+    let u = toPar(start())
+    u = actParFull(u, { type: "check" })
+    u = actParFull(u, { type: "check" })
+    u = actParFull(u, { type: "raise", to: 200 }) // el 0 abre con pierna de 9
+    u = actParFull(u, { type: "call" })
+    u = actParFull(u, { type: "call" })
+    while (!canOpen(u, u.table.hand!.toAct!)) u = actParFull(u, { type: "check" })
+    u = actParFull(u, { type: "raise", to: 300 })
+    while (u.phase === "full") u = actParFull(u, { type: "call" })
+    while (u.toChange !== null) u = changeCards(u, u.toChange === 0 ? c("9s 9c") : [])
+    while (!u.table.hand!.result) u = actParFull(u, { type: "check" })
+    const shown = shownOpenings(u)
+    expect(shown.map((o) => [o.seat, o.phase, o.name])).toEqual([
+      [0, "par", "Pierna de 9"],
+      [0, "full", "Full de 9 con K"],
+    ])
+    expect(shown[0].hole).toEqual(c("9s 9c"))
+    expect(shown[0].board).toEqual(c("9h"))
+  })
+
+  it("la prueba de la apertura son solo las cartas que hacen falta", () => {
+    const names = (hole: string, board: string, phase: "par" | "full") => {
+      const p = openingProof(c(hole), c(board), phase)
+      return [p.name, p.cards.length] as const
+    }
+    expect(names("9s Kd 7c 4h 2s", "9h", "par")).toEqual(["Par de 9", 2])
+    expect(names("5s 5d 4c 4h 2s", "9h", "par")).toEqual(["Doble par: 5 y 4", 4])
+    expect(names("Qs Js Ts 2d 3c", "9h 9d 4c Ks", "full")).toEqual(["Proyecto de escalera de color", 4])
   })
 
   it("si nadie abre se reparte de nuevo: sigue el pozo, sin otra luz y sin los que se fueron", () => {

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { playSound, preloadSounds } from "@/lib/sounds"
 import { RANK_LABELS, rankOf, sortHigh, type Card } from "@/lib/poker/cards"
-import { actParFull, canOpen, changeCards, flopShown, MAX_CHANGE, PHASE_NAMES, redeal, type PFState } from "@/lib/poker/par-full"
+import { actParFull, canOpen, changeCards, flopShown, MAX_CHANGE, PHASE_NAMES, redeal, shownOpenings, type PFState } from "@/lib/poker/par-full"
 import { parFullChange, parFullDecide } from "@/lib/poker/par-full-bot"
 import { cn } from "@/lib/utils"
 import { ParFullRules } from "./par-full-rules"
@@ -19,6 +19,8 @@ const HERO = 0
 /** Pausa antes de la jugada de cada bot, y para leer que se reparte de nuevo si ya te fuiste. */
 const BOT_DELAY_MS = 900
 const REDEAL_DELAY_MS = 2200
+/** Si además hay una apertura para mirar. */
+const REDEAL_SHOW_MS = 4000
 
 /** A quién se espera: al que habla o al que cambia cartas. */
 export const parFullTurn = (s: PFState): number | null => (s.table.hand!.result ? null : (s.table.hand!.toAct ?? s.toChange))
@@ -42,7 +44,7 @@ export function useParFullHand(
     if (!s || paused) return
     if (s.waiting) {
       if (!redealsAlone(s)) return
-      const id = setTimeout(() => cb.current.onChange(redeal(s)), REDEAL_DELAY_MS)
+      const id = setTimeout(() => cb.current.onChange(redeal(s)), shownOpenings(s).length > 0 ? REDEAL_SHOW_MS : REDEAL_DELAY_MS)
       return () => clearTimeout(id)
     }
     const turn = parFullTurn(s)
@@ -137,13 +139,14 @@ export function ParFullBoard({ s, winning }: { s: PFState; winning: { table: Car
 }
 
 /** Lo que reemplaza a los botones de apostar: repartir de nuevo o cambiar cartas (null: se apuesta normal). */
-export function ParFullPanel({ s, onChange }: { s: PFState; onChange: (s: PFState) => void }) {
+export function ParFullPanel({ s, onChange, name }: { s: PFState; onChange: (s: PFState) => void; name: (seat: number) => string }) {
   if (s.waiting)
     return (
       <div className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-center text-sm">
         <p>
           <b>Nadie abrió a {s.waiting}.</b> Se reparte de nuevo y el pozo queda.
         </p>
+        <ParFullOpenings s={s} name={name} />
         {!redealsAlone(s) && (
           <Button className="w-full font-bold" onClick={() => onChange(redeal(s))}>
             Repartir de nuevo
@@ -164,6 +167,29 @@ export function OpeningNote({ s }: { s: PFState }) {
     <p className={cn("rounded-xl px-3 py-2 text-center text-xs font-semibold", note.ok ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
       {note.text}
     </p>
+  )
+}
+
+/** Con qué abrió cada uno: no se puede mentir con la apertura. */
+export function ParFullOpenings({ s, name }: { s: PFState; name: (seat: number) => string }) {
+  const openings = shownOpenings(s)
+  if (openings.length === 0) return null
+  return (
+    <div className="space-y-2 rounded-xl bg-muted px-3 py-2 text-left">
+      <div className="text-xs font-semibold text-muted-foreground">Con qué abrieron</div>
+      {openings.map((o) => (
+        <div key={`${o.phase}-${o.seat}`} className="flex items-center justify-between gap-3">
+          <span className="min-w-0 text-sm">
+            <b>{name(o.seat)}</b> a {o.phase}
+            <span className="block text-xs text-muted-foreground">
+              {o.name}
+              {o.board.length > 0 && (o.board.length === 1 ? ", con la carta de la mesa" : ", con las de la mesa")}
+            </span>
+          </span>
+          {o.hole.length > 0 && <CardRow sort cards={o.hole} size="xs" className="shrink-0 flex-nowrap" />}
+        </div>
+      ))}
+    </div>
   )
 }
 
