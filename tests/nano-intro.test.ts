@@ -4,7 +4,7 @@ import ATLAS from "../lib/nano-intro-atlas.json"
 
 describe("Intro de Nano", () => {
   it("las partes del dibujo entran en la imagen", () => {
-    const png = readFileSync("public/nano-intro-2.png")
+    const png = readFileSync("public/nano-intro-3.png")
     const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)]
     for (const [x, y, pw, ph] of Object.values(ATLAS)) {
       expect(x + pw).toBeLessThanOrEqual(w)
