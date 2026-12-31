@@ -678,6 +678,16 @@ export function chipsOf(t: TableState, seat: number): number {
 /** Pozo total de la mano en curso. */
 export const potTotal = (h: HandState) => h.players.reduce((s, p) => s + p.committed, 0)
 
+/**
+ * El pozo que puede ganar `seat` si paga `toCall`: de cada uno, hasta lo que
+ * pone él (lo que le sobra al que apostó más vuelve a su dueño). Para decidir si
+ * pagar; `potTotal` es todo lo que hay en la mesa.
+ */
+export function winnablePot(h: HandState, seat: number, toCall: number): number {
+  const mine = player(h, seat).committed
+  return h.players.reduce((s, p) => s + (p.seat === seat ? mine : Math.min(p.committed, mine + toCall)), 0)
+}
+
 /** Cómo terminó cada uno: fichas − cajitas × valor. */
 export function netResult(t: TableState, seat: number): number {
   const s = t.seats[seat]

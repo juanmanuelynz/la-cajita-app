@@ -28,7 +28,7 @@ import { positionsOf, shownPos } from "./positions"
 import { PUSH_UNDER, tourneyGroup, tourneyPercent, tourneyPlays } from "./tourney"
 import { remainingDeck, type Card, type Rng } from "./cards"
 import { bestScore } from "./evaluator"
-import { act, canRequestCajita, legalActions, potTotal, type Action, type BettingStreet, type HandState, type Legal, type TableState } from "./table"
+import { act, canRequestCajita, legalActions, winnablePot, type Action, type BettingStreet, type HandState, type Legal, type TableState } from "./table"
 import { handClass, OPEN_RANGES, openRange, type Position } from "./preflop"
 import { vsAction, vsSpots, type Seat6 } from "./preflop-vs"
 import { BETA_DATA } from "./preflop-beta-data"
@@ -738,7 +738,7 @@ export function botDecide(t: TableState, rng: Rng = Math.random, opts: number | 
   const trials = o.trials ?? BOT_TRIALS[h.variant.game]
   const equity = estimateRangeEquity(me.hole, h.board, h.variant, ranges, trials, rng)
   const d = decide(
-    { legal, pot: potTotal(h), opponents: rivals.length, equity, chip: t.config.betStep ?? t.config.chip, street: h.street, inPosition: h.street === "preflop" ? undefined : lastToAct(h, me.seat), exploit, raises: raisesThisStreet(h) },
+    { legal, pot: winnablePot(h, me.seat, legal.toCall), opponents: rivals.length, equity, chip: t.config.betStep ?? t.config.chip, street: h.street, inPosition: h.street === "preflop" ? undefined : lastToAct(h, me.seat), exploit, raises: raisesThisStreet(h) },
     rng,
     profile,
   )

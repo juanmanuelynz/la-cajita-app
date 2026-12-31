@@ -248,6 +248,24 @@ describe("Bots con ciegas: rangos de PokerStrategy en Hold'em Long", () => {
   }, 30000)
 })
 
+describe("Bots con pocas fichas", () => {
+  it("no pagan un all-in con cualquier cosa porque el otro tenga muchas más fichas", () => {
+    // Con luz en el river: queda el 0 con 1.000 y le apuestan 20.000. Tiene 7-2 y no ligó nada.
+    const t0 = createTable({ ...DEFAULT_CONFIG }, [{ id: "media1", name: "A" }, { id: "x", name: "B" }])
+    t0.seats[0].stack = 1000
+    t0.seats[1].stack = 20000
+    let t = startHand(t0, seededRng(1), { holes: { 0: parseCards("7c 2d"), 1: parseCards("As Kd") }, board: parseCards("Qs Jh 9d 5c 4s") })
+    while (t.hand!.street !== "river") t = act(t, { type: "check" })
+    while (t.hand!.toAct !== 1) t = act(t, { type: "check" })
+    t = act(t, { type: "raise", to: t.seats[1].stack })
+    for (let i = 0; i < 8; i++) {
+      const d = botDecide(t, seededRng(i), 200)
+      expect(d.action.type).toBe("fold")
+      expect(d.reason).toContain("necesitaba 45%") // 900 para un pozo de 2.000; antes decía 4%
+    }
+  })
+})
+
 describe("Bots: leer rangos", () => {
   it("con todos los rivales en 'cualquiera' da lo mismo que la equity de siempre", () => {
     const hole = parseCards("Ah Kd")

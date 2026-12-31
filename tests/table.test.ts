@@ -16,6 +16,7 @@ import {
   setAway,
   startHand,
   variantForHand,
+  winnablePot,
   winningCards,
   type TableConfig,
   type TableState,
@@ -507,5 +508,26 @@ describe("Mesa online: sentarse y levantarse entre manos", () => {
     const max = maxSeats({ game: "manhattan", deck: "short" })
     for (let i = 2; i < max; i++) t = addSeat(t, { id: `x${i}`, name: `X${i}` })
     expect(() => addSeat(t, { id: "y", name: "Y" })).toThrow("llena")
+  })
+})
+
+describe("El pozo que podés ganar", () => {
+  const blinds = { ...DEFAULT_CONFIG, structure: "ciegas" as const, blinds: { small: 50, big: 100 }, chip: 1 }
+  const three = [0, 1, 2].map((i) => ({ id: `j${i}`, name: `J${i}` }))
+  it("lo que le sobra al que apostó más no cuenta; con fichas iguales es todo el pozo", () => {
+    const deal = (stacks: number[]) => {
+      const t = createTable(blinds, three)
+      stacks.forEach((s, i) => (t.seats[i].stack = s))
+      return startHand(t, seededRng(1)) // reparte el 0, chica el 1, grande el 2
+    }
+    let t = act(deal([10000, 5000, 1000]), { type: "raise", to: 10000 })
+    t = act(t, { type: "fold" })
+    // La grande tiene 1.000: paga 900 y puede ganar 1.000 del que apostó, 50 de la chica y sus 100.
+    expect(legalActions(t)!.toCall).toBe(900)
+    expect(winnablePot(t.hand!, 2, 900)).toBe(1150)
+    expect(potTotal(t.hand!)).toBe(10150)
+    let u = act(deal([10000, 10000, 10000]), { type: "raise", to: 300 })
+    u = act(u, { type: "fold" })
+    expect(winnablePot(u.hand!, 2, legalActions(u)!.toCall)).toBe(potTotal(u.hand!))
   })
 })

@@ -14,7 +14,7 @@ import { remainingDeck, type Card, type Rng } from "./cards"
 import { BOT_PROFILES, botLevelOf, decide, type BotProfile } from "./bot"
 import { combos } from "./evaluator"
 import { canOpen, flopShown, opensFull, opensPar, scoreOf, type PFState } from "./par-full"
-import { legalActions, potTotal, type Action } from "./table"
+import { legalActions, potTotal, winnablePot, type Action } from "./table"
 
 /** Como en el laboratorio (50) o un poco más: en el celular no tiene que trabarse. */
 const TRIALS = 60
@@ -144,7 +144,7 @@ export function parFullDecide(s: PFState, rng: Rng = Math.random, trials = TRIAL
   const d = decide(
     {
       legal,
-      pot: potTotal(h),
+      pot: winnablePot(h, legal.seat, legal.toCall),
       opponents,
       equity,
       chip: s.table.config.chip,
