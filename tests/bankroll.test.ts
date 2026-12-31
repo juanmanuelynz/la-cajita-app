@@ -47,11 +47,13 @@ describe("Banca: contra la simulación que publica PokerStrategy", () => {
 
 describe("Banca: recorrido", () => {
   it("resume bajada, sequía y lo que hacía falta", () => {
-    expect(summarize([-1, -1, 4, -1, -1, -1])).toEqual({ need: 3, drop: 3, dry: 3, net: -1 })
-    expect(summarize([2])).toEqual({ need: 1, drop: 0, dry: 0, net: 2 })
+    expect(summarize([-1, -1, 4, -1, -1, -1])).toEqual({ need: 3, drop: 3, dry: 3, flat: 3, net: -1 })
+    expect(summarize([2])).toEqual({ need: 1, drop: 0, dry: 0, flat: 0, net: 2 })
+    // Cobrar sin volver al mejor momento corta "sin cobrar", pero no la sequía.
+    expect(summarize([3, -1, -1, 1, -1])).toMatchObject({ dry: 2, flat: 4 })
   })
   it("se corta cuando no alcanza para la próxima entrada", () => {
-    expect(bankPath(2, [-1, -1, 9])).toEqual({ bank: [2, 1, 0], bustAt: 2, drop: 2, dry: 2 })
+    expect(bankPath(2, [-1, -1, 9])).toEqual({ bank: [2, 1, 0], bustAt: 2, drop: 2, dry: 2, flat: 2 })
     expect(bankPath(2.5, [-1, -1, 9]).bustAt).toBe(2)
     expect(bankPath(3, [-1, -1, 9])).toMatchObject({ bank: [3, 2, 1, 10], bustAt: null })
     // Llegar a cero en el último torneo no te deja sin jugar ninguno de la tanda.

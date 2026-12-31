@@ -79,9 +79,9 @@ describe("Lecciones de Aprender", () => {
     // Se lee el archivo: vitest no compila el JSX de los componentes.
     const src = readFileSync(new URL("../components/training/poker-lessons.tsx", import.meta.url), "utf8")
     const ids = [...src.matchAll(/^ +id: (\d+),$/gm)].map((m) => Number(m[1]))
-    expect(ids).toHaveLength(19)
+    expect(ids).toHaveLength(20)
     expect(new Set(ids).size).toBe(ids.length)
-    // El 10 no se usó; el próximo es 20.
-    expect(Math.max(...ids)).toBe(19)
+    // El 10 no se usó; el próximo es 21.
+    expect(Math.max(...ids)).toBe(20)
   })
 })

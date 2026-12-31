@@ -4,11 +4,11 @@
 // y las mismas que usa la Mesa de práctica (lib/poker/table.ts); lo propio de
 // La Cajita (Manhattan, short deck) sale del evaluador, y las reglas con luz
 // son las que confirmó el grupo el 28/11/2026. `id` es con lo que se guarda
-// cada lección como leída: a una nueva, el número que sigue (el próximo es 20).
+// cada lección como leída: a una nueva, el número que sigue (el próximo es 21).
 
 import type { ReactNode } from "react"
 import type { Lesson } from "@/components/lessons-menu"
-import { BANK_RULES } from "@/lib/poker/bankroll"
+import { BANK_BY_FIELD, BANK_RULES } from "@/lib/poker/bankroll"
 import { parseCards } from "@/lib/poker/cards"
 import type { DrillId } from "@/lib/poker/drill-ids"
 import { POSITION_INFO, type PositionName } from "@/lib/poker/positions"
@@ -658,6 +658,21 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
             La <b>banca</b> es la plata que separás solo para jugar. Es plata que, si se pierde, no te cambia nada: nunca la del
             alquiler ni la de la comida. Una <b>entrada</b> es lo que sale anotarse a un torneo.
           </p>
+          <H>Primero: ¿para qué jugás?</H>
+          <List>
+            <li>
+              <b>Para divertirte.</b> No hace falta seguir una regla de banca. Antes de que empiece el mes decidí cuánto vas a
+              gastar, dividilo por las veces que vas a jugar y anotate en torneos de ese precio. Si se terminó, hasta el mes que
+              viene.
+            </li>
+            <li>
+              <b>Para mejorar, con otro trabajo.</b> Seguí la regla de abajo. Si ya estás en los más baratos y no alcanza, pará y
+              reponé el mes que viene.
+            </li>
+            <li>
+              <b>Para vivir de esto.</b> La regla se cumple siempre, y las cuentas de la casa van aparte.
+            </li>
+          </List>
           <H>Se pierde casi siempre, aunque juegues bien</H>
           <p>
             En un torneo de 45 jugadores suelen cobrar 7. Si jugás igual que el resto, en 38 de cada 45 perdés la entrada, y 12
@@ -680,22 +695,101 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
               </li>
             ))}
           </ul>
+          <p>
+            Cuantos más juegan, más larga puede ser la mala racha. Fabiano Ferreira lo separa así, para alguien que ya gana:
+          </p>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted-foreground">
+                <th className="py-1 font-normal">Juegan</th>
+                <th className="py-1 text-right font-normal">Entradas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BANK_BY_FIELD.map((r) => (
+                <tr key={r.players} className="border-t">
+                  <td className="py-1.5">{r.players}</td>
+                  <td className="py-1.5 text-right font-semibold">{r.entries}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           <H>Cuándo bajar y cuándo subir</H>
-          <p>Con la regla de las 100 entradas sale solo: tu tope es el 1% de la banca.</p>
+          <p>Con la regla de las 100, y contando el precio promedio de lo que jugás:</p>
           <List>
             <li>
-              Con $1.000 jugás torneos de hasta $10. Si la banca <b>baja</b> a $500, pasás a los de $5 hasta recuperarte.
+              <b>Bajás</b> cuando te quedan 75 entradas. Con $1.000 jugás los de $10; si caés a $750, pasás a los de $5 y volvés a
+              tener 150.
             </li>
             <li>
-              <b>Subís</b> a los de $20 recién cuando tenés $2.000. Un premio grande no alcanza si no llegás a las 100.
+              <b>Subís</b> cuando tenés 100 entradas de los más caros y además venís ganando en los tuyos. A los de $20, con
+              $2.000.
             </li>
           </List>
+          <p>
+            Bajar es parte del plan, no una vergüenza. Escribí tus dos números un día tranquilo: después de perder no se decide
+            nada.
+          </p>
           <Tip>
             La banca no te hace ganar. Si a la larga perdés, una más grande solo tarda más en terminarse. Sirve para que una mala
             racha no te saque del juego.
           </Tip>
-          <p>
-            Es para el que juega torneos seguido. Para uno cada tanto con amigos alcanza con poner plata que no te moleste perder.
+        </>
+      ),
+    },
+    {
+      id: 20,
+      title: "Errores con la banca",
+      summary: "Los que funden al que juega bien",
+      practice: { drill: "banca", label: "Probar: La sequía" },
+      body: () => (
+        <>
+          <p>Leelos y contá cuántos hacés.</p>
+          <H>Con la plata</H>
+          <List>
+            <li>
+              <b>Jugar plata que te hace falta.</b> Si la vas a necesitar, no es banca.
+            </li>
+            <li>
+              <b>No saber cuánto tenés ni anotar.</b> Sin anotar no sabés si ganás o perdés, ni qué te toca jugar.
+            </li>
+            <li>
+              <b>Usar para torneos la cuenta de las mesas por plata.</b> Ahí 30 entradas pueden alcanzar; en un torneo grande, no.
+              Si jugás a las dos cosas, una banca para cada una.
+            </li>
+            <li>
+              <b>Copiar la regla de otro.</b> La del que vive de esto le saca la gracia al que juega para divertirse, y al revés
+              funde al que se lo toma en serio.
+            </li>
+          </List>
+          <H>Con el precio</H>
+          <List>
+            <li>
+              <b>Jugar tan caro que da miedo.</b> Si no pagás una apuesta por lo que vale la entrada, es demasiado para vos.
+            </li>
+            <li>
+              <b>No bajar cuando toca.</b> Llegaste a tu número: bajás, sin discutirlo.
+            </li>
+            <li>
+              <b>Subir para recuperar.</b> Es el peor momento: estás enojado y con menos banca. Lo mismo depositar de madrugada para
+              ir a buscar lo que perdiste.
+            </li>
+            <li>
+              <b>Subir por entusiasmo.</b> Una buena semana no es ganarle a ese precio.
+            </li>
+          </List>
+          <H>Con tu juego</H>
+          <List>
+            <li>
+              <b>Creer que todo es mala suerte.</b> Las rachas existen, pero cuando bajás de precio revisá también tus manos. Si
+              hiciste todo bien con la banca y seguís cayendo, el problema es el juego.
+            </li>
+          </List>
+          <Tip>
+            En la Mesa de práctica, el «Repaso de la mano» te muestra dónde pagaste o te fuiste de más.
+          </Tip>
+          <p className="text-sm text-muted-foreground">
+            Basado en «Cómo no quebrar en el póker», de Fabiano Ferreira (YouTube), adaptado a torneos.
           </p>
         </>
       ),

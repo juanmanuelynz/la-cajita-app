@@ -123,15 +123,17 @@ Fuentes:
   resubir. Los tests verifican cada rango contra la cantidad de combinaciones
   que publica la fuente. Para mesas de 4 y 5 jugadores la adaptación es nuestra
   (se sacan los primeros lugares) y la app lo dice.
-- **Banca** (lección "Cuidar la banca" y "La sequía", 31/12/2026): premios de
+- **Banca** (lecciones "Cuidar la banca" y "Errores con la banca", y "La sequía", 31/12/2026): premios de
   PokerStars según [PokerStrategy](https://www.pokerstrategy.com/strategy/mtt/1820/);
   cuántas entradas tener, de PokerStrategy
   ([100](https://www.pokerstrategy.com/strategy/mtt/mtt-bankroll-management/),
   [150](https://www.pokerstrategy.com/strategy/mtt/tournament-career-poker-tips/)) y
   [Upswing](https://upswingpoker.com/poker-bankroll-management-strategy-2018/) (150 a 300).
-  La idea, la comisión de 10% y la ganancia de 20% salen de la descripción de un
-  [video de Fabiano Ferreira](https://www.youtube.com/watch?v=iTBxDU72yXE) (no vimos el
-  video entero). Nuestro: que jugar mejor sube por igual la chance de cada puesto
+  La idea, la comisión de 10%, la ganancia de 20%, las entradas según cuántos juegan,
+  bajar con 75 y los errores (lección 20) salen del
+  [video de Fabiano Ferreira](https://www.youtube.com/watch?v=iTBxDU72yXE), con nuestras
+  palabras. Afuera quedó lo de cash: su escalera y el "tiro" de 5 entradas. En mesas de 9
+  difieren: él dice 30 entradas y Upswing 60. Nuestro: que jugar mejor sube por igual la chance de cada puesto
   que cobra. El test lo compara con la
   [simulación que publica PokerStrategy](https://www.pokerstrategy.com/news/content/116522/).
 - **"Daily Dose of GTO"** (GTO Wizard): ideas de los ejercicios de valor

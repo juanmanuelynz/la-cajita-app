@@ -138,6 +138,9 @@ export function BankSimulator() {
             <dl className="grid grid-cols-2 gap-2">
               <Stat label="Peor bajada" value={entries(path.drop)} hint={`$${formatAmount(path.drop * entry)}`} />
               <Stat label="Sin cobrar" value={plural(path.dry, "torneo", "torneos")} hint="seguidos, la vez más larga" />
+              <div className="col-span-2">
+                <Stat label="La sequía" value={plural(path.flat, "torneo", "torneos")} hint="seguidos sin superar tu mejor momento" />
+              </div>
             </dl>
           </CardContent>
         </Card>
@@ -178,20 +181,21 @@ export function BankSimulator() {
             </div>
             <p className="text-sm">
               Lo normal en {formatAmount(count)} torneos es pasar por una bajada de <b>{entries(quantile(study.drop, 0.5))}</b> y por{" "}
-              <b>{quantile(study.dry, 0.5)} torneos seguidos</b> sin cobrar. A 1 de cada 10 le toca una bajada de{" "}
+              <b>{quantile(study.dry, 0.5)} torneos seguidos</b> sin cobrar. La sequía, sin superar tu mejor momento, dura{" "}
+              <b>{plural(quantile(study.flat, 0.5), "torneo", "torneos")}</b>. A 1 de cada 10 le toca una bajada de{" "}
               <b>{entries(quantile(study.drop, 0.9))}</b> o más.
             </p>
             <p className="rounded-lg border-l-4 border-primary bg-primary/10 px-3 py-2 text-sm">
               {skill === "parejo"
                 ? "Jugando igual que el resto, la comisión te va comiendo: una banca más grande solo estira el final."
-                : "Acá nunca bajás de precio. Pasar a torneos más baratos cuando la banca baja ayuda a no fundirse."}
+                : "Acá nunca bajás de precio, aunque te vaya mal. Pasar a torneos más baratos cuando la banca baja ayuda a no fundirse."}
             </p>
           </CardContent>
         </Card>
       )}
 
       <p className="px-0.5 text-xs text-muted-foreground">
-        Es una simulación. Los premios son las tablas de PokerStars que publica PokerStrategy, con 10% de comisión ($10 + $1). Los tres niveles
+        Es una simulación. Los premios son las tablas de PokerStars que publica PokerStrategy, con 10% de comisión ($10 + $1); «Mucho mejor» gana 20%, como en el video de Fabiano Ferreira. Los tres niveles
         de juego son nuestros: jugar mejor sube por igual la chance de cada puesto que cobra. Lo comparamos con una simulación
         publicada por PokerStrategy y da parecido.
       </p>

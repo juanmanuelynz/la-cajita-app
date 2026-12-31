@@ -5,7 +5,7 @@
 // De afuera: los premios (PokerStrategy, "Multi-table SnGs": tablas de
 // PokerStars, copiadas tal cual). La comisión de 10% ($10 + $1) y el 20% de
 // ganancia de quien juega bien son los del video de Fabiano Ferreira ("Cómo no
-// quebrar en el póker", números de su descripción).
+// quebrar en el póker").
 // Nuestro: que jugar mejor sube por igual la chance de cada puesto que cobra.
 // tests/bankroll.test.ts lo compara con la simulación que publica PokerStrategy.
 
@@ -40,6 +40,13 @@ export const BANK_RULES = [
   { source: "Upswing Poker, torneos online", entries: "150 a 300", note: "más jugadores, más entradas" },
 ] as const
 export const RULE_ENTRIES = 100
+/** Cuántas entradas tener según cuántos juegan (Fabiano Ferreira, para quien ya gana). */
+export const BANK_BY_FIELD = [
+  { players: "9", entries: "30" },
+  { players: "100", entries: "100" },
+  { players: "500", entries: "150" },
+  { players: "2.000", entries: "más de 200" },
+] as const
 
 /** Una tanda de torneos: cuánto queda neto de cada uno, en entradas (−1 = no cobró). */
 export function playTournaments(players: FieldSize, roi: number, count: number, rng: Rng): Float64Array {
@@ -60,6 +67,8 @@ export interface RunSummary {
   drop: number
   /** Más torneos seguidos sin cobrar. */
   dry: number
+  /** Más torneos seguidos sin superar su mejor momento (lo que el video llama la sequía). */
+  flat: number
   /** Ganado o perdido al final. */
   net: number
 }
@@ -72,15 +81,21 @@ export function summarize(nets: ArrayLike<number>): RunSummary {
   let drop = 0
   let dry = 0
   let streak = 0
+  let flat = 0
+  let peakAt = 0
   for (let i = 0; i < nets.length; i++) {
     if (total < low) low = total // lo que había antes de anotarse
     total += nets[i]
-    if (total > peak) peak = total
+    if (total > peak) {
+      peak = total
+      peakAt = i + 1
+    }
+    if (i + 1 - peakAt > flat) flat = i + 1 - peakAt
     if (peak - total > drop) drop = peak - total
     streak = nets[i] < 0 ? streak + 1 : 0
     if (streak > dry) dry = streak
   }
-  return { need: 1 - low, drop, dry, net: total }
+  return { need: 1 - low, drop, dry, flat, net: total }
 }
 
 /** Las decimales de los premios no dejan afuera a quien llega justo. */
@@ -93,6 +108,7 @@ export interface BankPath {
   bustAt: number | null
   drop: number
   dry: number
+  flat: number
 }
 
 /** El recorrido de una banca: se corta cuando no alcanza para otra entrada. */
@@ -104,8 +120,8 @@ export function bankPath(start: number, nets: ArrayLike<number>): BankPath {
     i++
   }
   const played = Array.from(nets).slice(0, i)
-  const { drop, dry } = summarize(played)
-  return { bank, bustAt: i < nets.length ? i : null, drop, dry }
+  const { drop, dry, flat } = summarize(played)
+  return { bank, bustAt: i < nets.length ? i : null, drop, dry, flat }
 }
 
 export interface BankStudy {
@@ -114,6 +130,7 @@ export interface BankStudy {
   need: number[]
   drop: number[]
   dry: number[]
+  flat: number[]
   net: number[]
 }
 
@@ -121,7 +138,7 @@ export interface BankStudy {
 export function studyBank(players: FieldSize, roi: number, count: number, runs: number, rng: Rng): BankStudy {
   const all = Array.from({ length: runs }, () => summarize(playTournaments(players, roi, count, rng)))
   const sorted = (k: keyof RunSummary) => all.map((r) => r[k]).sort((a, b) => a - b)
-  return { runs, need: sorted("need"), drop: sorted("drop"), dry: sorted("dry"), net: sorted("net") }
+  return { runs, need: sorted("need"), drop: sorted("drop"), dry: sorted("dry"), flat: sorted("flat"), net: sorted("net") }
 }
 
 /** En qué parte de las tandas esa banca se funde (0 a 1). */
