@@ -53,6 +53,16 @@ export interface Variant {
   deck: DeckType
 }
 
+/**
+ * Con qué mazos se ofrece cada juego. Manhattan es solo Long desde el
+ * 31/12/2026 (lo pidió el grupo); el motor sigue sabiendo jugarlo en Short para
+ * los desafíos viejos, las mesas ya abiertas y el progreso guardado.
+ */
+export const decksOf = (game: GameId): readonly DeckType[] => (game === "manhattan" ? ["long"] : ["long", "short"])
+
+/** ¿Se ofrece este juego con este mazo? */
+export const isOffered = (v: Variant) => decksOf(v.game).includes(v.deck)
+
 export const DECK_NAMES: Record<DeckType, string> = {
   long: "Long deck",
   short: "Short deck",

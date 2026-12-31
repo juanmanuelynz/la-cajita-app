@@ -6,7 +6,7 @@ import { makeTourney, type TourneyDrill } from "./tourney"
 import { makeGto } from "./gto"
 import { makeBetOrCheck, makeCallDown, makeSemiBluff, makeShove } from "./ev"
 import { LUZ_FREE_BEFORE, makeCompare, makeLuz, makeOuts, makePotOdds, makePreflop, makeUsable, makeUsableBefore, makeWhoWins } from "./drills"
-import type { Variant } from "./variants"
+import { isOffered, type Variant } from "./variants"
 import { withDifficulty, type Difficulty } from "./difficulty"
 import { POSITIONS_BY_TABLE } from "./preflop"
 
@@ -139,6 +139,8 @@ export const DAILY_REDRAWN: readonly string[] = ["2026-12-13"]
 export const LUZ_FREE_FROM = "2026-12-30"
 /** Desde esta fecha, en "¿Qué tenés?" la correcta cae en cualquier lugar (los días anteriores no cambian). */
 export const USABLE_PLACES_FROM = "2026-12-31"
+/** Desde esta fecha Manhattan sale siempre en Long (los días anteriores no cambian). */
+export const MANHATTAN_LONG_FROM = "2026-12-31"
 export function dailyDrills(date: string): readonly DrillId[] {
   const drills = DRILL_IDS.filter((d) => !NOT_IN_DAILY.includes(d))
   if (date >= HIDDEN_OUT_OF_DAILY_FROM) return drills.filter((d) => d !== "preflop" && !HIDDEN_DRILLS.includes(d))
@@ -160,6 +162,7 @@ export function dailyChallenge(date: string): DailyQuestion[] {
       game: games[Math.floor(rng() * games.length)],
       deck: rng() < 0.5 ? "long" : "short",
     }
+    if (date >= MANHATTAN_LONG_FROM && !isOffered(variant)) variant.deck = "long"
     const data =
       drill === "luz" && date < LUZ_FREE_FROM
         ? makeLuz(variant, rng, undefined, LUZ_FREE_BEFORE)
@@ -379,9 +382,11 @@ export function weakSpots(
     if (t.total < min || t.right >= t.total) continue
     // Los escondidos del menú no se proponen para practicar.
     if (HIDDEN_DRILLS.includes(drill as DrillId)) continue
+    const variant: Variant = { game: game as Variant["game"], deck }
+    if (!isOffered(variant)) continue
     spots.push({
       drill: drill as DrillId,
-      variant: { game: game as Variant["game"], deck },
+      variant,
       right: t.right,
       total: t.total,
       miss: 1 - t.right / t.total,

@@ -50,7 +50,7 @@ Agregado el 17/12/2026, a pedido:
   juego (Hold'em, Omaha, Manhattan o los tres) y el mazo (Long, Short o los
   dos). Si queda más de una combinación, se elige cómo cambia: **se rota** (una
   vuelta de la mesa con cada combinación; con los dos mazos, primero las Long y
-  después las Short) o **elige el que reparte** antes de cada mano, entre esas
+  después las Short; Manhattan va solo en Long desde el 31/12/2026) o **elige el que reparte** antes de cada mano, entre esas
   combinaciones. Tiene 20 segundos (`CHOOSE_MS`); si no elige, se repite la
   anterior. Un bot que reparte elige al azar.
 - **Etiqueta "Online"** en la lista de Sueltas para las que salieron de la mesa
@@ -77,8 +77,8 @@ Agregado el 17/12/2026, a pedido:
 ### Quién juega
 
 - **Cualquiera puede crear una mesa y jugar**, invitados incluidos.
-- **Hasta 8 lugares**, contando los bots (menos si el juego no da: Manhattan
-  Short, por ejemplo).
+- **Hasta 8 lugares**, contando los bots (menos si el juego no da: 7 en
+  Omaha Short).
 - **Se entra y se sale entre manos** (17/12/2026): la mesa arranca con 2 o más
   y cualquiera se sienta o se levanta entre una mano y otra, como en la mesa
   real. El que se levanta conserva sus fichas; si vuelve, sigue con ellas.

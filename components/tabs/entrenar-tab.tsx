@@ -38,7 +38,7 @@ import type { HandPlace, HandStats } from "@/lib/poker/player-type"
 import { BotTable, savedTableInfo, type SavedTable } from "@/components/training/bot-table"
 import type { DeckType } from "@/lib/poker/cards"
 import { HOLDEM_LONG, matches, MIXED, MODES, pickVariant, POKER_MODES, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
-import { GAMES, type GameId, type Variant } from "@/lib/poker/variants"
+import { decksOf, GAMES, type GameId, type Variant } from "@/lib/poker/variants"
 import type { TrainingProgress } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { useBackToClose } from "@/hooks/use-back-to-close"
@@ -376,7 +376,8 @@ export function EntrenarTab({
 
   // En Calc y las lecciones hay un juego puntual; Manhattan no está en Torneo.
   const calcGame = MODES[mode].games.includes(game) ? game : "holdem"
-  const variant = useMemo<Variant>(() => ({ game: calcGame, deck }), [calcGame, deck])
+  const calcDeck = decksOf(calcGame).includes(deck) ? deck : "long"
+  const variant = useMemo<Variant>(() => ({ game: calcGame, deck: calcDeck }), [calcGame, calcDeck])
 
   // Cada ejercicio es una pantalla propia: el "atrás" del celular vuelve al menú.
   const closeDrill = useCallback(() => setDrill(null), [])
@@ -420,7 +421,7 @@ export function EntrenarTab({
   /** Se elige con qué juegos (los de cuentas valen igual para todos). */
   const picksGames = !!drill && !onlyHoldemLong && !isGameFree(toDrillId(drill))
 
-  const picker = <GameDeckPicker games={MODES[mode].games} game={calcGame} deck={deck} onGame={setGame} onDeck={setDeck} />
+  const picker = <GameDeckPicker games={MODES[mode].games} game={calcGame} deck={calcDeck} onGame={setGame} onDeck={setDeck} />
 
   /** Abrir un ejercicio; Con luz y Posiciones son de un solo modo, así que lo cambian. */
   const openDrill = (id: DrillChoice) => {

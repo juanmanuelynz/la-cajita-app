@@ -31,7 +31,8 @@ se retoma ese plan; el motor de la mano y los bots de acá se reutilizan tal cua
 
 ### Armar la mesa
 
-- **Juego y mazo:** Hold'em, Omaha o Manhattan, en Long o Short. Dos modos:
+- **Juego y mazo:** Hold'em u Omaha en Long o Short, y Manhattan en Long (en
+  Short se sacó el 31/12/2026, a pedido). Dos modos:
   **fijo** (el mismo juego toda la sesión) o **se rota** (una ronda de cada
   juego).
 - **Cuántos bots:** de 1 a 7 (mesa de hasta 8), según lo que entra en el mazo
@@ -42,11 +43,10 @@ se retoma ese plan; el motor de la mano y los bots de acá se reutilizan tal cua
   | Long (52) | todos | 8 |
   | Short (36) | Hold'em | 8 |
   | Short (36) | Omaha | 7 |
-  | Short (36) | Manhattan | 6 |
 
   Al armar la mesa no deja poner más bots de los que entran; en modo "se rota"
   manda el juego más justo de la rotación. Se queman cartas solo cuando
-  alcanzan, así que Manhattan Short sigue en 6 (con 6 no se quema).
+  alcanzan (con los juegos de hoy, siempre).
 - **Valor de la cajita** (arranca en $2.000).
 - **Con luz o con ciegas:** con luz (arranca en $100), como en La Cajita; con
   ciegas (arrancan en $100 la chica y $200 la grande), sin luz. Todo en
@@ -414,7 +414,7 @@ Pedido del grupo: elegir tantas cosas confundía. Entrenar se parte en dos modos
 (`lib/poker/modes.ts`) y cada uno tiene su mesa, con dos o tres decisiones a la
 vista y el resto en "Más opciones":
 
-- **Mesa de La Cajita:** siempre con luz. De fábrica rotan los seis juegos (una
+- **Mesa de La Cajita:** siempre con luz. De fábrica rotan los cinco juegos (una
   vuelta de mesa cada uno, sin repetir el juego dos vueltas seguidas), o se fija
   juego o mazo. Ya no se arma una mesa por plata con ciegas (una que haya quedado
   abierta se puede seguir; el motor lo sigue soportando).

@@ -61,7 +61,7 @@ import {
   type TableConfig,
   type TableState,
 } from "@/lib/poker/table"
-import { GAMES, type Variant } from "@/lib/poker/variants"
+import { GAMES, isOffered, type Variant } from "@/lib/poker/variants"
 import { MIXED, MODES, modeVariants, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
 import { CardRow, deckClass } from "./playing-card"
 import { VariantFilterPicker } from "./game-picker"
@@ -1350,6 +1350,8 @@ export function BotTable({
   useEffect(() => {
     moveOldTournament()
     const saved = load<TableState>(TABLE_KEYS[mode])
+    // Una mesa que rotaba con Manhattan Short sigue sin él (si era el único juego, se termina así).
+    if (saved && saved.config.variants.some(isOffered)) saved.config.variants = saved.config.variants.filter(isOffered)
     if (saved?.hand) setTable(saved)
     // Una mano que ya había terminado antes de cerrar no se cuenta de nuevo.
     if (saved?.hand?.result) countedHand.current = saved.hand.number

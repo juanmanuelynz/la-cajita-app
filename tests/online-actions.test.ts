@@ -218,6 +218,7 @@ describe("Mesa online: acciones del servidor", () => {
     as(ANA)
     await expect(actions.createOnlineTable({ ...base, luz: 150, bots: null })).rejects.toThrow()
     await expect(actions.createOnlineTable({ ...base, variants: [], bots: null })).rejects.toThrow()
+    await expect(actions.createOnlineTable({ ...base, variants: [{ game: "manhattan", deck: "short" }], bots: null })).rejects.toThrow("Long")
     await expect(actions.onlineAct("no-es-id", { type: "check" }, { hand: 1, log: 0 })).rejects.toThrow()
   })
 

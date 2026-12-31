@@ -37,7 +37,7 @@ import {
   type OnlineView,
 } from "./poker/online"
 import { DEFAULT_CONFIG, type Action, type TableConfig } from "./poker/table"
-import { GAMES } from "./poker/variants"
+import { GAMES, isOffered } from "./poker/variants"
 
 /** Azar del servidor para mezclar (no el de Entrenar). */
 const secureRng = () => randomInt(0, 2 ** 47) / 2 ** 47
@@ -61,7 +61,12 @@ const CreateSchema = z.object({
   big: Money(200_000),
   cajita: Money(10_000_000),
   /** Uno (fijo) o varios (se rota una vuelta de cada uno). */
-  variants: z.array(VariantSchema).min(1).max(6),
+  variants: z
+    .array(VariantSchema)
+    .max(6)
+    // Una app sin actualizar todavía puede mandar Manhattan Short: se saca.
+    .transform((vs) => vs.filter(isOffered))
+    .refine((vs) => vs.length > 0, "Elegí al menos un juego (Manhattan va solo con mazo Long)"),
   bots: z.object({ level: LevelSchema, count: z.number().int().min(0).max(7) }).nullable(),
 })
 export type CreateOnlineTableInput = z.infer<typeof CreateSchema>
@@ -253,7 +258,7 @@ export async function createOnlineTable(input: CreateOnlineTableInput): Promise<
   }
   if (v.structure === "ciegas" && v.big < v.small) throw new Error("La grande no puede ser menor que la chica")
   const now = Date.now()
-  const state = newOnlineState(config, host, v.bots && v.bots.count > 0 ? v.bots : null, now, v.mode)
+  const state = newOnlineState(config, host, v.bots && v.bots.count > 0 ? v.bots : null, now, v.variants.length > 1 ? v.mode : "fijo")
   const id = randomUUID()
   await sql`INSERT INTO online_tables (id, created_by, state) VALUES (${id}, ${host.id}, ${JSON.stringify(state)}::jsonb)`
   return withTable(id, host)

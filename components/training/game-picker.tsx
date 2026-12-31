@@ -8,8 +8,8 @@
 import { useState, type ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
 import type { DeckType } from "@/lib/poker/cards"
-import { filterLabel, MIXED, MODES, POKER_MODES, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
-import { GAMES, type GameId } from "@/lib/poker/variants"
+import { filterLabel, fixFilter, MIXED, MODES, POKER_MODES, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
+import { decksOf, GAMES, type GameId } from "@/lib/poker/variants"
 import { cn } from "@/lib/utils"
 
 export function ModeSwitch({ mode, onChange }: { mode: PokerMode; onChange: (m: PokerMode) => void }) {
@@ -66,6 +66,11 @@ function Segmented<T extends string>({
   )
 }
 
+/** Para un juego que va con un solo mazo no hay nada que elegir. */
+function OnlyDeck({ game }: { game: GameId }) {
+  return <p className="px-1 py-1.5 text-center text-sm text-muted-foreground">{GAMES[game].name} va solo con mazo Long.</p>
+}
+
 const DECKS: { id: DeckType; name: string; note: string }[] = [
   { id: "long", name: "Long", note: "52 cartas" },
   { id: "short", name: "Short", note: "sin 2 a 5" },
@@ -87,19 +92,23 @@ export function GameDeckPicker({
   return (
     <div className="space-y-1.5">
       <Segmented label="Juego" value={game} onChange={onGame} options={games.map((id) => ({ id, label: GAMES[id].name }))} />
-      <Segmented
-        label="Mazo"
-        value={deck}
-        onChange={onDeck}
-        options={DECKS.map((d) => ({
-          id: d.id,
-          label: (
-            <>
-              {d.name} <span className="text-xs font-normal opacity-70">· {d.note}</span>
-            </>
-          ),
-        }))}
-      />
+      {decksOf(game).length === 1 ? (
+        <OnlyDeck game={game} />
+      ) : (
+        <Segmented
+          label="Mazo"
+          value={deck}
+          onChange={onDeck}
+          options={DECKS.map((d) => ({
+            id: d.id,
+            label: (
+              <>
+                {d.name} <span className="text-xs font-normal opacity-70">· {d.note}</span>
+              </>
+            ),
+          }))}
+        />
+      )}
     </div>
   )
 }
@@ -119,15 +128,19 @@ export function VariantFilterPicker({
       <Segmented<VariantFilter["game"]>
         label="Juego"
         value={value.game}
-        onChange={(game) => onChange({ ...value, game })}
+        onChange={(game) => onChange(fixFilter({ ...value, game }))}
         options={[{ id: "mix", label: "Todos" }, ...games.map((id) => ({ id, label: GAMES[id].name }))]}
       />
-      <Segmented<VariantFilter["deck"]>
-        label="Mazo"
-        value={value.deck}
-        onChange={(deck) => onChange({ ...value, deck })}
-        options={[{ id: "mix", label: "Los dos" }, ...DECKS.map((d) => ({ id: d.id, label: d.name }))]}
-      />
+      {value.game !== "mix" && decksOf(value.game).length === 1 ? (
+        <OnlyDeck game={value.game} />
+      ) : (
+        <Segmented<VariantFilter["deck"]>
+          label="Mazo"
+          value={value.deck}
+          onChange={(deck) => onChange({ ...value, deck })}
+          options={[{ id: "mix", label: "Los dos" }, ...DECKS.map((d) => ({ id: d.id, label: d.name }))]}
+        />
+      )}
     </div>
   )
 }

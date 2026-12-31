@@ -24,7 +24,7 @@ import {
   weakSpots,
   type WeakSpot,
 } from "@/lib/poker/training"
-import { GAMES, GAME_IDS } from "@/lib/poker/variants"
+import { GAMES, GAME_IDS, isOffered } from "@/lib/poker/variants"
 import type { Player, TrainingProgress, TrainingTally } from "@/lib/types"
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { cn } from "@/lib/utils"
@@ -378,7 +378,8 @@ function StatsDrawer({
               <div className="space-y-2">
                 <div className="text-xs uppercase tracking-wide text-muted-foreground">Por juego</div>
                 {GAME_IDS.flatMap((g) =>
-                  (["long", "short"] as const).map((d) => (
+                  // Lo que ya no se ofrece (Manhattan Short) solo si respondiste alguna.
+                  (["long", "short"] as const).filter((d) => isOffered({ game: g, deck: d }) || progress.byVariant[`${g}:${d}`]).map((d) => (
                     <TallyBar
                       key={`${g}:${d}`}
                       label={`${GAMES[g].name} · ${d === "long" ? "Long" : "Short"}`}

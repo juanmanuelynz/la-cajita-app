@@ -159,7 +159,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
             con A-K… no ligás nada: As alto.
           </Example>
           <H>{GAMES.manhattan.name}</H>
-          <p>{GAMES.manhattan.rule}</p>
+          <p>{GAMES.manhattan.rule} Va solo con mazo Long.</p>
           <Example hole="9s 9d 9c Kh 2d" board="Ks 7h 3c Jd 4s">
             Usando tres tuyas (los tres 9) con dos de la mesa (K y J), tenés <b>pierna de 9</b>. Si solo pudieras usar
             dos tuyas, como en Omaha, lo mejor sería un par de K.
@@ -401,8 +401,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
           </List>
           <H>Quemar cartas</H>
           <p>
-            Se quema una carta antes del flop, del turn y del river <b>cuando alcanzan las cartas</b>. Por ejemplo, en
-            Manhattan Short con 6 jugadores se reparten 30 cartas y quedan 6: alcanzan para la mesa pero no para quemar.
+            Se quema una carta antes del flop, del turn y del river.
           </p>
         </>
       ),

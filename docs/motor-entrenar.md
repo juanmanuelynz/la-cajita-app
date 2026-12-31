@@ -15,7 +15,10 @@ del Desafío del día.
 | Omaha | 4 | Sí o sí 2 de tu mano y 3 de la mesa |
 | Manhattan | 5 | 2 de tu mano con 3 de la mesa, o 3 de tu mano con 2 de la mesa |
 
-Cada juego se puede jugar con mazo **Long** (52 cartas) o **Short** (36, sin 2 a 5).
+Hold'em y Omaha se juegan con mazo **Long** (52 cartas) o **Short** (36, sin 2 a 5).
+Manhattan va solo en Long: en Short se sacó el 31/12/2026, a pedido (`decksOf` /
+`isOffered` en `variants.ts`; el motor lo sigue soportando para los desafíos
+viejos y lo guardado).
 Reglas de la casa en Short:
 
 - El **color le gana al full**.
@@ -137,7 +140,7 @@ otro juego tiene que tener el error medido (`scripts/lab/`) o la etiqueta Beta.
   (`GTO_IN_DAILY_FROM`) y va **al
   final** de la lista de ejercicios. Usar una fecha que todavía no llegó (mañana
   o después), así nadie lo jugó con otras preguntas.
-- Lo mismo si cambia un generador: `LUZ_FREE_FROM` y, desde el 31/12/2026,
+- Lo mismo si cambian los juegos (`MANHATTAN_LONG_FROM`, desde el 31/12/2026) o un generador: `LUZ_FREE_FROM` y, desde el 31/12/2026,
   `USABLE_PLACES_FROM` (en ¿Qué tenés? la correcta caía tercera más del 80% de
   las veces; ahora `makeUsable` sortea el lugar y `makeUsableBefore` queda para
   los días viejos).

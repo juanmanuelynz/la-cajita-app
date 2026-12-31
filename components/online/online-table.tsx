@@ -31,7 +31,7 @@ import * as online from "@/lib/online-actions"
 import type { OnlineResult, OnlineTableSummary } from "@/lib/online-actions"
 import { canAskCajita, isBotId, type OnlineBotLevel } from "@/lib/poker/online"
 import { maxSeats, potTotal, winningCards, type Action, type BettingStreet, type Structure } from "@/lib/poker/table"
-import { GAMES, GAME_IDS, type GameId, type Variant } from "@/lib/poker/variants"
+import { decksOf, GAMES, GAME_IDS, isOffered, type GameId, type Variant } from "@/lib/poker/variants"
 import { parseCards, type DeckType } from "@/lib/poker/cards"
 import { DIFFICULTY_NAMES } from "@/lib/poker/difficulty"
 
@@ -79,7 +79,7 @@ const DEFAULT_SETUP: Setup = {
 const variantsOf = (s: Setup): Variant[] => {
   const decks: DeckType[] = s.deck === "ambos" ? ["long", "short"] : [s.deck]
   const games: GameId[] = s.game === "todos" ? [...GAME_IDS] : [s.game]
-  return decks.flatMap((deck) => games.map((game) => ({ game, deck })))
+  return decks.flatMap((deck) => games.map((game) => ({ game, deck }))).filter(isOffered)
 }
 const modeOf = (s: Setup) => (variantsOf(s).length > 1 ? s.change : "fijo")
 const seatsFor8 = (s: Setup) => Math.min(8, ...variantsOf(s).map((v) => maxSeats(v)))
@@ -91,6 +91,7 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (id: string) => void; 
   const set = (patch: Partial<Setup>) =>
     setS((prev) => {
       const next = { ...prev, ...patch }
+      if (next.game !== "todos" && decksOf(next.game).length === 1) next.deck = "long"
       next.bots = Math.max(0, Math.min(next.bots, seatsFor8(next) - 1))
       if (next.big < next.small) next.big = next.small
       return next
@@ -128,15 +129,22 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (id: string) => void; 
         />
       </Field>
       <Field title="Mazo">
-        <Choice
-          value={s.deck}
-          onChange={(deck) => set({ deck })}
-          options={[
-            { id: "long", label: "Long (52)" },
-            { id: "short", label: "Short (36)" },
-            { id: "ambos", label: "Los dos" },
-          ]}
-        />
+        {s.game !== "todos" && decksOf(s.game).length === 1 ? (
+          <p className="px-1 text-sm text-muted-foreground">{GAMES[s.game].name} va solo con mazo Long.</p>
+        ) : (
+          <Choice
+            value={s.deck}
+            onChange={(deck) => set({ deck })}
+            options={[
+              { id: "long", label: "Long (52)" },
+              { id: "short", label: "Short (36)" },
+              { id: "ambos", label: "Los dos" },
+            ]}
+          />
+        )}
+        {s.game === "todos" && s.deck !== "long" && (
+          <p className="px-1 text-xs text-muted-foreground">Manhattan va solo con mazo Long{s.deck === "short" ? ": con Short no entra" : ""}.</p>
+        )}
       </Field>
       {several && (
         <Field title={`Cómo cambia ${what}`}>

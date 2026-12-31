@@ -5,7 +5,7 @@
 
 import type { DeckType, Rng } from "./cards"
 import type { DrillId } from "./drill-ids"
-import { GAMES, type GameId, type Variant } from "./variants"
+import { decksOf, GAMES, isOffered, type GameId, type Variant } from "./variants"
 
 export type PokerMode = "cajita" | "torneo"
 
@@ -44,18 +44,22 @@ export function modeVariants(mode: PokerMode, filter: VariantFilter = MIXED): Va
   const games = MODES[mode].games
   const decks: DeckType[] = ["long", "short"]
   const all = decks.flatMap((_, turn) => games.map((game, i): Variant => ({ game, deck: decks[(i + turn) % 2] })))
-  return all.filter((v) => matches(v, filter))
+  return all.filter((v) => isOffered(v) && matches(v, filter))
 }
 
 export const matches = (v: Variant, f: VariantFilter) => (f.game === "mix" || f.game === v.game) && (f.deck === "mix" || f.deck === v.deck)
 
+/** Si el juego elegido no se ofrece con ese mazo (Manhattan Short), deja el mazo libre. */
+export const fixFilter = (f: VariantFilter): VariantFilter =>
+  f.game !== "mix" && f.deck !== "mix" && !decksOf(f.game).includes(f.deck) ? { ...f, deck: "mix" } : f
+
 /** Un filtro guardado, si sirve para este modo (Manhattan no va en Torneo). */
 export function validFilter(mode: PokerMode, raw: unknown): VariantFilter {
   const f = (raw ?? {}) as Partial<VariantFilter>
-  return {
+  return fixFilter({
     game: MODES[mode].games.includes(f.game as GameId) ? f.game! : "mix",
     deck: f.deck === "long" || f.deck === "short" ? f.deck : "mix",
-  }
+  })
 }
 
 /** El juego de la próxima pregunta (siempre un objeto nuevo: así se arma otra aunque toque el mismo). */
