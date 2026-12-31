@@ -136,9 +136,12 @@ y las tuyas. Está en Entrenar → Torneo → Últimos 20
   fichas de todas las mesas: `icmOne`). Los bots siguen contando solo fichas.
 - **Arreglado el 31/12/2026:** el repaso sumaba al pozo las fichas que le sobraban al
   rival. Con 1.000 contra un all-in de 10.000 decía que alcanzaba con 8% y hace falta 45%.
-  **Pendiente:** los bots hacen esa misma cuenta (`potTotal` en `botDecide`), así que con
-  pocas fichas pagan de más. Al arreglarlo hay que volver a medir los niveles y
-  regenerar `player-type-data.ts`.
+  Los bots hacían la misma cuenta y con pocas fichas pagaban de más: arreglado el mismo
+  día (`winnablePot`). Medido contra la versión anterior con fichas desparejas
+  (`scripts/lab/bot-version.ts`), lo que gana de más cada 100 manos: en torneo, Fácil
+  +2,2 ± 0,8 ciegas, Media 0,0 ± 2,0 y Difícil +1,3 ± 2,0 (14.000 repartos); con luz, Fácil
+  +7,5 ± 1,8 luces, Media +1,9 ± 1,2 y Difícil +0,5 ± 2,5 (9.000). Cambia como mucho 3 de
+  cada 100 manos, mucho menos que la distancia entre niveles, que no se volvió a medir.
 
 #### Pendiente del modo torneo (al 19/12/2026)
 
