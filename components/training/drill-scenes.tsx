@@ -139,6 +139,20 @@ export function DrillScene({ drill }: { drill: DrillId }) {
           <Fan cards="Kd 9d" tilt={6} />
         </div>
       )
+    case "bubble":
+      // Los que quedan por fichas, el corte de los que cobran, y tu mano.
+      return (
+        <div className="flex items-end gap-2.5">
+          <div className="flex h-10 items-end gap-1 border-b border-amber-300/80">
+            {[36, 26, 18, 13].map((h) => (
+              <span key={h} className="w-2 rounded-t-sm bg-amber-300" style={{ height: h }} />
+            ))}
+            <span className="mx-0.5 h-10 border-l-2 border-dashed border-white/50" />
+            <span className="h-[7px] w-2 rounded-t-sm bg-rose-400" />
+          </div>
+          <Fan cards="As Jd" tilt={6} />
+        </div>
+      )
     default:
       return <Fan cards="Ac Ad" tilt={6} />
   }

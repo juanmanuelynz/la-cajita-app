@@ -4,7 +4,7 @@
 // y las mismas que usa la Mesa de práctica (lib/poker/table.ts); lo propio de
 // La Cajita (Manhattan, short deck) sale del evaluador, y las reglas con luz
 // son las que confirmó el grupo el 28/11/2026. `id` es con lo que se guarda
-// cada lección como leída: a una nueva, el número que sigue (el próximo es 21).
+// cada lección como leída: a una nueva, el número que sigue (el próximo es 22).
 
 import type { ReactNode } from "react"
 import type { Lesson } from "@/components/lessons-menu"
@@ -644,6 +644,58 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
             Las tablas son para <b>Hold&apos;em Long</b> y con ante. Sin ante, la fuente dice de dividir los límites por 1,75:
             «menos de 14» pasa a ser «menos de 8». Para Omaha y Short no encontramos tablas publicadas.
           </Tip>
+        </>
+      ),
+    },
+    {
+      id: 21,
+      title: "La burbuja y los premios",
+      summary: "Por qué cerca de cobrar se paga menos",
+      practice: { drill: "bubble", label: "Practicar: La burbuja" },
+      body: () => (
+        <>
+          <p>
+            La <b>burbuja</b> es cuando falta que se vaya uno para que cobren todos los demás. Ahí cambia la pregunta: no es solo
+            cuántas fichas podés ganar, sino cuánto premio ponés en riesgo.
+          </p>
+          <H>Las fichas que perdés valen más</H>
+          <p>Quedan 3 y cobran 2: 70 para el primero y 30 para el segundo. Las ciegas son 25/50.</p>
+          <List>
+            <li>Vos tenés 200 fichas. Por los premios, valen 22,6.</li>
+            <li>El que tiene 500 va all-in y sos la ciega grande. Si pagás y ganás, tus 400 fichas valen 38,3: ganás 15,7.</li>
+            <li>Si perdés, quedás afuera sin cobrar: perdés los 22,6.</li>
+          </List>
+          <p>
+            Contando fichas, para pagar alcanza con ganar 38 de cada 100 veces. Contando los premios hacen falta 47. Con las manos
+            que quedan en el medio <b>es fold</b>.
+          </p>
+          <H>Según cuántas fichas tenés</H>
+          <List>
+            <li>
+              <b>Muchas:</b> es tu momento. Los demás no quieren pagarte, así que podés subir y apretar con más manos. No te metas
+              con el que puede pagarte con cualquier cosa.
+            </li>
+            <li>
+              <b>Del medio:</b> cuidate. Sos el que más pierde si se cruza con uno grande y hay otros más cortos que pueden irse
+              antes.
+            </li>
+            <li>
+              <b>Pocas:</b> all-in o fold, y elegí contra quién. Es mejor contra otro corto que contra uno grande. Si las ciegas te
+              están comiendo, a veces hay que jugársela antes de lo que dice la cuenta.
+            </li>
+          </List>
+          <H>Contra quién importa tanto como con qué</H>
+          <p>
+            Quedan 5, cobran 4 y tenés 7.000 fichas. Para jugarte todo contra el que tiene 2.000 hace falta ganar 54 de cada 100
+            veces. Contra el que tiene 10.000, hacen falta 76.
+          </p>
+          <Tip>
+            Antes de pagar un all-in en la burbuja, mirá dos cosas: si el otro tiene más fichas que vos y si hay alguien por irse. Si
+            las dos son sí, pagá solo con lo mejor.
+          </Tip>
+          <p className="text-sm text-muted-foreground">
+            La cuenta se llama ICM. Los ejemplos son de GTO Wizard y PokerStrategy.
+          </p>
         </>
       ),
     },

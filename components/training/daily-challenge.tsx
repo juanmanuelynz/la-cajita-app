@@ -21,6 +21,7 @@ import { PreflopDrill } from "./preflop"
 import { CompareDrill } from "./compare-drill"
 import { ChallengeResult } from "./challenge-result"
 import { LuzDrill } from "./luz-drill"
+import { BubbleDrill } from "./bubble-drill"
 import { GtoDrill } from "./gto-drill"
 import { PreflopVsDrill } from "./preflop-vs-drill"
 import { deckClass } from "./playing-card"
@@ -77,6 +78,8 @@ function Question({ q, onNext, last }: { q: DailyQuestion; onNext: () => void; l
       return <ShoveDrill {...common} preset={q.data} />
     case "callDown":
       return <CallDownDrill {...common} preset={q.data} />
+    case "bubble":
+      return <BubbleDrill {...common} preset={q.data} />
     default: {
       // Si se agrega un ejercicio y falta acá, TypeScript lo marca.
       const missing: never = q
@@ -429,7 +432,7 @@ export function QuestionSession({
           >
             {q.variant.deck === "short" ? "Short · sin 2 a 5" : "Long · 52 cartas"}
           </span>
-          {(q.drill === "luz" || q.drill === "preflop") && (
+          {(q.drill === "luz" || q.drill === "preflop" || q.drill === "bubble") && (
             <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-500">
               {q.drill === "luz" ? "Con luz" : "Con ciegas"}
             </span>

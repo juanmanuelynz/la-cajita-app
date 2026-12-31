@@ -31,6 +31,7 @@ import { PokerAprender } from "@/components/training/poker-aprender"
 import { GameDeckPicker, ModeSwitch, VariantFilterButton } from "@/components/training/game-picker"
 import { TableVariantContext } from "@/components/training/table-view"
 import { deckClass } from "@/components/training/playing-card"
+import { BubbleDrill } from "@/components/training/bubble-drill"
 import { GtoDrill } from "@/components/training/gto-drill"
 import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "@/components/training/ev-drills"
 import { PlayerTypeCard } from "@/components/training/player-type-card"
@@ -79,6 +80,7 @@ const LABELS: Record<DrillChoice, string> = {
   betOrCheck: "¿Apostar o pasar?",
   semiBluff: "Bluffs con chances",
   callDown: "¿Qué le queda?",
+  bubble: "La burbuja",
 }
 
 /** El juego elegido en Calc y en las lecciones. */
@@ -443,16 +445,16 @@ export function EntrenarTab({
   const heroName = me?.name ?? "Vos"
   const vsSituation = drill === "vsOpen" || drill === "vs3bet" ? drill : null
   /** Solo en Hold'em Long: es lo que tiene tablas publicadas. */
-  const onlyHoldemLong = drill === "preflop" || vsSituation !== null
+  const onlyHoldemLong = drill === "preflop" || drill === "bubble" || vsSituation !== null
   const shown = onlyHoldemLong ? HOLDEM_LONG : asked
   /** Se elige con qué juegos (los de cuentas valen igual para todos). */
   const picksGames = !!drill && !onlyHoldemLong && !isGameFree(toDrillId(drill))
 
   const picker = <GameDeckPicker games={MODES[mode].games} game={calcGame} deck={calcDeck} onGame={setGame} onDeck={setDeck} />
 
-  /** Abrir un ejercicio; Con luz y Posiciones son de un solo modo, así que lo cambian. */
+  /** Abrir un ejercicio; Con luz, Posiciones y La burbuja son de un solo modo, así que lo cambian. */
   const openDrill = (id: DrillChoice) => {
-    const m: PokerMode = id === "luz" ? "cajita" : id === "preflop" ? "torneo" : mode
+    const m: PokerMode = id === "luz" ? "cajita" : id === "preflop" || id === "bubble" ? "torneo" : mode
     changeMode(m)
     setAsked(pickVariant(m, filters[m]))
     setSubtab("ejercicios")
@@ -532,6 +534,7 @@ export function EntrenarTab({
                     {drill === "compare" && <CompareDrill variant={shown} onNext={nextAsked} />}
                     {drill === "luz" && <LuzDrill variant={shown} onNext={nextAsked} />}
                     {drill === "preflop" && <PreflopDrill variant={shown} />}
+                    {drill === "bubble" && <BubbleDrill variant={shown} />}
                     {vsSituation && <PreflopVsDrill variant={shown} situation={vsSituation} />}
                   </TableVariantContext.Provider>
                   {drill === "gto" && <GtoDrill variant={shown} />}

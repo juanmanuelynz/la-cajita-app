@@ -238,6 +238,8 @@ export interface RingSeat {
   /** Ficha sobre el paño, delante del lugar (con el monto, si hay). */
   chip?: string | true
   dealer?: boolean
+  /** Aunque haya hecho fold, su cartelito se lee bien (si sus fichas importan). */
+  readable?: boolean
   /** Le toca hablar: el cartelito brilla (dorado en los demás, verde en el tuyo). */
   acting?: boolean
 }
@@ -388,7 +390,7 @@ export function RingTable({
                 <CardBack size="mini" className="rotate-6" />
               </div>
             )}
-            <div className={cn("flex items-center gap-1", folded && "opacity-40")}>
+            <div className={cn("flex items-center gap-1", folded && (s.readable ? "opacity-80" : "opacity-40"))}>
               <div className="relative">
                 {/* A quién le toca: un halo que late detrás del cartelito. */}
                 {s.acting && (
@@ -421,7 +423,7 @@ export function RingTable({
                     )}
                     {s.hero ? `Vos · ${s.label}` : <span className="max-w-[120px] truncate">{s.label}</span>}
                   </span>
-                  {s.sub && <span className="block text-[10px] leading-3 tabular-nums text-muted-foreground">{s.sub}</span>}
+                  {s.sub && <span className={cn("block text-[10px] leading-3 tabular-nums", s.hero ? "text-primary-foreground/85" : s.readable ? "text-foreground" : "text-muted-foreground")}>{s.sub}</span>}
                 </div>
               </div>
               {s.dealer && !s.pos && <DealerButton />}

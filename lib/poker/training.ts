@@ -3,6 +3,7 @@
 import { seededRng, type Rng } from "./cards"
 import { makePreflopVs } from "./preflop-vs"
 import { makeTourney, type TourneyDrill } from "./tourney"
+import { makeBubble, type BubbleDrill } from "./bubble"
 import { makeGto } from "./gto"
 import { makeBetOrCheck, makeCallDown, makeSemiBluff, makeShove } from "./ev"
 import { LUZ_FREE_BEFORE, makeCompare, makeLuz, makeOuts, makePotOdds, makePreflop, makeUsable, makeUsableBefore, makeWhoWins } from "./drills"
@@ -28,6 +29,7 @@ export const DRILL_NAMES: Record<DrillId, string> = {
   semiBluff: "Defender contra bluffs con chances",
   shove: "¿All-in o fold?",
   callDown: "¿Qué le queda?",
+  bubble: "La burbuja",
 }
 
 
@@ -78,6 +80,8 @@ const MAKERS = {
   semiBluff: (v: Variant, rng: Rng = Math.random) => makeSemiBluff(v, rng),
   shove: (v: Variant, rng: Rng = Math.random) => makeShove(v, rng),
   callDown: (v: Variant, rng: Rng = Math.random) => makeCallDown(v, rng),
+  // Solo Hold'em Long, como Posiciones: usa las mismas tablas de all-in.
+  bubble: (_v: Variant, rng: Rng = Math.random) => makeBubble(rng),
 } satisfies Record<DrillId, (v: Variant, rng?: Rng) => unknown>
 
 /**
@@ -103,6 +107,7 @@ export type DailyQuestion =
   | { drill: "semiBluff"; variant: Variant; data: ReturnType<typeof makeSemiBluff> }
   | { drill: "shove"; variant: Variant; data: ReturnType<typeof makeShove> }
   | { drill: "callDown"; variant: Variant; data: ReturnType<typeof makeCallDown> }
+  | { drill: "bubble"; variant: Variant; data: BubbleDrill }
 
 /**
  * Ejercicios que entran en el desafío de una fecha. GTO se sumó después: los
@@ -116,8 +121,8 @@ export const GTO_IN_DAILY_FROM = "2026-11-25"
  * Beta y sumarlo al desafío, usar una fecha de entrada como GTO_IN_DAILY_FROM.
  */
 export const BETA_DRILLS: readonly DrillId[] = ["betOrCheck", "semiBluff", "shove", "callDown"]
-/** Nunca entran al desafío: "Te suben" (solo Hold'em largo, y el desafío sortea el juego) y los Beta. */
-export const NOT_IN_DAILY: readonly DrillId[] = ["preflopVs", ...BETA_DRILLS]
+/** Nunca entran al desafío: "Te suben" y La burbuja (solo Hold'em largo, y el desafío sortea el juego) y los Beta. */
+export const NOT_IN_DAILY: readonly DrillId[] = ["preflopVs", "bubble", ...BETA_DRILLS]
 /**
  * Desde esta fecha los ejercicios escondidos del menú (HIDDEN_DRILLS: Abrir
  * con ciegas y GTO river) tampoco entran al desafío. Los días anteriores
@@ -197,6 +202,8 @@ export const DRILL_TIPS: Record<DrillId, string> = {
     "Contá 10 all-ins: sumá las luces de las veces que foldean todos y lo que ganás cuando te pagan, y restá lo que perdés. Si da positivo, all-in; si no, fold (que da $0).",
   callDown:
     "Seguí sus 100 manos calle por calle: en cada una sigue con su defensa mínima de las que le quedaban. Al river llegan pocas, y las que nunca foldean siguen siendo las mismas: pasan a ser buena parte de lo que queda.",
+  bubble:
+    "Antes de pagar un all-in cerca de los premios, pensá qué perdés si sale mal. Hace falta bastante más chance que la del pozo, sobre todo contra uno que tiene más fichas que vos.",
   preflopVs:
     "Contra una subida de los primeros lugares se paga y se resube con poco; contra el que reparte o la ciega chica, con mucho más. Y con algunos ases y reyes se paga a propósito, para disimular.",
 }
@@ -302,6 +309,7 @@ export const FIXED_STREET: Partial<Record<DrillId, TrainingStreet>> = {
   betOrCheck: "river",
   shove: "preflop",
   callDown: "river",
+  bubble: "preflop",
 }
 
 /** Calle y lugar de una situación ya generada, para guardarlos con la respuesta. */
@@ -324,6 +332,7 @@ export function answerContext(data: unknown): { street: TrainingStreet | null; s
     return { street: "preflop", seat: d.pos === "BTN" ? "reparte" : d.pos === "SB" ? "ciega" : d.pos === "UTG" ? "primero" : "medio" }
   }
   const street = FIXED_STREET[kind] ?? null
+  if (kind === "bubble") return { street, seat: "ciega" }
   if (kind === "luz" && d.seat && d.players) {
     return { street, seat: d.seat === d.players ? "reparte" : d.seat === 1 ? "primero" : "medio" }
   }
@@ -431,8 +440,8 @@ export const MENU_DRILLS: readonly DrillId[] = DRILL_IDS.filter((d) => !HIDDEN_D
 
 /**
  * "Entrenar ahora": 10 preguntas al azar de los ejercicios y juegos del modo
- * (La Cajita o Torneo), mezclados y sin repetir ejercicio dos veces seguidas. Usa tu dificultad, como cualquier ejercicio. Posiciones sale
- * siempre en Hold'em Long, el único con rangos publicados.
+ * (La Cajita o Torneo), mezclados y sin repetir ejercicio dos veces seguidas. Usa tu dificultad, como cualquier ejercicio. Posiciones y La
+ * burbuja salen siempre en Hold'em Long, el único con rangos publicados.
  */
 export function quickSession(mode: PokerMode, rng: () => number = Math.random, difficulty: Difficulty = "media"): DailyQuestion[] {
   const out: DailyQuestion[] = []
@@ -440,7 +449,7 @@ export function quickSession(mode: PokerMode, rng: () => number = Math.random, d
   for (let i = 0; i < DAILY_LENGTH; i++) {
     const pool = MODES[mode].drills.filter((d) => d !== prev)
     const drill = pool[Math.floor(rng() * pool.length)]
-    const variant = drill === "preflop" ? HOLDEM_LONG : pickVariant(mode, undefined, rng)
+    const variant = drill === "preflop" || drill === "bubble" ? HOLDEM_LONG : pickVariant(mode, undefined, rng)
     const make = withDifficulty(drill, practiceMaker(drill, variant), difficulty)
     out.push({ drill, variant, data: make(variant, rng) } as DailyQuestion)
     prev = drill

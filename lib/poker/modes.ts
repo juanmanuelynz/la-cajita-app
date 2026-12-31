@@ -21,7 +21,7 @@ export const MODES: Record<PokerMode, { label: string; hint: string; games: read
     label: "Torneo",
     hint: "con ciegas",
     games: ["holdem", "omaha"],
-    drills: ["preflop", "whoWins", "outs", "potOdds"],
+    drills: ["preflop", "bubble", "whoWins", "outs", "potOdds"],
   },
 }
 export const POKER_MODES = Object.keys(MODES) as PokerMode[]

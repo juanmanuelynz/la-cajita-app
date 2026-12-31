@@ -18,6 +18,7 @@ import {
   type UsableDrill,
   type WhoWinsDrill,
 } from "./drills"
+import type { BubbleDrill } from "./bubble"
 import type { BetOrCheckDrill, ShoveDrill } from "./ev"
 import type { Variant } from "./variants"
 import { GAME_FREE_DRILLS } from "./drill-ids"
@@ -76,6 +77,10 @@ export function difficultyScore(d: Scored | CompareDrill | LuzDrill | { kind: st
     case "luz": {
       const l = d as LuzDrill
       return l.bet ? marginScore(Math.abs(l.bet.equity - l.bet.needed), 0.03) : 0.2
+    }
+    case "bubble": {
+      const b = d as BubbleDrill
+      return marginScore(Math.abs(b.equity - b.needPrizes), 0.02)
     }
     case "shove": {
       // Cuánto da el all-in por vez comparado con las luces: lejos de $0 es claro.
