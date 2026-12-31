@@ -77,6 +77,7 @@ import {
   eliminate,
   inBB,
   levelIndex,
+  nanoTournamentResult,
   newTournament,
   scenarioStacks,
   structureById,
@@ -1182,6 +1183,28 @@ export function PotsResult({ t, name, shows = false }: { t: TableState; name: (s
   )
 }
 
+/** Con Nano en la mesa: si terminaste mejor que él (null: empataron). */
+function NanoResult({ won }: { won: boolean | null }) {
+  return (
+    <div className={cn("flex items-center gap-2 rounded-2xl border p-3 text-sm", won && "border-amber-400/70 bg-amber-400/10")}>
+      <Crown className={cn("h-5 w-5 shrink-0", won ? "text-amber-400" : "text-muted-foreground")} />
+      {won ? (
+        <span>
+          <b>¡Le ganaste a {NANO_NAME}!</b> Terminaste mejor que el final boss.
+        </span>
+      ) : won === null ? (
+        <span>
+          <b>Empataste con {NANO_NAME}.</b> Queda para la revancha.
+        </span>
+      ) : (
+        <span>
+          <b>{NANO_NAME} te ganó esta vez.</b> Queda para la revancha.
+        </span>
+      )}
+    </div>
+  )
+}
+
 export function Summary({ t, heroName, onNew }: { t: TableState; heroName: string; onNew: () => void }) {
   const rows = t.seats
     .map((s, i) => ({ seat: i, name: i === HERO ? heroName : s.name, cajitas: s.cajitas, net: netResult(t, i), hero: i === HERO, nano: botLevelOf(s.id) === "nano" }))
@@ -1192,22 +1215,9 @@ export function Summary({ t, heroName, onNew }: { t: TableState; heroName: strin
     <div className="space-y-4">
       <div className="text-center">
         <div className="text-xl font-bold">Fin de la mesa</div>
-        <div className="text-sm text-muted-foreground">{t.handsPlayed} manos jugadas</div>
+        <div className="text-sm text-muted-foreground">{t.handsPlayed} {t.handsPlayed === 1 ? "mano jugada" : "manos jugadas"}</div>
       </div>
-      {nano && (
-        <div className={cn("flex items-center gap-2 rounded-2xl border p-3 text-sm", heroRow.net > nano.net ? "border-amber-400/70 bg-amber-400/10" : "")}>
-          <Crown className={cn("h-5 w-5 shrink-0", heroRow.net > nano.net ? "text-amber-400" : "text-muted-foreground")} />
-          {heroRow.net > nano.net ? (
-            <span>
-              <b>¡Le ganaste a {NANO_NAME}!</b> Terminaste mejor que el final boss.
-            </span>
-          ) : (
-            <span>
-              <b>{NANO_NAME} te ganó esta vez.</b> Revisá en &quot;Ver cómo pensaron los bots&quot; cuándo te bluffeó.
-            </span>
-          )}
-        </div>
-      )}
+      {nano && <NanoResult won={heroRow.net === nano.net ? null : heroRow.net > nano.net} />}
       <div className="divide-y rounded-2xl border">
         {rows.map((r) => (
           <div key={r.seat} className={cn("flex items-center justify-between px-3 py-2", r.hero && "bg-primary/10")}>
@@ -1303,6 +1313,12 @@ const prizeText = (tour: TournamentState, place: number) => {
 function FieldSummary({ t, tour, field, heroName, onNew }: { t: TableState; tour: TournamentState; field: FieldState; heroName: string; onNew: () => void }) {
   const place = tour.places[HERO] ?? null
   const big = t.config.blinds.big
+  // A Nano lo pueden cambiar de mesa y, si cae, queda solo su puesto (los nombres no se repiten).
+  const nano = nanoTournamentResult(
+    place,
+    field.out.find((o) => o.name === NANO_NAME && o.place !== place)?.place ?? null,
+    [t, ...field.others].some((x) => x.seats.some((seat) => botLevelOf(seat.id) === "nano")),
+  )
   const rows = [
     ...standings(t, field).map((x) => ({ name: x.hero ? heroName : x.name, hero: x.hero, place: place === 1 ? 1 : null, right: place === 1 ? champion(tour) : inBB(x.chips, big) })),
     ...field.out.map((o) => ({ name: o.place === place ? heroName : o.name, hero: o.place === place, place: o.place as number | null, right: outText(tour, o.place) })),
@@ -1316,6 +1332,7 @@ function FieldSummary({ t, tour, field, heroName, onNew }: { t: TableState; tour
         </div>
         {place && prizeText(tour, place) && <div className="text-sm font-semibold">{prizeText(tour, place)}</div>}
       </div>
+      {nano !== undefined && <NanoResult won={nano} />}
       <div className="divide-y rounded-2xl border">
         {rows.map((r) => (
           <div key={r.name} className={cn("flex items-center justify-between px-3 py-1.5 text-sm", r.hero && "bg-primary/10 font-semibold")}>
@@ -1344,6 +1361,8 @@ function TournamentSummary({ t, tour, heroName, onNew }: { t: TableState; tour: 
       .sort((a, b) => a.place - b.place),
   ].sort((a, b) => (a.place ?? 0) - (b.place ?? 0))
   const heroPlace = tour.places[HERO] ?? null
+  const nanoSeat = t.seats.findIndex((x) => botLevelOf(x.id) === "nano")
+  const nano = nanoTournamentResult(heroPlace, tour.places[nanoSeat] ?? null, nanoSeat >= 0)
   return (
     <div className="space-y-4">
       <div className="text-center">
@@ -1355,6 +1374,7 @@ function TournamentSummary({ t, tour, heroName, onNew }: { t: TableState; tour: 
         </div>
         {heroPlace && prizeText(tour, heroPlace) && <div className="text-sm font-semibold">{prizeText(tour, heroPlace)}</div>}
       </div>
+      {nano !== undefined && <NanoResult won={nano} />}
       <div className="divide-y rounded-2xl border">
         {rows.map((r) => (
           <div key={r.seat} className={cn("flex items-center justify-between px-3 py-2", r.seat === HERO && "bg-primary/10")}>
@@ -1447,6 +1467,7 @@ export function BotTable({
   level = null,
   suggested = null,
   lastTwenty = false,
+  challengeNano = false,
   onHand,
 }: {
   /** La Cajita (con luz) o Torneo (ciegas que suben). */
@@ -1461,6 +1482,8 @@ export function BotTable({
   /** Torneo: "Últimos 20" (varias mesas) en vez de la mesa final. */
   lastTwenty?: boolean
   /** Al terminar cada mano: dónde fue y cómo la jugaste. */
+  /** Sentarse directo con Nano (desde el aviso de nivel 9, que ya mostró su intro). */
+  challengeNano?: boolean
   onHand?: (place: HandPlace, stats: HandStats) => void
 }) {
   const nanoUnlocked = (level ?? 0) >= NANO_UNLOCK_LEVEL
@@ -1655,6 +1678,16 @@ export function BotTable({
     dealCajita(createTable(config, players))
   }
 
+  // Desde el aviso de nivel 9: con lo último que armaste, y Nano sentado. Una sola vez.
+  const challenged = useRef(false)
+  useEffect(() => {
+    if (!challengeNano || !loaded || table || challenged.current) return
+    challenged.current = true
+    start({ ...setup, nano: true, onlyParFull: false })
+    // `start` cambia en cada render; solo importa cuándo terminó de cargar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challengeNano, loaded, table])
+
   /** La mano siguiente de la mesa de La Cajita, con el juego que toca. */
   const dealCajita = (t: TableState, sitOut: number[] = []) => {
     const game = gameForHand(t, t.handsPlayed + 1)
@@ -1757,7 +1790,7 @@ export function BotTable({
     return () => clearInterval(id)
   }, [ticking])
 
-  if (!loaded) return null
+  if (!loaded || (challengeNano && !table && !challenged.current)) return null
   if (!table)
     return loaded ? (
       <>

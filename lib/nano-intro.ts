@@ -272,7 +272,8 @@ function drawAttention(c: CanvasRenderingContext2D, now: number, H: number, f: n
   c.fillRect(0, H - shut, W, shut)
 }
 
-export function drawIntro(c: CanvasRenderingContext2D, t: number, H: number, img: CanvasImageSource) {
+/** `prompt`: el "Tocá para jugar" del final (no va si abajo hay botones). */
+export function drawIntro(c: CanvasRenderingContext2D, t: number, H: number, img: CanvasImageSource, prompt = true) {
   const P: Record<string, number[]> = ATLAS
   /** Una pieza del dibujo en su lugar. */
   const D = (n: string, x: number, y: number) => {
@@ -474,7 +475,7 @@ export function drawIntro(c: CanvasRenderingContext2D, t: number, H: number, img
       if (u >= 1) text(c, "EL AMO DE LOS 3", "c", y + 4, "#fff6d6")
     }
   }
-  if (t > T.ready && (f >> 5) % 2) text(c, "TOCÁ PARA JUGAR", "c", ny + 92, "#f0c050")
+  if (prompt && t > T.ready && (f >> 5) % 2) text(c, "TOCÁ PARA JUGAR", "c", ny + 92, "#f0c050")
 }
 // ── Sonido: ondas cuadradas y ruido, como un chip de los 80/90 ──
 /** Programa toda la música y los efectos desde `t0`; la música termina en el segundo `end`. */

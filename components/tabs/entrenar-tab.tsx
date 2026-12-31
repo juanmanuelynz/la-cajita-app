@@ -38,7 +38,8 @@ import { BetOrCheckDrill, CallDownDrill, SemiBluffDrill, ShoveDrill } from "@/co
 import { PlayerTypeCard } from "@/components/training/player-type-card"
 import type { BotStyle } from "@/lib/poker/bot-styles"
 import type { HandPlace, HandStats } from "@/lib/poker/player-type"
-import { BotTable, savedTableInfo, type SavedTable } from "@/components/training/bot-table"
+import { markNanoSeen, nanoSeen, NanoUnlock } from "@/components/training/nano-unlock"
+import { BotTable, NANO_UNLOCK_LEVEL, savedTableInfo, type SavedTable } from "@/components/training/bot-table"
 import type { DeckType } from "@/lib/poker/cards"
 import { HOLDEM_LONG, matches, MIXED, MODES, pickVariant, POKER_MODES, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
 import { decksOf, GAMES, type GameId, type Variant } from "@/lib/poker/variants"
@@ -276,9 +277,12 @@ function DrillMenu({
 
 export function EntrenarTab({
   me,
+  active = true,
 }: {
   /** Quién entró con su PIN: el progreso y el Desafío van a su nombre. */
   me: Player | null
+  /** Si la pestaña está a la vista (están todas montadas): el aviso de nivel 9 espera a que lo esté. */
+  active?: boolean
 }) {
   const playerId = me?.id ?? null
   const [mode, setMode] = useState<PokerMode>("cajita")
@@ -426,12 +430,46 @@ export function EntrenarTab({
   const [rival, setRival] = useState<BotStyle | null>(null)
   /** Torneo de varias mesas ("Últimos 20"). */
   const [lastTwenty, setLastTwenty] = useState(false)
+  /** Desafío a Nano desde el aviso de nivel 9: se sienta directo. */
+  const [vsNano, setVsNano] = useState(false)
   const closeBots = useCallback(() => {
     setBots(false)
     setLastTwenty(false)
     setRival(null)
+    setVsNano(false)
   }, [])
   useBackToClose(bots, closeBots, "entrenar-bots")
+  // Al llegar al nivel 9: aviso e intro de Nano. En un ejercicio sale después de
+  // ver si acertaste; en el Desafío o en una mesa espera a que termines.
+  const [unlock, setUnlock] = useState<{ mode: PokerMode | null } | null>(null)
+  const answering = drill !== null || quick || practice !== null
+  const canTell = active && subtab === "ejercicios" && !bots && !challengeActive && !bank
+  useEffect(() => {
+    if (!playerId || (playerLevel ?? 0) < NANO_UNLOCK_LEVEL || !canTell || nanoSeen(playerId)) return
+    const free = [mode, ...POKER_MODES].find((m) => savedTableInfo(m) === null) ?? null
+    const id = setTimeout(() => setUnlock({ mode: free }), answering ? 1800 : 500)
+    return () => clearTimeout(id)
+  }, [playerId, playerLevel, canTell, answering, mode])
+  const closeUnlock = () => {
+    if (playerId) markNanoSeen(playerId)
+    setUnlock(null)
+  }
+  const challenge = (m: PokerMode) => {
+    closeUnlock()
+    const sit = () => {
+      changeMode(m)
+      setLastTwenty(false)
+      setVsNano(true)
+      setBots(true)
+    }
+    if (!answering) return sit()
+    // Primero se cierra el ejercicio: su "atrás" llega después y cerraría la mesa (como en lessons-menu.tsx).
+    if (history.state?.backToClose) window.addEventListener("popstate", sit, { once: true })
+    else setTimeout(sit)
+    setDrill(null)
+    setQuick(false)
+    setPractice(null)
+  }
   // Al entrar o salir de un ejercicio, arrancar desde arriba.
   const firstScroll = useRef(true)
   useEffect(() => {
@@ -465,6 +503,13 @@ export function EntrenarTab({
 
   return (
     <TrainingContext.Provider value={ctx}>
+      {unlock && (
+        <NanoUnlock
+          table={unlock.mode && (unlock.mode === "torneo" ? "En una mesa final" : "En la Mesa de La Cajita")}
+          onChallenge={() => unlock.mode && challenge(unlock.mode)}
+          onClose={closeUnlock}
+        />
+      )}
       <Tabs value={subtab} onValueChange={(v) => setSubtab(v as Subtab)} className="w-full">
         {!inExercise && (
           <div className="pt-3">
@@ -509,7 +554,7 @@ export function EntrenarTab({
                   {progress ? `Meta de hoy: ${goalPoints(progress)}/${DAILY_GOAL}` : MODES[mode].label}
                 </div>
               </div>
-              <BotTable mode={mode} heroName={heroName} difficulty={difficulty} level={playerLevel} suggested={rival} lastTwenty={lastTwenty} onHand={onHand} />
+              <BotTable mode={mode} heroName={heroName} difficulty={difficulty} level={playerLevel} suggested={rival} lastTwenty={lastTwenty} challengeNano={vsNano} onHand={onHand} />
             </div>
           ) : (
             <>

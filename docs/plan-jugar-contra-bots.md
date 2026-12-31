@@ -248,7 +248,10 @@ sabe cómo juega cada uno.
 
 - **Nano se desbloquea en el nivel 9 (Leyenda):** al armar la mesa aparece
   "Desafiar a Nano" y se sienta con los demás bots. Antes no se muestra nada
-  (es una sorpresa). Al
+  (es una sorpresa). Desde el 31/12/2026, al llegar a 9 sale un aviso, después su intro
+  y al final "Desafiar a Nano", que sienta directo (`nano-unlock.tsx`): una vez por
+  persona en cada celular, también para el que ya era 9. En un ejercicio espera a que se
+  vea la respuesta; en el Desafío o en una mesa, a que termines. Al
   terminar la mesa se dice si le ganaste.
 - Lo que Nano aprende de vos (`PlayerReads`) es solo lo que vería un jugador:
   lo que hiciste y las cartas que mostraste. Necesita 6 veces que te hayan

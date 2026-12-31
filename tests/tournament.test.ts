@@ -13,6 +13,7 @@ import {
   GG_SPEED_RACER,
   inBB,
   levelIndex,
+  nanoTournamentResult,
   newTournament,
   scenarioStacks,
   tournamentOver,
@@ -204,5 +205,17 @@ describe("Bots de torneo: antes del flop según las ciegas que quedan", () => {
       return reviewHand(t.hand!, 2, "ciegas", 100, seededRng(4), 4000)[0].equity
     }
     expect(equity(5)).toBeGreaterThan(equity(13))
+  })
+})
+
+describe("Vos contra Nano en un torneo", () => {
+  it("gana el que termina en mejor puesto; si dejás con los dos adentro no se dice nada", () => {
+    expect(nanoTournamentResult(1, 2, true)).toBe(true)
+    expect(nanoTournamentResult(3, 6, true)).toBe(true)
+    expect(nanoTournamentResult(6, 3, true)).toBe(false)
+    expect(nanoTournamentResult(5, null, true)).toBe(false) // caíste y él sigue
+    expect(nanoTournamentResult(null, 7, true)).toBe(true) // él cayó y dejaste el torneo
+    expect(nanoTournamentResult(null, null, true)).toBeUndefined()
+    expect(nanoTournamentResult(4, null, false)).toBeUndefined() // no estaba
   })
 })

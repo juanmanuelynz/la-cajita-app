@@ -201,6 +201,16 @@ export function eliminate(t: TableState, tour: TournamentState): { table: TableS
 /** Terminó para vos: te eliminaron o ganaste. */
 export const tournamentOver = (tour: TournamentState, hero: number) => hero in tour.places
 
+/**
+ * Vos contra Nano en un torneo: gana el que termina en mejor puesto. undefined: no hay nada que
+ * decir (no estaba Nano, o dejaste el torneo con los dos adentro).
+ */
+export function nanoTournamentResult(hero: number | null, nano: number | null, seated: boolean): boolean | undefined {
+  if (!seated && nano === null) return undefined
+  if (hero !== null) return hero === 1 || (nano !== null && hero < nano)
+  return nano !== null ? true : undefined
+}
+
 // ── Fichas de arranque ──────────────────────────────────────────────────────
 
 export type StackScenario = "parejos" | "lider" | "corto" | "vosLider"

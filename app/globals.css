@@ -1008,11 +1008,11 @@
   --back-to: #7a4a06;
   --back-glow: rgb(253 224 130 / 0.5);
   --back-leaf: #fff7e0;
-  /* La mesa también: el paño y su borde en dorado, así se nota aunque no haya
-     cartas dadas vuelta a la vista. */
-  --felt-center: #54390c;
-  --felt-line: rgb(245 184 46 / 0.75);
-  --felt-line-in: rgb(245 184 46 / 0.3);
+  /* La mesa, azul (pedido el 31/12/2026; antes dorada como las cartas): se nota
+     aunque no haya cartas dadas vuelta a la vista. */
+  --felt-center: #14418f;
+  --felt-line: rgb(96 165 250 / 0.8);
+  --felt-line-in: rgb(96 165 250 / 0.3);
 }
 .short-mark {
   display: none;

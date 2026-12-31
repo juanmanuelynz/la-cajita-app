@@ -831,7 +831,7 @@ function LaCajitaPoker() {
       />
     ),
     entrenar: (
-      <EntrenarTab me={me} />
+      <EntrenarTab me={me} active={activeTab === "entrenar"} />
     ),
     reglas: isGuest ? (
       <div className="space-y-4 pt-4 pb-8">
