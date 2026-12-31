@@ -1,6 +1,6 @@
 // Intro de Nano: cuando se sienta a la Mesa de práctica, como la entrada del
 // jefe en una máquina de los 80/90. 256 puntos de ancho y todo en función del
-// tiempo `t` (segundos). El dibujo está en public/nano-intro-3.png y las partes
+// tiempo `t` (segundos). El dibujo está en public/nano-intro-4.png y las partes
 // en nano-intro-atlas.json: se generaron fuera del repo a partir de una foto
 // que no se publica. La música es propia: no copia la de ningún juego.
 // La muestra components/training/nano-intro.tsx.
@@ -77,20 +77,19 @@ const cl = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
 let tmp: HTMLCanvasElement | undefined
 /** Momentos de la intro, en segundos. */
 export const T = {
-  alert: 0,
-  room: 3.2,
-  door: 3.5,
-  walk: 3.8,
-  sit: 6.4,
-  lamp: 7.2,
-  arms: 7.8,
-  look: 8.5,
-  eyes: 9.4,
-  back: 10.8,
-  push: 11.6,
-  logo: 11.9,
-
-  ready: 14.0,
+  sign: 1.1,
+  room: 4.3,
+  door: 4.6,
+  walk: 4.9,
+  sit: 7.5,
+  lamp: 8.3,
+  arms: 8.9,
+  look: 9.6,
+  eyes: 10.5,
+  back: 11.9,
+  push: 12.7,
+  logo: 13.0,
+  ready: 15.1,
 }
 const WK = 14
 const RAMP = [
@@ -140,8 +139,8 @@ function three(c: CanvasRenderingContext2D, img: CanvasImageSource, i: number, x
   if (!front) {
     c.fillStyle = GREENS[1]
     c.fillRect(l + 3, y + 4, w - 6, h - 8)
-    c.fillStyle = GREENS[2]
-    for (let r = 0; r < h - 10; r++) for (let q2 = (r % 6) - 6; q2 < w - 8; q2 += 6) if (q2 >= 0) c.fillRect(l + 4 + q2, y + 5 + r, 1, 1)
+    const [px, py, pw, ph] = ATLAS.h3
+    c.drawImage(img, px, py, pw, ph, Math.round(x - (pw * flip) / 2), y + 16, Math.max(1, Math.round(pw * flip)), ph)
   } else {
     const [px, py, pw, ph] = ATLAS[(["c0", "c1", "c2", "c3"] as const)[i]]
     c.drawImage(img, px, py, pw, ph, l, y, w, h)
@@ -149,18 +148,39 @@ function three(c: CanvasRenderingContext2D, img: CanvasImageSource, i: number, x
 }
 
 /** Apertura: el letrero de un salón de póker de los 80, los cuatro 3 y a quién se viene. */
-function drawAttention(c: CanvasRenderingContext2D, t: number, H: number, f: number, img: CanvasImageSource) {
+function drawAttention(c: CanvasRenderingContext2D, now: number, H: number, f: number, img: CanvasImageSource) {
+  // primero la hoja sola; `t` cuenta desde que cae el letrero
+  const t = now - T.sign
   // rayos que giran desde el centro
   const cy = Math.round(H * 0.45)
   for (let y = 0; y < H; y += 2)
     for (let x = 0; x < W; x += 2) {
-      const a = Math.atan2(y - cy, x - 128) / Math.PI + t * 0.06,
+      const a = Math.atan2(y - cy, x - 128) / Math.PI + now * 0.06,
         near = 1 - Math.hypot(x - 128, y - cy) / 330
       if ((((a * 9) % 1) + 1) % 1 < 0.5 && near * 16 > BAY[((y >> 1) & 3) * 4 + ((x >> 1) & 3)]) {
         c.fillStyle = GREENS[0]
         c.fillRect(x, y, 2, 2)
       }
     }
+  const leaf = (n: "h1" | "h2" | "h4" | "h5", x: number, y: number, k = 1) => {
+    const [px, py, w, h] = ATLAS[n]
+    c.drawImage(img, px, py, w, h, Math.round(x - (w * k) / 2), Math.round(y - (h * k) / 2), Math.round(w * k), Math.round(h * k))
+  }
+  // hojitas que caen meciéndose
+  for (let i = 0; i < 14; i++) {
+    const far = i % 2 === 0,
+      y = ((i * 89 + now * (far ? 26 : 48)) % (H + 40)) - 20
+    leaf(far ? "h5" : "h4", ((i * 67) % W) + Math.sin(now * 1.6 + i) * 9, y)
+  }
+  // la hoja: crece a los saltos, brilla y queda de fondo cuando cae el letrero
+  if (t > 0.33) leaf("h2", 128, cy + 8)
+  else if (now > 0.08) {
+    leaf("h1", 128, cy, Math.min(1, Math.ceil(seg(now, 0.08, 0.38) * 5) / 5))
+    if (now > 0.38 && now < 0.42) {
+      c.fillStyle = "rgba(242,250,220,.3)"
+      c.fillRect(0, 0, W, H)
+    }
+  }
   // letrero: baja, rebota y se prenden las letras
   const q = seg(t, 0.05, 0.35),
     top = Math.round(H * 0.11) - 4 - Math.round((1 - q * q) * 150) - (t > 0.35 && t < 0.45 ? 4 : 0),
@@ -235,7 +255,7 @@ function drawAttention(c: CanvasRenderingContext2D, t: number, H: number, f: num
     c.fillRect(0, 0, W, H)
   }
   // se cierra como un telón
-  const shut = Math.round((H / 2) * seg(t, T.room - 0.2, T.room - 0.02))
+  const shut = Math.round((H / 2) * seg(now, T.room - 0.2, T.room - 0.02))
   c.fillStyle = DARK
   c.fillRect(0, 0, W, shut)
   c.fillRect(0, H - shut, W, shut)
@@ -494,22 +514,27 @@ export function playIntroSound(a: BaseAudioContext, t0: number, out: AudioNode, 
     s.start(t0 + t)
     s.stop(t0 + t + d)
   }
+  // la hoja: sube en cinco saltos y estalla en un acorde
+  for (let i = 0; i < 5; i++) note(0.08 + i * 0.06, [294, 349, 440, 587, 698][i], 0.06, 0.24)
+  for (const n of [147, 440, 587, 880]) note(0.38, n, 0.6, 0.15, "triangle")
+  noise(0.38, 0.35, 0.5, 7000, 800)
   // apertura: el letrero que cae, las letras que se prenden, los 3 y los dos golpes
-  noise(0.33, 0.12, 1, 1400, 200)
-  for (let i = 0; i < 10; i++) note(0.45 + i * 0.05, i % 2 ? 1175 : 880, 0.035, 0.22)
+  const A = T.sign
+  noise(A + 0.33, 0.12, 1, 1400, 200)
+  for (let i = 0; i < 10; i++) note(A + 0.45 + i * 0.05, i % 2 ? 1175 : 880, 0.035, 0.22)
   for (let i = 0; i < 4; i++) {
-    noise(0.85 + i * 0.14, 0.07, 0.6, 6000)
-    note(1.17 + i * 0.14, [587, 698, 880, 1175][i], 0.12, 0.28)
+    noise(A + 0.85 + i * 0.14, 0.07, 0.6, 6000)
+    note(A + 1.17 + i * 0.14, [587, 698, 880, 1175][i], 0.12, 0.28)
   }
   for (const [at, f] of [
-    [1.92, 73],
-    [2.17, 73],
+    [A + 1.92, 73],
+    [A + 2.17, 73],
   ]) {
     note(at, f * 2.4, 0.3, 0.8, "square", f * 0.6)
     noise(at, 0.25, 1.2, 3000, 100)
     for (const n of [294, 440, 587]) note(at, n, 0.22, 0.16)
   }
-  for (let i = 0; i < 12; i++) noise(2.55 + i * 0.05, 0.04, 0.12 + i * 0.045, 4000, 900)
+  for (let i = 0; i < 12; i++) noise(A + 2.55 + i * 0.05, 0.04, 0.12 + i * 0.045, 4000, 900)
   note(T.door, 196, 0.5, 0.12, "sawtooth", 330)
   noise(T.door, 0.4, 0.4, 1400, 300)
   for (let i = 0; i < 7; i++) noise(T.walk + 0.12 + i * 0.37, 0.11, 0.55 + i * 0.09, 420, 90)

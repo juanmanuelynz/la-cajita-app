@@ -54,7 +54,7 @@ export function NanoIntro({ onDone }: { onDone: () => void }) {
       }
       frame()
     }
-    img.src = "/nano-intro-3.png"
+    img.src = "/nano-intro-4.png"
     window.addEventListener("resize", size)
     return () => {
       cancelled = true
