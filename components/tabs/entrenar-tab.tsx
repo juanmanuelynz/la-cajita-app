@@ -440,14 +440,16 @@ export function EntrenarTab({
   }, [])
   useBackToClose(bots, closeBots, "entrenar-bots")
   // Al llegar al nivel 9: aviso e intro de Nano. En un ejercicio sale después de
-  // ver si acertaste; en el Desafío o en una mesa espera a que termines.
-  const [unlock, setUnlock] = useState<{ mode: PokerMode | null } | null>(null)
+  // ver si acertaste; en el Desafío o en una mesa espera a que termines. `unlock`
+  // es a qué mesa se sienta: la del modo elegido o, si quedó una abierta, la otra.
+  const [unlock, setUnlock] = useState<PokerMode | null>(null)
   const answering = drill !== null || quick || practice !== null
   const canTell = active && subtab === "ejercicios" && !bots && !challengeActive && !bank
   useEffect(() => {
     if (!playerId || (playerLevel ?? 0) < NANO_UNLOCK_LEVEL || !canTell || nanoSeen(playerId)) return
-    const free = [mode, ...POKER_MODES].find((m) => savedTableInfo(m) === null) ?? null
-    const id = setTimeout(() => setUnlock({ mode: free }), answering ? 1800 : 500)
+    const free = [mode, ...POKER_MODES].find((m) => savedTableInfo(m) === null)
+    if (!free) return // las dos con una mesa abierta: cuando cierre alguna
+    const id = setTimeout(() => setUnlock(free), answering ? 1800 : 500)
     return () => clearTimeout(id)
   }, [playerId, playerLevel, canTell, answering, mode])
   const closeUnlock = () => {
@@ -505,8 +507,7 @@ export function EntrenarTab({
     <TrainingContext.Provider value={ctx}>
       {unlock && (
         <NanoUnlock
-          table={unlock.mode && (unlock.mode === "torneo" ? "En una mesa final" : "En la Mesa de La Cajita")}
-          onChallenge={() => unlock.mode && challenge(unlock.mode)}
+          onAccept={() => challenge(unlock)}
           onClose={closeUnlock}
         />
       )}
