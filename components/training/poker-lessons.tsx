@@ -4,7 +4,7 @@
 // y las mismas que usa la Mesa de práctica (lib/poker/table.ts); lo propio de
 // La Cajita (Manhattan, short deck) sale del evaluador, y las reglas con luz
 // son las que confirmó el grupo el 28/11/2026. `id` es con lo que se guarda
-// cada lección como leída: a una nueva, el número que sigue (el próximo es 18).
+// cada lección como leída: a una nueva, el número que sigue (el próximo es 19).
 
 import type { ReactNode } from "react"
 import type { Lesson } from "@/components/lessons-menu"
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 import { HandRankings } from "./hand-rankings"
 import { OmahaPrinciples } from "./omaha-principles"
 import { CardRow } from "./playing-card"
+import { ParFullRules } from "./par-full-rules"
 import { PreflopRanges } from "./preflop"
 import { TourneyRanges } from "./tourney-drill"
 
@@ -434,7 +435,20 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
         </>
       ),
     },
-      ],
+    {
+      id: 18,
+      title: "Par o Full",
+      summary: "Abrir a par, abrir a full y cambiar cartas",
+      body: () => (
+        <>
+          <ParFullRules />
+          <Tip>
+            Lo jugás contra bots en Entrenar → Ejercicios → <b>Par o Full</b>.
+          </Tip>
+        </>
+      ),
+    },
+    ],
     },
     {
       id: "torneo",

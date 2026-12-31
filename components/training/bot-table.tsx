@@ -38,6 +38,7 @@ import { track } from "@/lib/track"
 import { playSound, preloadSounds } from "@/lib/sounds"
 import { addHandToReads, BOT_TRIALS, botAct, botLevelOf, botStyleOf, botWantsCajita, EMPTY_READS, makeBots, NANO_NAME, type BotDecision, type PlayerReads, type StyleChoice } from "@/lib/poker/bot"
 import { BOT_STYLES, STYLE_INFO, type BotStyle } from "@/lib/poker/bot-styles"
+import type { Card } from "@/lib/poker/cards"
 import { DIFFICULTY_NAMES, type Difficulty } from "@/lib/poker/difficulty"
 import { handStats, type HandPlace, type HandStats } from "@/lib/poker/player-type"
 import { POSITION_INFO, positionsOf, type PositionName } from "@/lib/poker/positions"
@@ -230,7 +231,7 @@ export const moneyOf = (t: TableState) => (t.config.unit === "fichas" ? fichas :
 
 export const variantLabel = (v: Variant) => `${GAMES[v.game].name} ${v.deck === "short" ? "Short" : "Long"}`
 
-function load<T>(key: string): T | null {
+export function load<T>(key: string): T | null {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null") as T | null
   } catch {
@@ -262,7 +263,7 @@ export function savedTableInfo(mode: PokerMode): SavedTable | null {
   return t?.seats?.length ? { handsPlayed: t.handsPlayed ?? 0, field: mode === "torneo" && !!load(FIELD_KEY) } : null
 }
 
-function save(key: string, value: unknown) {
+export function save(key: string, value: unknown) {
   try {
     if (value === null) localStorage.removeItem(key)
     else localStorage.setItem(key, JSON.stringify(value))
@@ -897,11 +898,10 @@ function actionText(t: TableState, seat: number): RingSeat["action"] | undefined
   }
 }
 
-/** Los lugares para RingTable. `hero`: tu asiento (-1 si mirás sin jugar). */
-export function seatsFor(t: TableState, heroName: string, hero: number = HERO): RingSeat[] {
+/** Los lugares para RingTable. `hero`: tu asiento (-1 si mirás sin jugar). `winning`: si no es la mano del juego de la mesa (Par o Full). */
+export function seatsFor(t: TableState, heroName: string, hero: number = HERO, winning: { hole: Record<number, Card[]> } | null = winningCards(t.hand!)): RingSeat[] {
   const h = t.hand!
   const r = h.result
-  const winning = winningCards(h)
   const m = moneyOf(t)
   const positions = t.config.unit === "fichas" ? positionsOf(h) : null
   // En torneo, cada stack también en ciegas grandes.
@@ -1117,7 +1117,7 @@ export function PotsResult({ t, name }: { t: TableState; name: (seat: number) =>
   )
 }
 
-function Summary({ t, heroName, onNew }: { t: TableState; heroName: string; onNew: () => void }) {
+export function Summary({ t, heroName, onNew }: { t: TableState; heroName: string; onNew: () => void }) {
   const rows = t.seats
     .map((s, i) => ({ seat: i, name: i === HERO ? heroName : s.name, cajitas: s.cajitas, net: netResult(t, i), hero: i === HERO, nano: botLevelOf(s.id) === "nano" }))
     .sort((a, b) => b.net - a.net)

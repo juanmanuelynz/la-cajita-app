@@ -290,6 +290,8 @@ export function startHand(
   sitOut: readonly number[] = [],
   /** El juego de esta mano, si lo eligió el que reparte (tiene que ser uno de la mesa). */
   chosen?: Variant,
+  /** Qué hacer si nadie puede apostar (todos all-in con la luz). Par o Full sigue a su manera. */
+  onClosed: (t: TableState) => void = (x) => settle(x),
 ): TableState {
   if (t.hand && !t.hand.result) throw new Error("La mano anterior no terminó")
   const out = clone(t)
@@ -397,7 +399,7 @@ export function startHand(
     result: null,
   }
   out.hand.toAct = firstToAct(out.hand)
-  if (out.hand.toAct === null) settle(out)
+  if (out.hand.toAct === null) onClosed(out)
   return out
 }
 
@@ -415,7 +417,7 @@ const canAct = (p: HandPlayer) => !p.folded && !p.allIn
  * izquierda del botón); antes del flop con ciegas, el de la izquierda de la
  * grande; con luz, después del flop, desde el último que apostó o subió.
  */
-function firstToAct(h: HandState): number | null {
+export function firstToAct(h: HandState): number | null {
   const aggressorIdx = h.aggressor == null ? -1 : h.players.findIndex((p) => p.seat === h.aggressor)
   const start = h.street === "preflop" ? h.preflopStart : Math.max(0, aggressorIdx)
   const ordered = [...h.players.slice(start), ...h.players.slice(0, start)]
@@ -462,8 +464,11 @@ export function legalActions(t: TableState): Legal | null {
   return { seat: p.seat, canCheck: p.streetBet >= h.currentBet, toCall, canRaise, minTo, maxTo }
 }
 
-/** Aplica la acción del que habla. Tira error si no es válida. */
-export function act(t: TableState, action: Action): TableState {
+/**
+ * Aplica la acción del que habla. Tira error si no es válida. `onClosed`: qué
+ * pasa al cerrarse la vuelta de apuestas (Par o Full tiene otras rondas).
+ */
+export function act(t: TableState, action: Action, onClosed: (t: TableState) => void = closeStreet): TableState {
   const legal = legalActions(t)
   if (!legal) throw new Error("No le toca hablar a nadie")
   const out = clone(t)
@@ -525,12 +530,12 @@ export function act(t: TableState, action: Action): TableState {
   p.acted = true
   p.canRaise = false
 
-  advance(out)
+  advance(out, onClosed)
   return out
 }
 
 /** Después de una acción: pasa el turno, cierra la calle o termina la mano. */
-function advance(t: TableState) {
+function advance(t: TableState, onClosed: (t: TableState) => void) {
   const h = t.hand!
   const inHand = h.players.filter((p) => !p.folded)
   if (inHand.length === 1) {
@@ -544,7 +549,7 @@ function advance(t: TableState) {
     return
   }
   // Se cerró la vuelta de apuestas.
-  closeStreet(t)
+  onClosed(t)
 }
 
 /** El próximo que tiene que hablar después del que habló, o null si la vuelta se cerró. */
@@ -615,8 +620,8 @@ export function buildPots(players: readonly HandPlayer[]): { amount: number; eli
   return merged
 }
 
-/** Reparte los pozos y termina la mano. */
-function settle(t: TableState) {
+/** Reparte los pozos y termina la mano. `handOf`: la mano de cada uno, si no es la del juego de la mesa. */
+export function settle(t: TableState, handOf?: (p: HandPlayer) => { score: number; name: string }) {
   const h = t.hand!
   const inHand = h.players.filter((p) => !p.folded)
   const won: Record<number, number> = {}
@@ -630,10 +635,10 @@ function settle(t: TableState) {
     results.push({ amount: total, eligible: [inHand[0].seat], winners: [inHand[0].seat] })
   } else {
     // Si se cerró antes del river (todos all-in), salen las que faltan.
-    if (h.board.length < 5) deal(h, 5 - h.board.length, false)
+    if (!handOf && h.board.length < 5) deal(h, 5 - h.board.length, false)
     const scores: Record<number, number> = {}
     for (const p of inHand) {
-      const best = bestHand(p.hole, h.board, h.variant.game, h.variant.deck)!
+      const best = handOf ? handOf(p) : bestHand(p.hole, h.board, h.variant.game, h.variant.deck)!
       scores[p.seat] = best.score
       handNames[p.seat] = best.name
     }

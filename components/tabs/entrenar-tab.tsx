@@ -12,7 +12,7 @@ import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
 import { TrainingContext } from "@/components/training/drill-shell"
 import { TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
 import { PracticeSession, QuickSession } from "@/components/training/practice-session"
-import { DrillScene, Felt, FieldScene, QuickScene, TableScene } from "@/components/training/drill-scenes"
+import { DrillScene, Felt, FieldScene, ParFullScene, QuickScene, TableScene } from "@/components/training/drill-scenes"
 import { MasteryBadge, MasteryLegend, masteryLine } from "@/components/training/mastery"
 import { PreflopVsDrill } from "@/components/training/preflop-vs-drill"
 import { DailyChallenge } from "@/components/training/daily-challenge"
@@ -26,6 +26,7 @@ import { LuzDrill } from "@/components/training/luz-drill"
 import { OutsDrill } from "@/components/training/outs-drill"
 import { PotOddsDrill } from "@/components/training/pot-odds-drill"
 import { EquityCalculator } from "@/components/training/equity-calculator"
+import { ParFullTable, savedParFull } from "@/components/training/par-full-table"
 import { PokerAprender } from "@/components/training/poker-aprender"
 import { GameDeckPicker, ModeSwitch, VariantFilterButton } from "@/components/training/game-picker"
 import { TableVariantContext } from "@/components/training/table-view"
@@ -97,6 +98,7 @@ function DrillMenu({
   onOpen,
   onPlay,
   onLastTwenty,
+  onParFull,
   onQuick,
   progress,
 }: {
@@ -105,12 +107,16 @@ function DrillMenu({
   /** Sentarse a la mesa del modo (o seguir la que quedó abierta). */
   onPlay: (open: SavedTable | null) => void
   onLastTwenty: () => void
+  onParFull: () => void
   onQuick: () => void
   progress: TrainingProgress | null
 }) {
   // Se lee en el navegador (localStorage); el menú se vuelve a montar al cerrar la mesa.
   const [openTable, setOpenTable] = useState<SavedTable | null>(null)
   useEffect(() => setOpenTable(savedTableInfo(mode)), [mode])
+  /** Manos jugadas en la mesa de Par o Full que quedó abierta (null: no hay). */
+  const [parFullHands, setParFullHands] = useState<number | null>(null)
+  useEffect(() => setParFullHands(savedParFull()), [])
   const tour = mode === "torneo"
   return (
     <div className="space-y-4 pt-1">
@@ -166,6 +172,29 @@ function DrillMenu({
             </div>
             <div className="mr-2 shrink-0">
               <FieldScene />
+            </div>
+          </button>
+        )}
+        {/* Par o Full: tiene su propia mesa (aperturas y cambio de cartas). */}
+        {!tour && (
+          <button
+            type="button"
+            onClick={onParFull}
+            className="flex w-full items-center gap-3 overflow-hidden rounded-2xl border-2 border-border bg-card py-2 pl-3 pr-2 text-left transition-all active:scale-[0.98] active:bg-muted"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 font-bold">
+                Par o Full
+                {parFullHands !== null && (
+                  <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase leading-4 text-primary-foreground">Abierta</span>
+                )}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {parFullHands !== null ? "Tocá para seguir tu mesa." : "Abrís a par, después a full, y cambiás hasta 2 cartas."}
+              </div>
+            </div>
+            <div className="mr-3 shrink-0">
+              <ParFullScene />
             </div>
           </button>
         )}
@@ -401,6 +430,10 @@ export function EntrenarTab({
     setRival(null)
   }, [])
   useBackToClose(bots, closeBots, "entrenar-bots")
+  // Y la mesa de Par o Full.
+  const [parFull, setParFull] = useState(false)
+  const closeParFull = useCallback(() => setParFull(false), [])
+  useBackToClose(parFull, closeParFull, "entrenar-par-full")
   // Al entrar o salir de un ejercicio, arrancar desde arriba.
   const firstScroll = useRef(true)
   useEffect(() => {
@@ -409,10 +442,10 @@ export function EntrenarTab({
       return
     }
     topRef.current?.scrollIntoView({ block: "start" })
-  }, [drill, bots, quick])
+  }, [drill, bots, quick, parFull])
 
   const inExercise =
-    (subtab === "ejercicios" && (!!drill || !!practice || quick || challengeActive || bots)) || (subtab === "aprender" && inLesson)
+    (subtab === "ejercicios" && (!!drill || !!practice || quick || challengeActive || bots || parFull)) || (subtab === "aprender" && inLesson)
   const heroName = me?.name ?? "Vos"
   const vsSituation = drill === "vsOpen" || drill === "vs3bet" ? drill : null
   /** Solo en Hold'em Long: es lo que tiene tablas publicadas. */
@@ -471,6 +504,14 @@ export function EntrenarTab({
                 </div>
               </div>
               <BotTable mode={mode} heroName={heroName} difficulty={difficulty} level={playerLevel} suggested={rival} lastTwenty={lastTwenty} onHand={onHand} />
+            </div>
+          ) : parFull ? (
+            <div className="animate-fade-in space-y-3">
+              <Button variant="ghost" size="sm" className="-ml-2 gap-1 px-2" onClick={closeParFull}>
+                <ChevronLeft className="h-4 w-4" />
+                Volver
+              </Button>
+              <ParFullTable heroName={heroName} difficulty={difficulty} />
             </div>
           ) : (
             <>
@@ -543,6 +584,7 @@ export function EntrenarTab({
                         setLastTwenty(true)
                         setBots(true)
                       }}
+                      onParFull={() => setParFull(true)}
                       onQuick={() => setQuick(true)}
                       progress={progress}
                     />
