@@ -4,10 +4,11 @@
 // y las mismas que usa la Mesa de práctica (lib/poker/table.ts); lo propio de
 // La Cajita (Manhattan, short deck) sale del evaluador, y las reglas con luz
 // son las que confirmó el grupo el 28/11/2026. `id` es con lo que se guarda
-// cada lección como leída: a una nueva, el número que sigue (el próximo es 19).
+// cada lección como leída: a una nueva, el número que sigue (el próximo es 20).
 
 import type { ReactNode } from "react"
 import type { Lesson } from "@/components/lessons-menu"
+import { BANK_RULES } from "@/lib/poker/bankroll"
 import { parseCards } from "@/lib/poker/cards"
 import type { DrillId } from "@/lib/poker/drill-ids"
 import { POSITION_INFO, type PositionName } from "@/lib/poker/positions"
@@ -48,10 +49,13 @@ const H = ({ children }: { children: ReactNode }) => <h4 className="pt-2 font-se
 const List = ({ children }: { children: ReactNode }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>
 const Steps = ({ children }: { children: ReactNode }) => <ol className="list-decimal space-y-1 pl-5">{children}</ol>
 
+/** Un ejercicio, o "La sequía" (el simulador de banca). */
+export type LessonPractice = Exclude<DrillId, "preflopVs"> | "banca"
+
 export interface PokerLesson extends Lesson {
   id: number
-  /** Ejercicio de Entrenar para practicar lo de la lección. */
-  practice?: { drill: Exclude<DrillId, "preflopVs">; label: string }
+  /** Qué se abre en Entrenar para practicar lo de la lección. */
+  practice?: { drill: LessonPractice; label: string }
 }
 
 export interface PokerPart {
@@ -640,6 +644,59 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
             Las tablas son para <b>Hold&apos;em Long</b> y con ante. Sin ante, la fuente dice de dividir los límites por 1,75:
             «menos de 14» pasa a ser «menos de 8». Para Omaha y Short no encontramos tablas publicadas.
           </Tip>
+        </>
+      ),
+    },
+    {
+      id: 19,
+      title: "Cuidar la banca",
+      summary: "Cuántas entradas tener y cuándo bajar",
+      practice: { drill: "banca", label: "Probar: La sequía" },
+      body: () => (
+        <>
+          <p>
+            La <b>banca</b> es la plata que separás solo para jugar. Es plata que, si se pierde, no te cambia nada: nunca la del
+            alquiler ni la de la comida. Una <b>entrada</b> es lo que sale anotarse a un torneo.
+          </p>
+          <H>Se pierde casi siempre, aunque juegues bien</H>
+          <p>
+            En un torneo de 45 jugadores suelen cobrar 7. Si jugás igual que el resto, en 38 de cada 45 perdés la entrada, y 12
+            torneos seguidos sin cobrar te pasan 13 de cada 100 veces. Lo que se gana viene junto, en unos pocos torneos.
+          </p>
+          <H>Contá en entradas, no en plata</H>
+          <p>
+            Con $1.200 tenés 24 entradas para torneos de $50, o 120 para torneos de $10. Es la misma plata, pero con 24 una mala
+            racha normal te puede dejar sin nada.
+          </p>
+          <H>Cuántas entradas tener</H>
+          <p>No hay un número único. Esto dicen las fuentes, para torneos:</p>
+          <ul className="space-y-2">
+            {BANK_RULES.map((r) => (
+              <li key={r.source} className="flex gap-3 text-sm">
+                <b className="w-20 shrink-0">{r.entries}</b>
+                <span>
+                  {r.source}. <span className="text-muted-foreground">{r.note[0].toUpperCase() + r.note.slice(1)}.</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <H>Cuándo bajar y cuándo subir</H>
+          <p>Con la regla de las 100 entradas sale solo: tu tope es el 1% de la banca.</p>
+          <List>
+            <li>
+              Con $1.000 jugás torneos de hasta $10. Si la banca <b>baja</b> a $500, pasás a los de $5 hasta recuperarte.
+            </li>
+            <li>
+              <b>Subís</b> a los de $20 recién cuando tenés $2.000. Un premio grande no alcanza si no llegás a las 100.
+            </li>
+          </List>
+          <Tip>
+            La banca no te hace ganar. Si a la larga perdés, una más grande solo tarda más en terminarse. Sirve para que una mala
+            racha no te saque del juego.
+          </Tip>
+          <p>
+            Es para el que juega torneos seguido. Para uno cada tanto con amigos alcanza con poner plata que no te moleste perder.
+          </p>
         </>
       ),
     },

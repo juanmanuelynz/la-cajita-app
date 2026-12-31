@@ -5,11 +5,10 @@
 
 import { useEffect, useState, type ReactNode } from "react"
 import { LessonsMenu } from "@/components/lessons-menu"
-import type { DrillId } from "@/lib/poker/drill-ids"
 import { MODES, type PokerMode } from "@/lib/poker/modes"
 import type { Variant } from "@/lib/poker/variants"
 import { cn } from "@/lib/utils"
-import { pokerLessons, type PokerPart } from "./poker-lessons"
+import { pokerLessons, type LessonPractice, type PokerPart } from "./poker-lessons"
 
 const PART_KEY = "la-cajita:poker:aprender"
 
@@ -24,7 +23,7 @@ export function PokerAprender({
   mode: PokerMode
   picker: ReactNode
   variant: Variant
-  onPractice: (drill: Exclude<DrillId, "preflopVs">) => void
+  onPractice: (what: LessonPractice) => void
   /** Al terminar la última lección de La Cajita o de Torneo. */
   onFinish: () => void
   onOpenChange: (open: boolean) => void

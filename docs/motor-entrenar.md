@@ -49,6 +49,7 @@ Están en `lib/poker/evaluator.ts` y los tests las verifican.
 | `lib/poker/par-full.ts`, `lib/poker/par-full-bot.ts` y `components/training/par-full-hand.tsx` | Par o Full, un juego más de la Mesa de La Cajita (en la rotación o solo): aperturas a par y a full, cambio de hasta 2 cartas y volver a repartir, sobre las apuestas de `table.ts`; reglas del grupo y mediciones en `docs/plan-jugar-contra-bots.md`; tests en `tests/par-full.test.ts` |
 | `lib/poker/ev.ts` | Ejercicios de valor esperado (¿Apostar o pasar?, Defender contra bluffs con chances, ¿All-in o fold?, ¿Qué le queda?) |
 | `lib/poker/tourney.ts` | Posiciones en torneo: tablas de PokerStrategy para ir all-in y para subir, según lugar y ciegas (datos en `tourney-data.ts`, leídos del color de cada casilla de la fuente; no editar a mano). Tests en `tests/tourney.test.ts` |
+| `lib/poker/bankroll.ts` + `components/training/bank-simulator.tsx` | "La sequía" (solo Torneo): simula cientos de torneos y muestra cuánto baja la banca. Premios de PokerStrategy; no es un ejercicio y no guarda nada. Tests en `tests/bankroll.test.ts` |
 | `components/training/poker-lessons.tsx` | Lecciones de Aprender en tres partes: Lo básico, La Cajita (con luz) y Torneo (con ciegas). Cada una con su `id` fijo |
 | `lib/poker/preflop.ts` | Rangos de apertura con ciegas (PokerStrategy) |
 | `lib/poker/preflop-vs.ts` + `preflop-vs-data.ts` | Pagar / resubir cuando te suben (PokerStrategy) |
@@ -122,6 +123,17 @@ Fuentes:
   resubir. Los tests verifican cada rango contra la cantidad de combinaciones
   que publica la fuente. Para mesas de 4 y 5 jugadores la adaptación es nuestra
   (se sacan los primeros lugares) y la app lo dice.
+- **Banca** (lección "Cuidar la banca" y "La sequía", 31/12/2026): premios de
+  PokerStars según [PokerStrategy](https://www.pokerstrategy.com/strategy/mtt/1820/);
+  cuántas entradas tener, de PokerStrategy
+  ([100](https://www.pokerstrategy.com/strategy/mtt/mtt-bankroll-management/),
+  [150](https://www.pokerstrategy.com/strategy/mtt/tournament-career-poker-tips/)) y
+  [Upswing](https://upswingpoker.com/poker-bankroll-management-strategy-2018/) (150 a 300).
+  La idea, la comisión de 10% y la ganancia de 20% salen de la descripción de un
+  [video de Fabiano Ferreira](https://www.youtube.com/watch?v=iTBxDU72yXE) (no vimos el
+  video entero). Nuestro: que jugar mejor sube por igual la chance de cada puesto
+  que cobra. El test lo compara con la
+  [simulación que publica PokerStrategy](https://www.pokerstrategy.com/news/content/116522/).
 - **"Daily Dose of GTO"** (GTO Wizard): ideas de los ejercicios de valor
   esperado. Solo usamos la matemática; los tests verifican los ejemplos del
   libro. Detalle en el [playbook](playbook-daily-dose-gto.md).

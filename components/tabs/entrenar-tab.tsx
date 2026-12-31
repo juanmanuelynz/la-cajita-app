@@ -12,7 +12,8 @@ import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
 import { TrainingContext } from "@/components/training/drill-shell"
 import { TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
 import { PracticeSession, QuickSession } from "@/components/training/practice-session"
-import { DrillScene, Felt, FieldScene, QuickScene, TableScene } from "@/components/training/drill-scenes"
+import { BankSimulator } from "@/components/training/bank-simulator"
+import { BankScene, DrillScene, Felt, FieldScene, QuickScene, TableScene } from "@/components/training/drill-scenes"
 import { MasteryBadge, MasteryLegend, masteryLine } from "@/components/training/mastery"
 import { PreflopVsDrill } from "@/components/training/preflop-vs-drill"
 import { DailyChallenge } from "@/components/training/daily-challenge"
@@ -98,6 +99,7 @@ function DrillMenu({
   onPlay,
   onLastTwenty,
   onQuick,
+  onBank,
   progress,
 }: {
   mode: PokerMode
@@ -106,6 +108,8 @@ function DrillMenu({
   onPlay: (open: SavedTable | null) => void
   onLastTwenty: () => void
   onQuick: () => void
+  /** La sequía (simulador de banca). */
+  onBank: () => void
   progress: TrainingProgress | null
 }) {
   // Se lee en el navegador (localStorage); el menú se vuelve a montar al cerrar la mesa.
@@ -243,6 +247,25 @@ function DrillMenu({
         </div>
       </section>
       <MasteryLegend />
+      {/* No es un ejercicio (no hay respuesta): va aparte, solo en Torneo. */}
+      {tour && (
+        <section className="space-y-2">
+          <h3 className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tu banca</h3>
+          <button
+            type="button"
+            onClick={onBank}
+            className="flex w-full items-center gap-3 overflow-hidden rounded-2xl border-2 border-border bg-card py-2 pl-3 pr-2 text-left transition-all active:scale-[0.98] active:bg-muted"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="font-bold">La sequía</div>
+              <div className="text-xs text-muted-foreground">Cuánto aguanta tu banca una mala racha.</div>
+            </div>
+            <div className="mr-2 shrink-0">
+              <BankScene />
+            </div>
+          </button>
+        </section>
+      )}
     </div>
   )
 }
@@ -389,6 +412,10 @@ export function EntrenarTab({
   const [quick, setQuick] = useState(false)
   const closeQuick = useCallback(() => setQuick(false), [])
   useBackToClose(quick, closeQuick, "entrenar-ahora")
+  // "La sequía" también.
+  const [bank, setBank] = useState(false)
+  const closeBank = useCallback(() => setBank(false), [])
+  useBackToClose(bank, closeBank, "entrenar-banca")
   // "Mesa de práctica" también (la mesa queda guardada: al volver se retoma).
   const [bots, setBots] = useState(false)
   /** Estilo de bots para tu falla, si entraste desde "Qué jugador sos". */
@@ -409,10 +436,10 @@ export function EntrenarTab({
       return
     }
     topRef.current?.scrollIntoView({ block: "start" })
-  }, [drill, bots, quick])
+  }, [drill, bots, quick, bank])
 
   const inExercise =
-    (subtab === "ejercicios" && (!!drill || !!practice || quick || challengeActive || bots)) || (subtab === "aprender" && inLesson)
+    (subtab === "ejercicios" && (!!drill || !!practice || quick || bank || challengeActive || bots)) || (subtab === "aprender" && inLesson)
   const heroName = me?.name ?? "Vos"
   const vsSituation = drill === "vsOpen" || drill === "vs3bet" ? drill : null
   /** Solo en Hold'em Long: es lo que tiene tablas publicadas. */
@@ -459,6 +486,14 @@ export function EntrenarTab({
             <PracticeSession spots={practice} onExit={closePractice} />
           ) : quick ? (
             <QuickSession mode={mode} icon={Zap} onExit={closeQuick} />
+          ) : bank ? (
+            <div className="animate-fade-in space-y-3">
+              <Button variant="ghost" size="sm" className="-ml-2 gap-1 px-2" onClick={closeBank}>
+                <ChevronLeft className="h-4 w-4" />
+                Volver
+              </Button>
+              <BankSimulator />
+            </div>
           ) : bots ? (
             <div className="animate-fade-in space-y-3">
               <div className="flex items-center gap-2">
@@ -544,6 +579,7 @@ export function EntrenarTab({
                         setBots(true)
                       }}
                       onQuick={() => setQuick(true)}
+                      onBank={() => setBank(true)}
                       progress={progress}
                     />
                   )}
@@ -563,7 +599,11 @@ export function EntrenarTab({
             mode={mode}
             picker={picker}
             variant={variant}
-            onPractice={openDrill}
+            onPractice={(what) => {
+              if (what !== "banca") return openDrill(what)
+              setSubtab("ejercicios")
+              setBank(true)
+            }}
             onFinish={() => setSubtab("ejercicios")}
             onOpenChange={setInLesson}
           />

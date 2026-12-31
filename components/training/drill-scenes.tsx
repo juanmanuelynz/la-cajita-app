@@ -165,6 +165,23 @@ export function FieldScene() {
   )
 }
 
+/** La sequía: una banca que sube y baja. */
+export function BankScene() {
+  return (
+    <svg aria-hidden viewBox="0 0 84 40" className="h-10 w-[84px]">
+      <line x1="0" x2="84" y1="20" y2="20" strokeDasharray="3 3" className="stroke-muted-foreground/50" />
+      <path
+        d="M2 20 L12 25 L15 11 L30 20 L33 15 L56 34 L59 22 L68 27 L71 6 L80 11"
+        fill="none"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-primary"
+      />
+    </svg>
+  )
+}
+
 /** La Mesa de práctica: el óvalo con jugadores alrededor y el pozo al medio. */
 export function TableScene() {
   const seats = [
