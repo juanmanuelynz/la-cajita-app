@@ -36,7 +36,7 @@ import {
 } from "@/lib/poker/field"
 import { track } from "@/lib/track"
 import { playSound, preloadSounds } from "@/lib/sounds"
-import { addHandToReads, BOT_TRIALS, botAct, botLevelOf, botStyleOf, botWantsCajita, EMPTY_READS, makeBots, NANO_NAME, type BotDecision, type PlayerReads, type StyleChoice } from "@/lib/poker/bot"
+import { addHandToReads, BOT_TRIALS, botAct, botLevelOf, botStyleOf, botWantsCajita, EMPTY_READS, makeBots, NANO_NAME, type PlayerReads, type StyleChoice } from "@/lib/poker/bot"
 import { BOT_STYLES, STYLE_INFO, type BotStyle } from "@/lib/poker/bot-styles"
 import type { Card } from "@/lib/poker/cards"
 import { DIFFICULTY_NAMES, type Difficulty } from "@/lib/poker/difficulty"
@@ -64,6 +64,8 @@ import {
 } from "@/lib/poker/table"
 import { GAMES, isOffered, type Variant } from "@/lib/poker/variants"
 import { MIXED, MODES, modeVariants, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
+import { gameForHand, PF_MAX_SEATS, startParFull, winningParFull, actParFull, type PFState } from "@/lib/poker/par-full"
+import { OpeningNote, ParFullBoard, ParFullHelp, ParFullPanel, ParFullPhase, parFullSeats, parFullTurn, useParFullHand } from "./par-full-hand"
 import { CardRow, deckClass } from "./playing-card"
 import { VariantFilterPicker } from "./game-picker"
 import { PotPill, RingTable, type RingSeat } from "./table-view"
@@ -92,11 +94,16 @@ const TABLE_KEYS: Record<PokerMode, string> = { cajita: "la-cajita:bots:mesa", t
 const TOUR_KEY = "la-cajita:bots:torneo"
 /** Las otras mesas, si es un torneo de "últimos 20" (lib/poker/field.ts). */
 const FIELD_KEY = "la-cajita:bots:campo"
+/** La mano de Par o Full en curso de la mesa de La Cajita (lo que no entra en TableState). */
+const PF_KEY = "la-cajita:bots:mesa-par-full"
+/** La mesa propia que tuvo Par o Full el 31/12/2026, antes de sumarse a la de La Cajita. */
+const OLD_PF_KEY = "la-cajita:bots:par-full"
 
 interface Thought {
   seat: number
-  street: BettingStreet
-  decision: BotDecision
+  /** En qué momento de la mano. */
+  stage: string
+  reason: string
 }
 const STREET_NAMES: Record<BettingStreet, string> = { preflop: "Preflop", flop: "Flop", turn: "Turn", river: "River" }
 const SETUP_KEYS: Record<PokerMode, string> = { cajita: "la-cajita:bots:armado-cajita", torneo: "la-cajita:bots:armado-torneo" }
@@ -112,6 +119,8 @@ const BOT_DELAY_MS = 900
 interface Setup {
   /** Juego y mazo: mezclados (van rotando) en La Cajita; en Torneo, siempre uno. */
   filter: VariantFilter
+  /** La Cajita: solo Par o Full (con todos los juegos ya entra en la rotación). */
+  onlyParFull: boolean
   bots: number
   cajita: number
   luz: number
@@ -173,10 +182,19 @@ function fixField(f: FieldSetup, patch: Partial<FieldSetup>): FieldSetup {
   return n
 }
 
-const variantsOf = (s: Setup, mode: PokerMode): Variant[] => modeVariants(mode, s.filter)
+const variantsOf = (s: Setup, mode: PokerMode): Variant[] =>
+  modeVariants(mode, mode === "cajita" && s.onlyParFull ? { game: "holdem", deck: "long" } : s.filter)
+
+/** Par o Full en La Cajita: con todos los juegos (va solo con mazo Long) o elegido como único. */
+function parFullOf(s: Setup, mode: PokerMode): TableConfig["parFull"] {
+  if (mode !== "cajita") return undefined
+  if (s.onlyParFull) return "solo"
+  return s.filter.game === "mix" && s.filter.deck !== "short" ? "suma" : undefined
+}
 
 /** Bots que entran en la mesa con ese armado (el juego más justo manda). */
-const maxBots = (s: Setup, mode: PokerMode) => Math.min(...variantsOf(s, mode).map((v) => maxSeats(v))) - 1
+const maxBots = (s: Setup, mode: PokerMode) =>
+  Math.min(...variantsOf(s, mode).map((v) => maxSeats(v)), parFullOf(s, mode) ? PF_MAX_SEATS : Infinity) - 1
 
 /** Lugares por mesa en "últimos 20". */
 const fieldCap = (s: Setup) => Math.min(s.f.seats, maxBots(s, "torneo") + 1)
@@ -184,6 +202,7 @@ const fieldCap = (s: Setup) => Math.min(s.f.seats, maxBots(s, "torneo") + 1)
 function defaultSetup(mode: PokerMode): Setup {
   const s: Setup = {
     filter: mode === "torneo" ? { game: "holdem", deck: "long" } : MIXED,
+    onlyParFull: false,
     bots: 4,
     cajita: 2000,
     luz: 100,
@@ -249,6 +268,17 @@ function moveOldTournament() {
   save(TABLE_KEYS.cajita, null)
   save(READS_KEYS.cajita, null)
 }
+/** La mesa que quedó abierta cuando Par o Full tenía la suya: pasa a ser la de La Cajita, si no hay otra. */
+function moveOldParFull() {
+  const s = load<PFState>(OLD_PF_KEY)
+  if (!s || load(TABLE_KEYS.cajita)) return
+  if (s.table?.hand) {
+    s.table.config.parFull = "solo"
+    save(TABLE_KEYS.cajita, s.table)
+    save(PF_KEY, s)
+  }
+  save(OLD_PF_KEY, null)
+}
 
 export interface SavedTable {
   handsPlayed: number
@@ -259,6 +289,7 @@ export interface SavedTable {
 /** La mesa guardada de ese modo en este dispositivo (sigue abierta hasta "Terminar mesa"), o null. */
 export function savedTableInfo(mode: PokerMode): SavedTable | null {
   moveOldTournament()
+  moveOldParFull()
   const t = load<TableState>(TABLE_KEYS[mode])
   return t?.seats?.length ? { handsPlayed: t.handsPlayed ?? 0, field: mode === "torneo" && !!load(FIELD_KEY) } : null
 }
@@ -591,7 +622,7 @@ function SetupScreen({
         <h2 className="text-xl font-black leading-tight">{!tour ? "Mesa de La Cajita" : field ? `Últimos ${s.f.left}` : "Mesa final"}</h2>
         <p className="text-sm text-muted-foreground">
           {!tour
-            ? `Con luz. ${variants.length > 1 ? "El juego cambia en cada vuelta de la mesa." : `Siempre ${variantLabel(variants[0])}.`} Si te quedás sin fichas, pedís otra cajita.`
+            ? `Con luz. ${s.onlyParFull ? "Siempre Par o Full." : variants.length > 1 ? "El juego cambia en cada vuelta de la mesa." : `Siempre ${variantLabel(variants[0])}.`} Si te quedás sin fichas, pedís otra cajita.`
             : field
               ? "Entrás con el torneo avanzado. Las otras mesas juegan a la par: van cayendo jugadores hasta la mesa final."
               : "Las ciegas suben y no hay recompra: el que se queda sin fichas queda afuera."}
@@ -700,7 +731,10 @@ function SetupScreen({
         {tour ? "Arrancar el torneo" : "Sentarse a jugar"}
       </Button>
       <p className="text-center text-xs text-muted-foreground">
-        Es de práctica: no se anota como partida. {tour ? "Tus errores cuentan" : "Cuenta"} para ver qué jugador sos.
+        Es de práctica: no se anota como partida.{" "}
+        {s.onlyParFull && !tour
+          ? "Par o Full no cuenta para la meta del día ni para ver qué jugador sos."
+          : `${tour ? "Tus errores cuentan" : "Cuenta"} para ver qué jugador sos${parFullOf(s, mode) ? ", menos las manos de Par o Full" : ""}.`}
       </p>
 
       <Button variant="ghost" className="w-full gap-1 text-muted-foreground" aria-expanded={more} onClick={() => setMore((v) => !v)}>
@@ -713,7 +747,20 @@ function SetupScreen({
           {!tour && (
             <>
               <Field title="Juegos">
-                <VariantFilterPicker games={MODES.cajita.games} value={s.filter} onChange={(filter) => set({ filter })} />
+                <Pills
+                  options={[
+                    { label: "Elegir juegos", on: !s.onlyParFull, onPick: () => set({ onlyParFull: false }) },
+                    { label: "Solo Par o Full", on: s.onlyParFull, onPick: () => set({ onlyParFull: true }) },
+                  ]}
+                />
+                {!s.onlyParFull && <VariantFilterPicker games={MODES.cajita.games} value={s.filter} onChange={(filter) => set({ filter })} />}
+                {parFullOf(s, mode) && (
+                  <p className="px-1 text-xs text-muted-foreground">
+                    {s.onlyParFull ? "Va con mazo Long." : "Par o Full entra en la rotación."} En ese juego los bots de Difícil y Nano juegan como Media, y el
+                    estilo de cada uno no cuenta.
+                  </p>
+                )}
+                {parFullOf(s, mode) && <ParFullHelp />}
               </Field>
               <Field title="Fichas">
                 <Stepper
@@ -852,9 +899,11 @@ function SetupScreen({
             </>
           )}
 
-          <Field title="Cómo son los bots">
-            <StylePicker value={s.style} onChange={(style) => set({ style })} suggested={suggested} />
-          </Field>
+          {!(s.onlyParFull && !tour) && (
+            <Field title="Cómo son los bots">
+              <StylePicker value={s.style} onChange={(style) => set({ style })} suggested={suggested} />
+            </Field>
+          )}
           <BotsNote
             structure={tour ? "ciegas" : "luz"}
             variants={variants}
@@ -933,15 +982,15 @@ export function seatsFor(t: TableState, heroName: string, hero: number = HERO, w
 /**
  * Sonidos de la mesa, comparando la mano con la de antes: reparto al empezar,
  * fichas al apostar o pagar, una carta por cada una que sale a la mesa y el
- * pozo al ganador. Respeta el silencio de Ajustes (lo mira playSound).
+ * pozo al ganador. `off`: la mano tiene sus propios sonidos (Par o Full). Respeta el silencio de Ajustes (lo mira playSound).
  */
-export function useTableSounds(hand: HandState | null | undefined, hero: number) {
+export function useTableSounds(hand: HandState | null | undefined, hero: number, off = false) {
   const prev = useRef<HandState | null>(null)
   useEffect(() => preloadSounds(["cardDeal", "chipLay", "chipsTap", "chipsPush", "chipsStack"]), [])
   useEffect(() => {
     const before = prev.current
     prev.current = hand ?? null
-    if (!hand || !before) return
+    if (!hand || !before || off) return
     if (hand.number !== before.number) {
       const cards = Math.min(8, hand.players.length * 2)
       for (let i = 0; i < cards; i++) playSound("cardDeal", { delay: i * 0.09 })
@@ -956,7 +1005,7 @@ export function useTableSounds(hand: HandState | null | undefined, hero: number)
     if (hand.result && !before.result) {
       playSound(hand.result.won[hero] ? "chipsPush" : "chipsStack", { delay: 0.3, volume: hand.result.won[hero] ? 0.8 : 0.5 })
     }
-  }, [hand, hero])
+  }, [hand, hero, off])
 }
 
 /** Montos rápidos para apostar o subir: fracciones del pozo, recortadas a lo permitido. */
@@ -1324,6 +1373,13 @@ export function BotTable({
 }) {
   const nanoUnlocked = (level ?? 0) >= NANO_UNLOCK_LEVEL
   const [table, setTable] = useState<TableState | null>(null)
+  /** Si la mano es de Par o Full, lo suyo (cartas de la mesa, aperturas, cambio). Las fichas y la mano son las de `table`. */
+  const [pfHand, setPfHand] = useState<PFState | null>(null)
+  const pf = useMemo(() => (pfHand && table ? { ...pfHand, table } : null), [pfHand, table])
+  const setPf = useCallback((s: PFState) => {
+    setPfHand(s)
+    setTable(s.table)
+  }, [])
   /** Torneo en curso (null: mesa de la casa). */
   const [tour, setTour] = useState<TournamentState | null>(null)
   /** Las otras mesas del torneo (null: hay una sola). */
@@ -1349,7 +1405,14 @@ export function BotTable({
   // Retomar la mesa guardada (en useEffect: el reparto es al azar y no puede salir en el servidor).
   useEffect(() => {
     moveOldTournament()
-    const saved = load<TableState>(TABLE_KEYS[mode])
+    moveOldParFull()
+    let saved = load<TableState>(TABLE_KEYS[mode])
+    if (saved?.hand && mode === "cajita" && gameForHand(saved, saved.hand.number) === "parFull") {
+      const s = load<PFState>(PF_KEY)
+      // Sin lo suyo la mano no se puede seguir: la mesa se arma de nuevo.
+      if (s?.table?.hand?.number === saved.hand.number) setPfHand(s)
+      else saved = null
+    }
     // Una mesa que rotaba con Manhattan Short sigue sin él (si era el único juego, se termina así).
     if (saved && saved.config.variants.some(isOffered)) saved.config.variants = saved.config.variants.filter(isOffered)
     if (saved?.hand) setTable(saved)
@@ -1368,6 +1431,9 @@ export function BotTable({
     if (loaded) save(TABLE_KEYS[mode], ended ? null : table)
   }, [table, ended, loaded, mode])
   useEffect(() => {
+    if (loaded && mode === "cajita") save(PF_KEY, ended ? null : pfHand)
+  }, [pfHand, ended, loaded, mode])
+  useEffect(() => {
     if (loaded) save(READS_KEYS[mode], ended ? null : reads)
   }, [reads, ended, loaded, mode])
   useEffect(() => {
@@ -1379,14 +1445,16 @@ export function BotTable({
   // Al terminar cada mano, sumar lo que hiciste (addHandToReads no cuenta dos veces la misma).
   const finished = table?.hand?.result ? table.hand : null
   useEffect(() => {
-    if (finished && table) setReads((prev) => addHandToReads(prev, finished, HERO, table.config.structure))
-  }, [finished, table])
+    // Par o Full no: las rondas son otras y nadie apuesta sin tener con qué abrir.
+    if (finished && table && !pfHand) setReads((prev) => addHandToReads(prev, finished, HERO, table.config.structure))
+  }, [finished, table, pfHand])
   // Contar cada mano terminada (Configuración → Uso).
   useEffect(() => {
     if (!finished || !table || countedHand.current === finished.number) return
     countedHand.current = finished.number
-    track("poker", "bot_hand", table.config.structure)
-    if (!onHand) return
+    track("poker", "bot_hand", pfHand ? "par-full" : table.config.structure)
+    // Par o Full no tiene con qué compararse en "Qué jugador sos".
+    if (!onHand || pfHand) return
     const inHand = finished.players.some((p) => p.seat === HERO)
     const { structure, blinds } = table.config
     const place: HandPlace = {
@@ -1397,7 +1465,7 @@ export function BotTable({
     // Simula para juzgar tus decisiones: después de mostrar el resultado, sin
     // trabar la pantalla. No se cancela si pasás rápido a la mano siguiente.
     setTimeout(() => onHand(place, handStats(finished, HERO, structure, blinds.big, Math.random, BOT_TRIALS[finished.variant.game], bluffMixAt(table))), 400)
-  }, [finished, table, tour, onHand])
+  }, [finished, table, tour, onHand, pfHand])
 
   // Torneo: al terminar cada mano, los que se quedaron sin fichas quedan afuera con su puesto.
   useEffect(() => {
@@ -1443,6 +1511,7 @@ export function BotTable({
       structure: "luz",
       luz: s.luz,
       variants: variantsOf(s, mode),
+      ...(parFullOf(s, mode) && { parFull: parFullOf(s, mode) }),
     }
     const botLevel = s.botLevel === "auto" ? difficulty : s.botLevel
     track("poker", "bot_table", s.nano && nanoUnlocked ? "nano" : botLevel)
@@ -1486,7 +1555,15 @@ export function BotTable({
       return
     }
     setTour(null)
-    setTable(startHand(createTable(config, players)))
+    dealCajita(createTable(config, players))
+  }
+
+  /** La mano siguiente de la mesa de La Cajita, con el juego que toca. */
+  const dealCajita = (t: TableState, sitOut: number[] = []) => {
+    const game = gameForHand(t, t.handsPlayed + 1)
+    if (game === "parFull") return setPf(startParFull(t, Math.random, sitOut))
+    setPfHand(null)
+    setTable(startHand(t, Math.random, undefined, sitOut, game))
   }
 
   // Los bots juegan solos, con una pausa para poder seguirlos.
@@ -1494,24 +1571,25 @@ export function BotTable({
   const toAct = table?.hand?.toAct ?? null
   const busy = useRef(false)
   useEffect(() => {
-    if (!table || toAct === null || toAct === HERO || confirmEnd) return
+    if (!table || pfHand || toAct === null || toAct === HERO || confirmEnd) return
     const id = setTimeout(() => {
       if (busy.current) return
       busy.current = true
       try {
         const h = table.hand!
         const r = botAct(table, Math.random, { reads: { [HERO]: reads } })
-        setThoughts((prev) => [...prev, { seat: toAct, street: h.street, decision: r.decision }])
+        setThoughts((prev) => [...prev, { seat: toAct, stage: STREET_NAMES[h.street], reason: r.decision.reason }])
         setTable(r.table)
       } finally {
         busy.current = false
       }
     }, BOT_DELAY_MS)
     return () => clearTimeout(id)
-  }, [table, toAct, reads, confirmEnd])
+  }, [table, pfHand, toAct, reads, confirmEnd])
+  useParFullHand(pf, setPf, (t) => setThoughts((prev) => [...prev, t]), confirmEnd)
 
-  const onAct = useCallback((a: Action) => setTable((t) => (t ? act(t, a) : t)), [])
-  useTableSounds(table?.hand, HERO)
+  const onAct = (a: Action) => (pf ? setPf(actParFull(pf, a)) : setTable((t) => (t ? act(t, a) : t)))
+  useTableSounds(table?.hand, HERO, !!pfHand)
 
   /** `sitOut`: con luz, no entrás a la mano (no ponés la luz y mirás). Los bots entran siempre. */
   const nextHand = (sitOut = false) => {
@@ -1544,14 +1622,19 @@ export function BotTable({
     setShowThoughts(false)
     setReview(null)
     setShowReview(false)
-    setTable(startHand(t, Math.random, undefined, sitOut ? [HERO] : []))
+    if (tour) setTable(startHand(t))
+    else dealCajita(t, sitOut ? [HERO] : [])
   }
 
-  const seats = useMemo(() => (table?.hand ? seatsFor(table, heroName) : []), [table, heroName])
+  const pfWinning = useMemo(() => (pf?.table.hand?.result ? winningParFull(pf) : null), [pf])
+  const seats = useMemo(() => {
+    if (!table?.hand) return []
+    return pf ? parFullSeats(pf, seatsFor(table, heroName, HERO, pfWinning)) : seatsFor(table, heroName)
+  }, [table, heroName, pf, pfWinning])
   // Momentos en que te apostaron (sin chances: es rápido). Sin ninguno no hay repaso.
   const spotCount = useMemo(
-    () => (table?.hand?.result ? reviewSpots(table.hand, HERO, table.config.structure, table.config.blinds.big).length : 0),
-    [table],
+    () => (table?.hand?.result && !pfHand ? reviewSpots(table.hand, HERO, table.config.structure, table.config.blinds.big).length : 0),
+    [table, pfHand],
   )
   const openReview = () => {
     if (!table?.hand) return
@@ -1579,6 +1662,7 @@ export function BotTable({
     ) : null
   const newTable = () => {
     setTable(null)
+    setPfHand(null)
     setTour(null)
     setField(null)
     setEnded(false)
@@ -1603,7 +1687,11 @@ export function BotTable({
   const othersPlaying = !!field && !!r && field.settled !== h.number
   const heroPlayer = h.players.find((p) => p.seat === HERO)
   const winners = r ? Object.keys(r.won).map(Number) : []
-  const winning = winningCards(h)
+  const winning = pf ? null : winningCards(h)
+  /** A quién se espera (en Par o Full también puede ser al que cambia cartas). */
+  const waitingFor = pf ? parFullTurn(pf) : toAct
+  const seatName = (seat: number) => (seat === HERO ? heroName : table.seats[seat].name)
+  const smallCards = !!pf || GAMES[h.variant.game].holeCount >= 4
   // Con luz podés no entrar a la mano siguiente, si quedan al menos dos bots con fichas.
   const canSitOut =
     table.config.structure === "luz" && table.seats.filter((s, i) => i !== HERO && s.stack + s.pending > 0).length >= 2
@@ -1612,7 +1700,7 @@ export function BotTable({
     <div className={cn("space-y-3", deckClass(h.variant.deck))}>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          Mano {h.number} · {variantLabel(h.variant)} ·{" "}
+          Mano {h.number} · {pf ? "Par o Full" : variantLabel(h.variant)} ·{" "}
           {table.config.structure === "luz"
             ? `Luz ${m(table.config.luz)}`
             : `Ciegas ${m(table.config.blinds.small)}/${m(table.config.blinds.big)}${table.config.ante ? ` · ante ${m(table.config.ante)}` : ""}`}
@@ -1640,14 +1728,16 @@ export function BotTable({
         </div>
       )}
 
+      {pf && <ParFullPhase s={pf} name={seatName} />}
       {field?.news && !r && <p className="px-1 text-center text-xs font-semibold text-primary">{field.news}</p>}
 
       <RingTable
         seats={seats}
         // Con manos de 4–5 cartas y la mesa en el medio no entra todo en tamaño grande.
-        heroCardSize={GAMES[h.variant.game].holeCount >= 4 ? "sm" : "md"}
+        heroCardSize={smallCards ? "sm" : "md"}
         center={
           <>
+            {pf && <ParFullBoard s={pf} winning={pfWinning} />}
             {h.board.length > 0 && (
               <CardRow
                 cards={h.board}
@@ -1663,7 +1753,7 @@ export function BotTable({
 
       {r ? (
         <div className="space-y-2 rounded-2xl border bg-card p-3 text-sm">
-          <PotsResult t={table} name={(seat) => (seat === HERO ? heroName : table.seats[seat].name)} />
+          <PotsResult t={table} name={seatName} />
           {r.showdown && heroPlayer && !heroPlayer.folded && !winners.includes(HERO) && r.handNames[HERO] && (
             <div className="text-xs text-muted-foreground">Vos: {r.handNames[HERO]}</div>
           )}
@@ -1703,11 +1793,16 @@ export function BotTable({
           {heroBroke && !tour && <p className="text-xs text-muted-foreground">Te quedaste sin fichas: pedí otra cajita o terminá.</p>}
           {table.seats[HERO].pending > 0 && <p className="text-xs text-muted-foreground">Tu cajita entra en la mano siguiente.</p>}
         </div>
+      ) : pf && (pf.waiting || pf.toChange === HERO) ? (
+        <ParFullPanel s={pf} onChange={setPf} />
       ) : heroTurn ? (
-        <ActionBar key={h.log.length} t={table} onAct={onAct} />
+        <div className="space-y-2">
+          {pf && <OpeningNote s={pf} />}
+          <ActionBar key={pf ? pf.log.length : h.log.length} t={table} onAct={onAct} />
+        </div>
       ) : (
         <div className="flex h-[52px] items-center justify-center rounded-2xl border border-dashed text-sm text-muted-foreground">
-          {!heroPlayer ? "No entraste a esta mano: miran los bots…" : heroPlayer.folded ? "Te fuiste: miran los bots…" : `Piensa ${table.seats[toAct ?? 0]?.name ?? ""}…`}
+          {!heroPlayer ? "No entraste a esta mano: miran los bots…" : heroPlayer.folded ? "Te fuiste: miran los bots…" : `${pf && pf.toChange !== null ? "Cambia" : "Piensa"} ${table.seats[waitingFor ?? 0]?.name ?? ""}…`}
         </div>
       )}
 
@@ -1729,9 +1824,9 @@ export function BotTable({
             <ol className="space-y-1.5 rounded-2xl border p-3 text-xs">
               {thoughts.map((th, k) => (
                 <li key={k} className="flex gap-2">
-                  <span className="w-16 shrink-0 text-muted-foreground">{STREET_NAMES[th.street]}</span>
+                  <span className={cn("shrink-0 text-muted-foreground", pf ? "w-20" : "w-16")}>{th.stage}</span>
                   <span>
-                    <b>{table.seats[th.seat].name}</b> · {th.decision.reason}
+                    <b>{table.seats[th.seat].name}</b> · {th.reason}
                   </span>
                 </li>
               ))}
@@ -1741,7 +1836,7 @@ export function BotTable({
       )}
 
       {tour && <PositionsHelp h={h} />}
-      <WhoIsWho t={table} />
+      {pf ? <ParFullHelp /> : <WhoIsWho t={table} />}
 
       <div className="flex items-center justify-between gap-2 pt-1">
         {!r && canAsk ? (

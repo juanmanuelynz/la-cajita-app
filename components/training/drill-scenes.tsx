@@ -165,20 +165,6 @@ export function FieldScene() {
   )
 }
 
-/** Par o Full: la carta de la mesa arriba y las tres tapadas abajo. */
-export function ParFullScene() {
-  return (
-    <div aria-hidden className="flex flex-col items-center gap-0.5">
-      <Fan cards="9h" tilt={0} />
-      <div className="flex gap-0.5">
-        <CardBack size="mini" />
-        <CardBack size="mini" />
-        <CardBack size="mini" />
-      </div>
-    </div>
-  )
-}
-
 /** La Mesa de práctica: el óvalo con jugadores alrededor y el pozo al medio. */
 export function TableScene() {
   const seats = [

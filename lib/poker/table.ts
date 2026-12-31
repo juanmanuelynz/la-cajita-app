@@ -70,6 +70,11 @@ export interface TableConfig {
   chip: number
   /** Quemar una carta antes del flop, del turn y del river. */
   burn: boolean
+  /**
+   * Par o Full (par-full.ts), que no es un `Variant`: sumado a la rotación o
+   * como único juego. El que lo tiene en cuenta es `gameForHand`.
+   */
+  parFull?: "suma" | "solo"
 }
 
 export const DEFAULT_CONFIG: TableConfig = {

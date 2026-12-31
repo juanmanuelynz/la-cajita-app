@@ -426,10 +426,14 @@ vista y el resto en "Más opciones":
 
 ## Par o Full (31/12/2026)
 
-Juego de la casa, con mesa propia en Entrenar → La Cajita. No encontramos las
+Juego de la casa. Se juega dentro de la Mesa de La Cajita, a pedido del grupo
+(31/12/2026; ese mismo día había salido con mesa aparte): entra en la rotación con
+los demás juegos (una vuelta de la mesa, tercero; `gameForHand`) o se elige "Solo
+Par o Full" en Más opciones. Fichas, luz, cajitas y bots son los de la mesa. Con
+Par o Full entran hasta 6. Una mesa ya abierta sigue con los juegos que tenía. No encontramos las
 reglas publicadas: son las que dio el grupo el 30/12/2026. Motor en
 `lib/poker/par-full.ts` (usa las apuestas y los pozos de `table.ts`), bots en
-`lib/poker/par-full-bot.ts`, pantalla en `components/training/par-full-table.tsx`,
+`lib/poker/par-full-bot.ts`, lo propio de la pantalla en `components/training/par-full-hand.tsx`,
 reglas para leer en `components/training/par-full-rules.tsx` (la mesa y la lección
 18), tests en `tests/par-full.test.ts`.
 
@@ -455,7 +459,8 @@ reglas para leer en `components/training/par-full-rules.tsx` (la mesa y la lecci
 - Hasta 6 jugadores (5 cartas y 2 de cambio cada uno, más 4 de la mesa).
 - El que tiene apertura puede pasar y subir después.
 - No cuenta para la meta del día ni para "Qué jugador sos" (no hay referencia medida).
-- Los bots son dos, Fácil y Media.
+- Los bots de Difícil y Nano juegan estas manos como Media, y la personalidad de cada
+  uno no cuenta acá (Nano tampoco aprende de estas manos).
 
 ### Los bots, medidos
 
@@ -465,7 +470,7 @@ reparto jugado dos veces con los asientos al revés. En luces cada 100 manos.
 - Media contra Fácil: +32 ± 24 (2.400 repartos: +31, +11 y +54). Gana, pero por poco.
 - Difícil contra Media: −14 ± 41, +19 ± 42 y −17 ± 38 (330 repartos cada una). Probamos
   también que contara que los rivales cambian cartas, que creyera menos en las apuestas y
-  que apostara más fino: siempre empate. Por eso no se ofrece Difícil (ni Nano).
+  que apostara más fino: siempre empate. Por eso en estas manos Difícil y Nano usan el perfil de Media.
 - Se reparte de nuevo 1,5 veces por mano en promedio; con dos jugadores all-in puede
   hacer falta diez veces o más, así que ahí se reparte solo.
 

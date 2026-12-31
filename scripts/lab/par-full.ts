@@ -32,8 +32,8 @@ for (let i = 0; i < hands; i++) {
     while (!s.table.hand!.result) {
       const t0 = performance.now()
       if (s.waiting) s = redeal(s, seededRng(seed + s.deals))
-      else if (s.toChange !== null) s = changeCards(s, parFullChange(s, rng, T))
-      else s = actParFull(s, parFullDecide(s, rng, T).action)
+      else if (s.toChange !== null) s = changeCards(s, parFullChange(s, rng, T, true))
+      else s = actParFull(s, parFullDecide(s, rng, T, true).action)
       slow = Math.max(slow, performance.now() - t0)
     }
     again += s.deals - 1

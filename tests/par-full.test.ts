@@ -6,6 +6,7 @@ import {
   canOpen,
   changeCards,
   createParFull,
+  gameForHand,
   flopShown,
   handOf,
   opensFull,
@@ -16,7 +17,8 @@ import {
   type PFState,
 } from "../lib/poker/par-full"
 import { bestChange, parFullChange, parFullDecide } from "../lib/poker/par-full-bot"
-import { legalActions, potTotal } from "../lib/poker/table"
+import { modeVariants } from "../lib/poker/modes"
+import { act, createTable, DEFAULT_CONFIG, legalActions, potTotal, requestCajita, startHand, variantForHand } from "../lib/poker/table"
 
 const c = parseCards
 const up = (s: string) => c(s)[0]
@@ -212,6 +214,55 @@ describe("Par o Full: la mano", () => {
         expect(total(s)).toBe(chips)
       }
     }
+  })
+})
+
+describe("Par o Full en la mesa de La Cajita", () => {
+  const variants = modeVariants("cajita")
+  const mixed = createTable({ ...DEFAULT_CONFIG, variants, parFull: "suma" }, players(3))
+  const label = (n: number, t = mixed) => {
+    const g = gameForHand(t, n)
+    return g === "parFull" ? g : `${g.game}:${g.deck}`
+  }
+  it("entra en la rotación una vuelta entera, como los demás juegos", () => {
+    const rounds = Array.from({ length: 6 }, (_, k) => [1, 2, 3].map((j) => label(k * 3 + j)))
+    for (const r of rounds) expect(new Set(r).size).toBe(1)
+    expect(rounds.map((r) => r[0]).sort()).toEqual([...variants.map((v) => `${v.game}:${v.deck}`), "parFull"].sort())
+    expect(label(19)).toBe(label(1))
+  })
+  it("sin Par o Full rota como antes, y solo es siempre Par o Full", () => {
+    const plain = createTable({ ...DEFAULT_CONFIG, variants }, players(3))
+    const solo = createTable({ ...DEFAULT_CONFIG, parFull: "solo" }, players(3))
+    for (let n = 1; n <= 30; n++) {
+      expect(gameForHand(plain, n)).toEqual(variantForHand(plain, n))
+      expect(gameForHand(solo, n)).toBe("parFull")
+    }
+  })
+  it("las fichas siguen de un juego al otro y Difícil y Nano también terminan la mano", () => {
+    const rng = seededRng(8)
+    let t = createTable(mixed.config, [0, 1, 2].map((i) => ({ id: botSeatId(i === 2 ? "nano" : "dificil", i), name: `${i}` })))
+    let parFull = 0
+    for (let n = 1; n <= 18; n++) {
+      const game = gameForHand(t, n)
+      if (game === "parFull") {
+        parFull++
+        let s = startParFull(t, rng)
+        // Las cartas son siempre de Hold'em Long, aunque la rotación vaya por otro juego.
+        expect(s.table.hand!.variant).toEqual({ game: "holdem", deck: "long" })
+        while (!s.table.hand!.result)
+          s = s.waiting ? redeal(s, rng) : s.toChange !== null ? changeCards(s, parFullChange(s, rng, 5)) : actParFull(s, parFullDecide(s, rng, 5).action)
+        t = s.table
+      } else {
+        t = startHand(t, rng, undefined, [], game)
+        while (!t.hand!.result) t = act(t, legalActions(t)!.canCheck ? { type: "check" } : { type: "call" })
+      }
+      expect(t.handsPlayed).toBe(n)
+      expect(t.seats.reduce((a, x) => a + x.stack, 0)).toBe(t.seats.reduce((a, x) => a + x.cajitas * 2000, 0))
+      t.seats.forEach((x, i) => {
+        if (x.stack === 0) t = requestCajita(t, i)
+      })
+    }
+    expect(parFull).toBe(3)
   })
 })
 

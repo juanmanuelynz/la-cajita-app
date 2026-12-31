@@ -26,6 +26,7 @@
 import { makeDeck, rankOf, shuffle, suitOf, type Card, type Rng } from "./cards"
 import { Cat, categoryOf, combos, eval5, handName } from "./evaluator"
 import { act, createTable, DEFAULT_CONFIG, firstToAct, minBet, settle, startHand, type Action, type ActionLog, type TableState } from "./table"
+import type { Variant } from "./variants"
 
 export type PFPhase = "dos" | "tres" | "cuatro" | "par" | "full" | "cambio" | "final"
 export const PHASE_NAMES: Record<PFPhase, string> = {
@@ -151,9 +152,23 @@ export function createParFull(config: { cajita: number; luz: number }, players: 
   return createTable({ ...DEFAULT_CONFIG, structure: "luz", ...config }, players)
 }
 
+/** En qué lugar de la rotación va: pronto, porque cada juego dura una vuelta entera de la mesa. */
+const ROTATION_SLOT = 2
+/** Las cartas son las de Hold'em Long; los juegos que se mezclan con Par o Full siempre lo incluyen. */
+const CARDS: Variant = { game: "holdem", deck: "long" }
+
+/** El juego de la mano `n` (1, 2, …) en una mesa que puede tener Par o Full: cambia en cada vuelta de la mesa. */
+export function gameForHand(t: TableState, n: number): Variant | "parFull" {
+  const { variants, parFull } = t.config
+  if (parFull === "solo") return "parFull"
+  const games: (Variant | "parFull")[] = [...variants]
+  if (parFull) games.splice(ROTATION_SLOT, 0, "parFull")
+  return games[Math.floor((n - 1) / t.seats.length) % games.length]
+}
+
 /** Empieza una mano: luz, 2 cartas para cada uno, la de la mesa y las tres tapadas. `deck` fijo es para tests. */
 export function startParFull(t: TableState, rng: Rng = Math.random, sitOut: readonly number[] = [], deck?: Card[]): PFState {
-  const table = startHand(t, rng, undefined, sitOut, undefined, () => {})
+  const table = startHand(t, rng, undefined, sitOut, CARDS, () => {})
   const s: PFState = {
     table,
     phase: "dos",

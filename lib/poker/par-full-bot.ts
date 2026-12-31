@@ -3,7 +3,7 @@
 // simulada para este juego. Cuenta nuestra, sin fuente: no hay nada publicado.
 // Hay dos niveles, Fácil y Media: Media le gana a Fácil (medido en
 // scripts/lab/par-full.ts), y el perfil Difícil no le ganó a Media de ninguna de
-// las formas que probamos, así que no se ofrece (números en
+// las formas que probamos, así que en este juego juega como Media (números en
 // docs/plan-jugar-contra-bots.md).
 //
 // Media lee lo que dicen las reglas: el que apostó en una apertura la tiene
@@ -115,7 +115,15 @@ export function bestChange(s: PFState, seat: number, reads: number, rng: Rng = M
   return { cards: CHANGES[best].map((j) => hole[j]), equity: sums[best] / trials }
 }
 
-const profileOf = (s: PFState, seat: number): BotProfile => BOT_PROFILES[botLevelOf(s.table.seats[seat].id)]
+/**
+ * Con qué perfil juega el bot. En la mesa de La Cajita puede haber de Difícil o
+ * Nano: acá juegan como Media, que es lo más fuerte que medimos. `raw` (el
+ * laboratorio) usa el perfil de su nivel tal cual. La personalidad no cuenta.
+ */
+function profileOf(s: PFState, seat: number, raw = false): BotProfile {
+  const level = botLevelOf(s.table.seats[seat].id)
+  return BOT_PROFILES[raw || level === "facil" ? level : "media"]
+}
 
 /** Chance de ganar para jugarse más de un tercio de las fichas antes de la última vuelta. */
 const CLEAR_EDGE = 0.65
@@ -126,11 +134,11 @@ export interface PFDecision {
 }
 
 /** Lo que hace el bot al que le toca hablar. */
-export function parFullDecide(s: PFState, rng: Rng = Math.random, trials = TRIALS): PFDecision {
+export function parFullDecide(s: PFState, rng: Rng = Math.random, trials = TRIALS, raw = false): PFDecision {
   const legal = legalActions(s.table)
   if (!legal) throw new Error("No le toca hablar a nadie")
   const h = s.table.hand!
-  const p = profileOf(s, legal.seat)
+  const p = profileOf(s, legal.seat, raw)
   const opponents = h.players.filter((x) => !x.folded && x.seat !== legal.seat).length
   const equity = parFullEquity(s, legal.seat, p.reads, rng, trials)
   const d = decide(
@@ -163,4 +171,4 @@ export function parFullDecide(s: PFState, rng: Rng = Math.random, trials = TRIAL
 }
 
 /** Las cartas que cambia el bot. El Fácil no lee a nadie, pero cambia bien. */
-export const parFullChange = (s: PFState, rng: Rng = Math.random, trials = TRIALS) => bestChange(s, s.toChange!, profileOf(s, s.toChange!).reads, rng, trials).cards
+export const parFullChange = (s: PFState, rng: Rng = Math.random, trials = TRIALS, raw = false) => bestChange(s, s.toChange!, profileOf(s, s.toChange!, raw).reads, rng, trials).cards

@@ -443,7 +443,7 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
         <>
           <ParFullRules />
           <Tip>
-            Lo jugás contra bots en Entrenar → Ejercicios → <b>Par o Full</b>.
+            Lo jugás contra bots en la <b>Mesa de La Cajita</b>: entra en la rotación, o elegí &quot;Solo Par o Full&quot; en Más opciones.
           </Tip>
         </>
       ),
