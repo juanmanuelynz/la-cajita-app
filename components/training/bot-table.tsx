@@ -7,7 +7,7 @@
 // jugaste (`onHand`), para "Qué jugador sos" (lib/poker/player-type.ts).
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { Bot, ChevronDown, Crown, Minus, Plus } from "lucide-react"
+import { Bot, Check, ChevronDown, Crown, Minus, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -65,11 +65,11 @@ import {
 } from "@/lib/poker/table"
 import { GAMES, isOffered, type Variant } from "@/lib/poker/variants"
 import { MIXED, MODES, modeVariants, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
+import { gamesConfig, savedGames, TABLE_GAMES, tableGameName, type TableGame } from "@/lib/poker/table-games"
 import { gameForHand, PF_MAX_SEATS, shownOpenings, startParFull, winningParFull, actParFull, type PFState } from "@/lib/poker/par-full"
 import { OpeningNote, ParFullBoard, ParFullHelp, ParFullOpenings, ParFullPanel, ParFullPhase, parFullSeats, parFullTurn, useParFullHand } from "./par-full-hand"
 import { NanoIntro } from "./nano-intro"
 import { CardRow, deckClass } from "./playing-card"
-import { VariantFilterPicker } from "./game-picker"
 import { PotPill, RingTable, type RingSeat } from "./table-view"
 import { pesos } from "./drill-shell"
 import {
@@ -120,10 +120,10 @@ const BOT_DELAY_MS = 900
 
 /** Lo que se elige al armar. La Cajita usa cajita y luz; Torneo, lo que empieza con `t` y `f`. */
 interface Setup {
-  /** Juego y mazo: mezclados (van rotando) en La Cajita; en Torneo, siempre uno. */
+  /** Torneo: juego y mazo, siempre uno. */
   filter: VariantFilter
-  /** La Cajita: solo Par o Full (con todos los juegos ya entra en la rotación). */
-  onlyParFull: boolean
+  /** La Cajita: los juegos marcados (varios van cambiando en cada mano). */
+  games: TableGame[]
   bots: number
   cajita: number
   luz: number
@@ -186,7 +186,7 @@ function fixField(f: FieldSetup, patch: Partial<FieldSetup>): FieldSetup {
 }
 
 const variantsOf = (s: Setup, mode: PokerMode): Variant[] =>
-  modeVariants(mode, mode === "cajita" && s.onlyParFull ? { game: "holdem", deck: "long" } : s.filter)
+  mode === "cajita" ? gamesConfig(s.games).variants : modeVariants(mode, s.filter)
 
 /** Cuánto queda a la vista el cartel del juego nuevo. */
 const ANNOUNCE_MS = 1800
@@ -196,12 +196,8 @@ const gameRule = (g: HandGame) => (g === "parFull" ? "Hasta 5 cartas · se abre 
 /** Si la mesa cambia de juego en cada mano. */
 const rotates = (c: TableConfig) => c.parFull !== "solo" && c.variants.length + (c.parFull ? 1 : 0) > 1
 
-/** Par o Full en La Cajita: con todos los juegos (va solo con mazo Long) o elegido como único. */
-function parFullOf(s: Setup, mode: PokerMode): TableConfig["parFull"] {
-  if (mode !== "cajita") return undefined
-  if (s.onlyParFull) return "solo"
-  return s.filter.game === "mix" && s.filter.deck !== "short" ? "suma" : undefined
-}
+/** Par o Full en La Cajita: sumado a otros juegos o solo. */
+const parFullOf = (s: Setup, mode: PokerMode): TableConfig["parFull"] => (mode === "cajita" ? gamesConfig(s.games).parFull : undefined)
 
 /** Bots que entran en la mesa con ese armado (el juego más justo manda). */
 const maxBots = (s: Setup, mode: PokerMode) =>
@@ -213,7 +209,7 @@ const fieldCap = (s: Setup) => Math.min(s.f.seats, maxBots(s, "torneo") + 1)
 function defaultSetup(mode: PokerMode): Setup {
   const s: Setup = {
     filter: mode === "torneo" ? { game: "holdem", deck: "long" } : MIXED,
-    onlyParFull: false,
+    games: [...TABLE_GAMES],
     bots: 4,
     cajita: 2000,
     luz: 100,
@@ -247,6 +243,7 @@ function loadSetup(mode: PokerMode): Setup {
     ...base,
     ...s,
     filter: mode === "torneo" && (filter.game === "mix" || filter.deck === "mix") ? base.filter : filter,
+    games: savedGames(s),
     f: { ...base.f, ...s.f },
   }
   merged.bots = Math.max(1, Math.min(merged.bots, maxBots(merged, mode)))
@@ -562,6 +559,46 @@ function Pills({ options }: { options: { label: string; on: boolean; onPick: () 
   )
 }
 
+/** Casillas con los juegos de la mesa: varias van cambiando; una sola es siempre esa. */
+function GamesPicker({ value, onChange }: { value: TableGame[]; onChange: (games: TableGame[]) => void }) {
+  const all = value.length === TABLE_GAMES.length
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-1.5">
+        {TABLE_GAMES.map((g) => {
+          const on = value.includes(g)
+          return (
+            <button
+              key={g}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              onClick={() => onChange(TABLE_GAMES.filter((x) => (x === g ? !on : value.includes(x))))}
+              className={cn(
+                "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors",
+                on ? "border-primary bg-primary/10 font-semibold" : "text-muted-foreground",
+              )}
+            >
+              <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-md border-2", on ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50")}>
+                {on && <Check className="size-3.5" strokeWidth={3.5} />}
+              </span>
+              <span className="min-w-0 truncate">{tableGameName(g)}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex items-center justify-between gap-3 px-1 text-xs">
+        <span className={value.length === 0 ? "font-semibold text-destructive" : "text-muted-foreground"} role="status">
+          {value.length === 0 ? "Marcá al menos un juego." : value.length === 1 ? `Se juega siempre ${tableGameName(value[0])}.` : "Van cambiando en cada mano."}
+        </span>
+        <button type="button" className="shrink-0 py-1 font-semibold text-primary" onClick={() => onChange(all ? [] : [...TABLE_GAMES])}>
+          {all ? "Desmarcar todos" : "Marcar todos"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /** Armar la mesa: dos o tres decisiones y a jugar; el resto, en "Más opciones". */
 function SetupScreen({
   mode,
@@ -614,6 +651,8 @@ function SetupScreen({
   const levelNow = field ? s.f.level : s.tLevel
   const tLevel = tStruct.levels[levelNow]
   const variants = variantsOf(s, mode)
+  const onlyParFull = parFullOf(s, mode) === "solo"
+  const noGames = !tour && s.games.length === 0
   const own = field ? s.f.own : s.tChips[HERO]
   /** Cuántos arrancan (de eso depende cuántos cobran). */
   const left = field ? s.f.left : s.bots + 1
@@ -635,7 +674,7 @@ function SetupScreen({
         <h2 className="text-xl font-black leading-tight">{!tour ? "Mesa de La Cajita" : field ? `Últimos ${s.f.left}` : "Mesa final"}</h2>
         <p className="text-sm text-muted-foreground">
           {!tour
-            ? `Con luz. ${s.onlyParFull ? "Siempre Par o Full." : variants.length > 1 ? "El juego cambia en cada mano." : `Siempre ${variantLabel(variants[0])}.`} Si te quedás sin fichas, pedís otra cajita.`
+            ? `Con luz. ${s.games.length > 1 ? "El juego cambia en cada mano." : s.games.length === 1 ? `Siempre ${tableGameName(s.games[0])}.` : ""} Si te quedás sin fichas, pedís otra cajita.`
             : field
               ? "Entrás con el torneo avanzado. Las otras mesas juegan a la par: van cayendo jugadores hasta la mesa final."
               : "Las ciegas suben y no hay recompra: el que se queda sin fichas queda afuera."}
@@ -743,12 +782,12 @@ function SetupScreen({
           {fieldError}
         </p>
       )}
-      <Button className="h-12 w-full text-base font-bold" disabled={!!fieldError} onClick={() => onStart(s)}>
+      <Button className="h-12 w-full text-base font-bold" disabled={!!fieldError || noGames} onClick={() => onStart(s)}>
         {tour ? "Arrancar el torneo" : "Sentarse a jugar"}
       </Button>
       <p className="text-center text-xs text-muted-foreground">
         Es de práctica: no se anota como partida.{" "}
-        {s.onlyParFull && !tour
+        {onlyParFull
           ? "Par o Full no cuenta para la meta del día ni para ver qué jugador sos."
           : `${tour ? "Tus errores cuentan" : "Cuenta"} para ver qué jugador sos${parFullOf(s, mode) ? ", menos las manos de Par o Full" : ""}.`}
       </p>
@@ -763,17 +802,10 @@ function SetupScreen({
           {!tour && (
             <>
               <Field title="Juegos">
-                <Pills
-                  options={[
-                    { label: "Elegir juegos", on: !s.onlyParFull, onPick: () => set({ onlyParFull: false }) },
-                    { label: "Solo Par o Full", on: s.onlyParFull, onPick: () => set({ onlyParFull: true }) },
-                  ]}
-                />
-                {!s.onlyParFull && <VariantFilterPicker games={MODES.cajita.games} value={s.filter} onChange={(filter) => set({ filter })} />}
+                <GamesPicker value={s.games} onChange={(games) => set({ games })} />
                 {parFullOf(s, mode) && (
                   <p className="px-1 text-xs text-muted-foreground">
-                    {s.onlyParFull ? "Va con mazo Long." : "Par o Full entra en la rotación."} En ese juego los bots de Difícil y Nano juegan como Media, y el
-                    estilo de cada uno no cuenta.
+                    En Par o Full los bots de Difícil{nanoUnlocked && ` y ${NANO_NAME}`} juegan como Media, y el estilo de cada uno no cuenta.
                   </p>
                 )}
                 {parFullOf(s, mode) && <ParFullHelp />}
@@ -915,7 +947,7 @@ function SetupScreen({
             </>
           )}
 
-          {!(s.onlyParFull && !tour) && (
+          {!onlyParFull && (
             <Field title="Cómo son los bots">
               <StylePicker value={s.style} onChange={(style) => set({ style })} suggested={suggested} />
             </Field>
@@ -1683,7 +1715,7 @@ export function BotTable({
   useEffect(() => {
     if (!challengeNano || !loaded || table || challenged.current) return
     challenged.current = true
-    start({ ...setup, nano: true, onlyParFull: false })
+    start({ ...setup, nano: true, games: gamesConfig(setup.games).parFull === "solo" || setup.games.length === 0 ? [...TABLE_GAMES] : setup.games })
     // `start` cambia en cada render; solo importa cuándo terminó de cargar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [challengeNano, loaded, table])

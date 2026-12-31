@@ -187,7 +187,7 @@ export function createParFull(config: { cajita: number; luz: number }, players: 
 
 /** En qué lugar de la rotación va: el tercero. */
 const ROTATION_SLOT = 2
-/** Las cartas son las de Hold'em Long; los juegos que se mezclan con Par o Full siempre lo incluyen. */
+/** Las cartas son las de Hold'em Long, esté o no ese juego en la mesa. */
 const CARDS: Variant = { game: "holdem", deck: "long" }
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)

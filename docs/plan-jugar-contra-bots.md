@@ -444,8 +444,9 @@ Juego de la casa. Se juega dentro de la Mesa de La Cajita, a pedido del grupo
 (31/12/2026; ese mismo día había salido con mesa aparte): entra en la rotación con
 los demás juegos (tercero; `gameForHand`: desde el 31/12/2026 el juego cambia en
 cada mano, a pedido, con un cartel al repartir y "Sigue: …" al terminar; la mesa
-online sigue con una vuelta por juego) o se elige "Solo
-Par o Full" en Más opciones. Fichas, luz, cajitas y bots son los de la mesa. Con
+online sigue con una vuelta por juego). Los juegos se marcan con casillas, Par o Full
+como uno más (31/12/2026, a pedido; antes era "Solo Par o Full" aparte): con varios van
+cambiando y con uno es siempre ese (`lib/poker/table-games.ts`). Fichas, luz, cajitas y bots son los de la mesa. Con
 Par o Full entran hasta 6. Una mesa ya abierta sigue con los juegos que tenía. No encontramos las
 reglas publicadas: son las que dio el grupo el 30/12/2026. Motor en
 `lib/poker/par-full.ts` (usa las apuestas y los pozos de `table.ts`), bots en

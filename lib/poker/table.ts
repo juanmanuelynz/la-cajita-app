@@ -310,7 +310,8 @@ export function startHand(
   if (live.length < 2) throw new Error("Hacen falta al menos 2 jugadores con fichas")
 
   const n = out.handsPlayed + 1
-  if (chosen && !out.config.variants.some((v) => v.game === chosen.game && v.deck === chosen.deck)) {
+  // Par o Full reparte de un mazo de Hold'em Long, aunque ese juego no esté en la mesa.
+  if (chosen && !out.config.parFull && !out.config.variants.some((v) => v.game === chosen.game && v.deck === chosen.deck)) {
     throw new Error("Ese juego no es de esta mesa")
   }
   const variant = chosen ?? variantForHand(out, n)
