@@ -185,6 +185,14 @@ function fixField(f: FieldSetup, patch: Partial<FieldSetup>): FieldSetup {
 const variantsOf = (s: Setup, mode: PokerMode): Variant[] =>
   modeVariants(mode, mode === "cajita" && s.onlyParFull ? { game: "holdem", deck: "long" } : s.filter)
 
+/** Cuánto queda a la vista el cartel del juego nuevo. */
+const ANNOUNCE_MS = 1800
+type HandGame = Variant | "parFull"
+const gameName = (g: HandGame) => (g === "parFull" ? "Par o Full" : variantLabel(g))
+const gameRule = (g: HandGame) => (g === "parFull" ? "Hasta 5 cartas · se abre con par y con full" : GAMES[g.game].short)
+/** Si la mesa cambia de juego en cada mano. */
+const rotates = (c: TableConfig) => c.parFull !== "solo" && c.variants.length + (c.parFull ? 1 : 0) > 1
+
 /** Par o Full en La Cajita: con todos los juegos (va solo con mazo Long) o elegido como único. */
 function parFullOf(s: Setup, mode: PokerMode): TableConfig["parFull"] {
   if (mode !== "cajita") return undefined
@@ -622,7 +630,7 @@ function SetupScreen({
         <h2 className="text-xl font-black leading-tight">{!tour ? "Mesa de La Cajita" : field ? `Últimos ${s.f.left}` : "Mesa final"}</h2>
         <p className="text-sm text-muted-foreground">
           {!tour
-            ? `Con luz. ${s.onlyParFull ? "Siempre Par o Full." : variants.length > 1 ? "El juego cambia en cada vuelta de la mesa." : `Siempre ${variantLabel(variants[0])}.`} Si te quedás sin fichas, pedís otra cajita.`
+            ? `Con luz. ${s.onlyParFull ? "Siempre Par o Full." : variants.length > 1 ? "El juego cambia en cada mano." : `Siempre ${variantLabel(variants[0])}.`} Si te quedás sin fichas, pedís otra cajita.`
             : field
               ? "Entrás con el torneo avanzado. Las otras mesas juegan a la par: van cayendo jugadores hasta la mesa final."
               : "Las ciegas suben y no hay recompra: el que se queda sin fichas queda afuera."}
@@ -1401,17 +1409,20 @@ export function BotTable({
   const [reads, setReads] = useState<PlayerReads>(EMPTY_READS)
   /** Número de la última mano ya contada en Uso (para no contarla dos veces). */
   const countedHand = useRef<number | null>(null)
+  /** Mientras se anuncia el juego de la mano, al repartir. */
+  const [announce, setAnnounce] = useState(false)
 
   // Retomar la mesa guardada (en useEffect: el reparto es al azar y no puede salir en el servidor).
   useEffect(() => {
     moveOldTournament()
     moveOldParFull()
     let saved = load<TableState>(TABLE_KEYS[mode])
-    if (saved?.hand && mode === "cajita" && gameForHand(saved, saved.hand.number) === "parFull") {
+    if (saved?.hand && mode === "cajita") {
+      // Lo guardado aparte dice si la mano es de Par o Full (null en los demás juegos).
       const s = load<PFState>(PF_KEY)
-      // Sin lo suyo la mano no se puede seguir: la mesa se arma de nuevo.
       if (s?.table?.hand?.number === saved.hand.number) setPfHand(s)
-      else saved = null
+      // Sin lo suyo la mano no se puede seguir: la mesa se arma de nuevo.
+      else if (saved.config.parFull === "solo") saved = null
     }
     // Una mesa que rotaba con Manhattan Short sigue sin él (si era el único juego, se termina así).
     if (saved && saved.config.variants.some(isOffered)) saved.config.variants = saved.config.variants.filter(isOffered)
@@ -1561,17 +1572,26 @@ export function BotTable({
   /** La mano siguiente de la mesa de La Cajita, con el juego que toca. */
   const dealCajita = (t: TableState, sitOut: number[] = []) => {
     const game = gameForHand(t, t.handsPlayed + 1)
+    // Si la mesa cambia de juego, se anuncia y los bots esperan.
+    setAnnounce(rotates(t.config))
     if (game === "parFull") return setPf(startParFull(t, Math.random, sitOut))
     setPfHand(null)
     setTable(startHand(t, Math.random, undefined, sitOut, game))
   }
+
+  useEffect(() => {
+    if (!announce) return
+    const id = setTimeout(() => setAnnounce(false), ANNOUNCE_MS)
+    return () => clearTimeout(id)
+  }, [announce])
+  const paused = confirmEnd || announce
 
   // Los bots juegan solos, con una pausa para poder seguirlos.
   // Mientras está abierto "¿Terminar la mesa?" la mesa queda en pausa.
   const toAct = table?.hand?.toAct ?? null
   const busy = useRef(false)
   useEffect(() => {
-    if (!table || pfHand || toAct === null || toAct === HERO || confirmEnd) return
+    if (!table || pfHand || toAct === null || toAct === HERO || paused) return
     const id = setTimeout(() => {
       if (busy.current) return
       busy.current = true
@@ -1585,8 +1605,8 @@ export function BotTable({
       }
     }, BOT_DELAY_MS)
     return () => clearTimeout(id)
-  }, [table, pfHand, toAct, reads, confirmEnd])
-  useParFullHand(pf, setPf, (t) => setThoughts((prev) => [...prev, t]), confirmEnd)
+  }, [table, pfHand, toAct, reads, paused])
+  useParFullHand(pf, setPf, (t) => setThoughts((prev) => [...prev, t]), paused)
 
   const onAct = (a: Action) => (pf ? setPf(actParFull(pf, a)) : setTable((t) => (t ? act(t, a) : t)))
   useTableSounds(table?.hand, HERO, !!pfHand)
@@ -1690,6 +1710,8 @@ export function BotTable({
   const winning = pf ? null : winningCards(h)
   /** A quién se espera (en Par o Full también puede ser al que cambia cartas). */
   const waitingFor = pf ? parFullTurn(pf) : toAct
+  const game = pf ? "parFull" as const : h.variant
+  const rotating = !tour && rotates(table.config)
   const seatName = (seat: number) => (seat === HERO ? heroName : table.seats[seat].name)
   const smallCards = !!pf || GAMES[h.variant.game].holeCount >= 4
   // Con luz podés no entrar a la mano siguiente, si quedan al menos dos bots con fichas.
@@ -1700,7 +1722,8 @@ export function BotTable({
     <div className={cn("space-y-3", deckClass(h.variant.deck))}>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          Mano {h.number} · {pf ? "Par o Full" : variantLabel(h.variant)} ·{" "}
+          Mano {h.number} ·{" "}
+          {!rotating && `${gameName(game)} · `}
           {table.config.structure === "luz"
             ? `Luz ${m(table.config.luz)}`
             : `Ciegas ${m(table.config.blinds.small)}/${m(table.config.blinds.big)}${table.config.ante ? ` · ante ${m(table.config.ante)}` : ""}`}
@@ -1728,28 +1751,45 @@ export function BotTable({
         </div>
       )}
 
+      {rotating && (
+        <div key={h.number} className="animate-bubble-pop rounded-xl border border-primary/40 bg-primary/10 px-3 py-1.5 text-center">
+          <div className="text-lg font-black leading-tight">{gameName(game)}</div>
+          <div className="text-xs text-muted-foreground">{gameRule(game)}</div>
+        </div>
+      )}
       {pf && <ParFullPhase s={pf} name={seatName} />}
       {field?.news && !r && <p className="px-1 text-center text-xs font-semibold text-primary">{field.news}</p>}
 
-      <RingTable
-        seats={seats}
-        // Con manos de 4–5 cartas y la mesa en el medio no entra todo en tamaño grande.
-        heroCardSize={smallCards ? "sm" : "md"}
-        center={
-          <>
-            {pf && <ParFullBoard s={pf} winning={pfWinning} />}
-            {h.board.length > 0 && (
-              <CardRow
-                cards={h.board}
-                size={GAMES[h.variant.game].holeCount >= 4 ? "xs" : "sm"}
-                used={winning?.board}
-                className="flex-nowrap justify-center"
-              />
-            )}
-            <PotPill>Pozo {m(r ? r.pots.reduce((s, p) => s + p.amount, 0) : potTotal(h))}</PotPill>
-          </>
-        }
-      />
+      <div className="relative">
+        <RingTable
+          seats={seats}
+          // Con manos de 4–5 cartas y la mesa en el medio no entra todo en tamaño grande.
+          heroCardSize={smallCards ? "sm" : "md"}
+          center={
+            <>
+              {pf && <ParFullBoard s={pf} winning={pfWinning} />}
+              {h.board.length > 0 && (
+                <CardRow
+                  cards={h.board}
+                  size={GAMES[h.variant.game].holeCount >= 4 ? "xs" : "sm"}
+                  used={winning?.board}
+                  className="flex-nowrap justify-center"
+                />
+              )}
+              <PotPill>Pozo {m(r ? r.pots.reduce((s, p) => s + p.amount, 0) : potTotal(h))}</PotPill>
+            </>
+          }
+        />
+        {announce && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center" role="status">
+            <div className="animate-bubble-pop rounded-2xl border-2 border-primary bg-background px-6 py-4 text-center shadow-2xl">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{h.number === 1 ? "Arrancamos con" : "Ahora se juega"}</div>
+              <div className="text-3xl font-black leading-tight text-primary">{gameName(game)}</div>
+              <div className="text-sm">{gameRule(game)}</div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {r ? (
         <div className="space-y-2 rounded-2xl border bg-card p-3 text-sm">
@@ -1767,6 +1807,12 @@ export function BotTable({
               </Button>
             </div>
           ) : (
+          <>
+          {rotating && (
+            <p className="pt-1 text-center text-sm">
+              Sigue: <b className="text-primary">{gameName(gameForHand(table, table.handsPlayed + 1))}</b>
+            </p>
+          )}
           <div className="flex gap-2 pt-1">
             {canAsk && (
               <Button variant="outline" className="flex-1" onClick={() => setTable(requestCajita(table, HERO))}>
@@ -1784,6 +1830,7 @@ export function BotTable({
               </Button>
             )}
           </div>
+          </>
           )}
           {field && !othersPlaying && field.outElsewhere > 0 && (
             <p className="text-center text-xs text-muted-foreground">

@@ -152,18 +152,28 @@ export function createParFull(config: { cajita: number; luz: number }, players: 
   return createTable({ ...DEFAULT_CONFIG, structure: "luz", ...config }, players)
 }
 
-/** En qué lugar de la rotación va: pronto, porque cada juego dura una vuelta entera de la mesa. */
+/** En qué lugar de la rotación va: el tercero. */
 const ROTATION_SLOT = 2
 /** Las cartas son las de Hold'em Long; los juegos que se mezclan con Par o Full siempre lo incluyen. */
 const CARDS: Variant = { game: "holdem", deck: "long" }
 
-/** El juego de la mano `n` (1, 2, …) en una mesa que puede tener Par o Full: cambia en cada vuelta de la mesa. */
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
+
+/**
+ * El juego de la mano `n` (1, 2, …) en la Mesa de La Cajita: cambia en cada
+ * mano (la mesa online, en cambio, juega una vuelta entera con cada uno).
+ * Cuando juegos y repartidor vuelven a coincidir se saltea uno, para que no
+ * te toque siempre el mismo juego en el mismo lugar (6 juegos con 6 jugadores).
+ */
 export function gameForHand(t: TableState, n: number): Variant | "parFull" {
   const { variants, parFull } = t.config
   if (parFull === "solo") return "parFull"
   const games: (Variant | "parFull")[] = [...variants]
   if (parFull) games.splice(ROTATION_SLOT, 0, "parFull")
-  return games[Math.floor((n - 1) / t.seats.length) % games.length]
+  const cycle = (games.length * t.seats.length) / gcd(games.length, t.seats.length)
+  // Con dos juegos saltear uno sería repetir.
+  const skipped = games.length > 2 ? Math.floor((n - 1) / cycle) : 0
+  return games[(n - 1 + skipped) % games.length]
 }
 
 /** Empieza una mano: luz, 2 cartas para cada uno, la de la mesa y las tres tapadas. `deck` fijo es para tests. */

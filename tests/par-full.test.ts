@@ -18,7 +18,7 @@ import {
 } from "../lib/poker/par-full"
 import { bestChange, parFullChange, parFullDecide } from "../lib/poker/par-full-bot"
 import { modeVariants } from "../lib/poker/modes"
-import { act, createTable, DEFAULT_CONFIG, legalActions, potTotal, requestCajita, startHand, variantForHand } from "../lib/poker/table"
+import { act, createTable, DEFAULT_CONFIG, legalActions, potTotal, requestCajita, startHand } from "../lib/poker/table"
 
 const c = parseCards
 const up = (s: string) => c(s)[0]
@@ -224,17 +224,25 @@ describe("Par o Full en la mesa de La Cajita", () => {
     const g = gameForHand(t, n)
     return g === "parFull" ? g : `${g.game}:${g.deck}`
   }
-  it("entra en la rotación una vuelta entera, como los demás juegos", () => {
-    const rounds = Array.from({ length: 6 }, (_, k) => [1, 2, 3].map((j) => label(k * 3 + j)))
-    for (const r of rounds) expect(new Set(r).size).toBe(1)
-    expect(rounds.map((r) => r[0]).sort()).toEqual([...variants.map((v) => `${v.game}:${v.deck}`), "parFull"].sort())
-    expect(label(19)).toBe(label(1))
+  it("el juego cambia en cada mano y Par o Full es uno más", () => {
+    const first = [1, 2, 3, 4, 5, 6].map((n) => label(n))
+    expect([...first].sort()).toEqual([...variants.map((v) => `${v.game}:${v.deck}`), "parFull"].sort())
+    for (const seats of [2, 3, 4, 5, 6]) {
+      const t = createTable(mixed.config, players(seats))
+      for (let n = 1; n <= 100; n++) expect(label(n + 1, t)).not.toBe(label(n, t))
+    }
   })
-  it("sin Par o Full rota como antes, y solo es siempre Par o Full", () => {
+  it("cada juego pasa por todos los lugares de la mesa, también con 6 jugadores", () => {
+    const t = createTable(mixed.config, players(6))
+    const seen = new Set(Array.from({ length: 36 }, (_, i) => `${label(i + 1, t)} ${i % 6}`))
+    expect(seen.size).toBe(36)
+  })
+  it("sin Par o Full rota entre los demás, y solo es siempre Par o Full", () => {
     const plain = createTable({ ...DEFAULT_CONFIG, variants }, players(3))
     const solo = createTable({ ...DEFAULT_CONFIG, parFull: "solo" }, players(3))
     for (let n = 1; n <= 30; n++) {
-      expect(gameForHand(plain, n)).toEqual(variantForHand(plain, n))
+      expect(gameForHand(plain, n)).not.toBe("parFull")
+      expect(gameForHand(plain, n)).not.toEqual(gameForHand(plain, n + 1))
       expect(gameForHand(solo, n)).toBe("parFull")
     }
   })
