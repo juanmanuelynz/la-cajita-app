@@ -1,10 +1,12 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react"
-import { Check, X, Equal, Flame, ChevronDown } from "lucide-react"
+import { BookOpen, Check, X, Equal, Flame, ChevronDown } from "lucide-react"
 import { playSequence, playSound, type SoundName } from "@/lib/sounds"
 import type { Variant } from "@/lib/poker/variants"
 import { answerContext, type DrillId } from "@/lib/poker/training"
+import { callCounts } from "@/lib/poker/explain"
+import type { PokerMode } from "@/lib/poker/modes"
 import { withDifficulty, type Difficulty } from "@/lib/poker/difficulty"
 import { cn } from "@/lib/utils"
 
@@ -17,6 +19,81 @@ export const TrainingContext = createContext<{
   /** Dificultad según el nivel de quien entrena (sin nombre elegido o en el desafío: media). */
   difficulty?: Difficulty
 }>({})
+
+/**
+ * Abrir una lección de Aprender encima del ejercicio, sin perderlo. Lo pone
+ * Entrenar. `mode`: para no mandar a una lección de luz a quien está en Torneo.
+ */
+export const LessonContext = createContext<{ mode: PokerMode; open: (id: number, variant: Variant) => void } | null>(null)
+
+/** Botón a la lección del tema, al final de la explicación. */
+export function LessonButton({ id, variant }: { id: number; variant: Variant }) {
+  const ctx = useContext(LessonContext)
+  if (!ctx) return null
+  return (
+    <button
+      type="button"
+      onClick={() => ctx.open(id, variant)}
+      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold active:bg-muted"
+    >
+      <BookOpen className="h-4 w-4 text-primary" />
+      Ver la lección
+    </button>
+  )
+}
+
+/** La parte larga de una explicación, para quien la quiera. */
+export function More({ title = "La cuenta completa", children }: { title?: string; children: ReactNode }) {
+  return (
+    <details className="group rounded-xl bg-muted/40 px-3">
+      <summary className="flex min-h-11 cursor-pointer select-none list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-2 pb-3">{children}</div>
+    </details>
+  )
+}
+
+/** "De cada 10 veces que pagás…": la cuenta en veces y pesos. */
+export function CallCounts({
+  pot,
+  bet,
+  equity,
+  close,
+  ties = false,
+}: {
+  pot: number
+  bet: number
+  equity: number
+  close: boolean
+  /** Hay cartas con las que se empata: en `equity` van a medias. */
+  ties?: boolean
+}) {
+  const c = callCounts(pot, bet, equity)
+  return (
+    <div>
+      <p>
+        De cada {c.n} veces que pagás, más o menos{ties && " (dos empates cuentan como una ganada)"}:
+      </p>
+      <ul className="mt-1 space-y-0.5 tabular-nums">
+        <li>
+          Ganás {c.wins}: <b className="text-emerald-500">+{pesos(c.won)}</b>
+        </li>
+        <li>
+          Perdés {c.losses}: <b className="text-rose-500">−{pesos(c.lost)}</b>
+        </li>
+      </ul>
+      <p className="mt-1 font-medium">
+        {close
+          ? "Es casi lo mismo pagar que irte."
+          : c.total > 0
+            ? `Te quedan ${pesos(c.total)} a favor: conviene call.`
+            : `Te quedan ${pesos(-c.total)} en contra: conviene fold.`}
+      </p>
+    </div>
+  )
+}
 
 /** Props comunes de los ejercicios. Con `preset` muestran una situación dada (Desafío del día). */
 export interface DrillProps<T> {
@@ -128,6 +205,7 @@ export function DrillShell({
   onNext,
   children,
   feedback,
+  yours,
   headline,
   nextLabel = "Siguiente",
 }: {
@@ -139,6 +217,8 @@ export function DrillShell({
   onNext: () => void
   children: ReactNode
   feedback?: ReactNode
+  /** Si erró: qué pasó con lo que eligió. Se ve sin abrir "Ver por qué". */
+  yours?: ReactNode
   /** El dato clave de la respuesta, en grande, arriba de la explicación. */
   headline?: ReactNode
   nextLabel?: string
@@ -219,6 +299,7 @@ export function DrillShell({
           ref={sheetRef}
           verdict={verdict}
           headline={headline}
+          yours={yours}
           feedback={feedback}
           nextLabel={nextLabel}
           onNext={onNext}
@@ -249,6 +330,7 @@ function AnswerSheet({
   ref,
   verdict,
   headline,
+  yours,
   feedback,
   nextLabel,
   onNext,
@@ -256,6 +338,7 @@ function AnswerSheet({
   ref: Ref<HTMLDivElement>
   verdict: Verdict
   headline?: ReactNode
+  yours?: ReactNode
   feedback?: ReactNode
   nextLabel: string
   onNext: () => void
@@ -284,6 +367,7 @@ function AnswerSheet({
           <div className="text-lg font-semibold">{VERDICT_TEXT[verdict]}</div>
         </div>
         {headline && <div>{headline}</div>}
+        {verdict === "wrong" && yours && <p>{yours}</p>}
         {feedback && (
           <>
             <button

@@ -9,7 +9,8 @@ import { callShare, callsWith, pushShare } from "@/lib/poker/bubble"
 import { BEHIND_EXTRA, CALL_BLINDS, CALL_SOURCE, makeCallShove, type CallShoveDrill as CallData } from "@/lib/poker/call-shove"
 import { describeClass } from "@/lib/poker/preflop"
 import { POSITION_INFO } from "@/lib/poker/positions"
-import { AnswerButton, DrillShell, Stats, answerTone, pct, useDrill, type DrillProps } from "./drill-shell"
+import { explainCallPick } from "@/lib/poker/explain"
+import { AnswerButton, DrillShell, LessonButton, More, Stats, answerTone, pct, useDrill, type DrillProps } from "./drill-shell"
 import { HandGrid } from "./hand-grid"
 import { PotPill, RingTable, type RingSeat } from "./table-view"
 
@@ -78,13 +79,14 @@ export function CallShoveDrill(props: DrillProps<CallData>) {
           />
         </div>
       }
+      yours={explainCallPick(picked, d.equity, d.needPrizes, "en total ")}
       feedback={
         <div className="space-y-3">
           <p>
             {from} ({POSITION_INFO[from].name.toLowerCase()}) va all-in con el {pct(pushShare(d), 0)} de las manos. Contra esas,{" "}
             <b>{describeClass(d.hand)}</b> gana el {pct(d.equity, 0)} de las veces.
           </p>
-          <div>
+          <More>
             <p>Lo que hace falta ganar:</p>
             <ul className="mt-1 space-y-0.5 tabular-nums">
               <li>
@@ -102,13 +104,14 @@ export function CallShoveDrill(props: DrillProps<CallData>) {
                 En total: <b>{pct(d.needPrizes)}</b>
               </li>
             </ul>
-          </div>
-          <div className="space-y-1">
+          </More>
+          <More title="Con qué manos se paga">
             <p>
               En verde, las manos para pagar: el <b>{pct(callShare(d, "prizes"), 0)}</b>.
             </p>
             <HandGrid deck="long" inRange={(h) => callsWith(h, d, "prizes")} highlight={d.hand} />
-          </div>
+          </More>
+          <LessonButton id={22} variant={props.variant} />
           <p className="text-[11px] text-muted-foreground">
             La cuenta es la de{" "}
             <a href={CALL_SOURCE} target="_blank" rel="noreferrer" className="underline">

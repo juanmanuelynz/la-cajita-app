@@ -34,6 +34,8 @@ export function useBackToClose(open: boolean, close: () => void, key: string) {
   useEffect(() => {
     const onPop = () => {
       if (!pushed.current) return // el "atrás" que hicimos nosotros al cerrar, u otra pantalla
+      // Se cerró algo que estaba encima (una lección sobre un ejercicio): la entrada de esta pantalla sigue.
+      if (history.state?.backToClose === key) return
       pushed.current = false
       closeRef.current()
     }

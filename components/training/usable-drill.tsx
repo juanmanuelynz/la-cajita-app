@@ -3,12 +3,11 @@
 import { useState } from "react"
 import { CATEGORY_NAMES, type Cat } from "@/lib/poker/evaluator"
 import { makeUsable, type UsableDrill as UsableData } from "@/lib/poker/drills"
+import { cards as cuantas, explainUsable, lower } from "@/lib/poker/explain"
 import { GAMES } from "@/lib/poker/variants"
 import { CardRow } from "./playing-card"
 import { PokerTable } from "./table-view"
-import { AnswerButton, DrillShell, answerTone, useDrill, type DrillProps } from "./drill-shell"
-
-const cuantas = (n: number) => (n === 1 ? "1 carta" : `${n} cartas`)
+import { AnswerButton, DrillShell, LessonButton, answerTone, useDrill, type DrillProps } from "./drill-shell"
 
 export function UsableDrill(props: DrillProps<UsableData>) {
   const { variant } = props
@@ -38,6 +37,7 @@ export function UsableDrill(props: DrillProps<UsableData>) {
         next()
       }}
       headline={<div className="text-2xl font-black leading-tight">{hand.name}</div>}
+      yours={explainUsable(drill, variant, picked)}
       feedback={
         <div className="space-y-2">
           <p>
@@ -47,13 +47,16 @@ export function UsableDrill(props: DrillProps<UsableData>) {
           {trap && (
             <div className="space-y-1 pt-1">
               <p>
-                <b>La trampa:</b> parece que tenés {trap.name}, pero para armarla usarías {cuantas(ownInTrap)} de tu mano
-                y {cuantas(5 - ownInTrap)} de la mesa.
+                <b>La trampa:</b>{" "}
+                {picked === trap.cat
+                  ? "estas son las cartas que no podés usar juntas."
+                  : `parece que tenés ${lower(trap.name)}, pero para armarla usarías ${cuantas(ownInTrap)} de tu mano y ${cuantas(5 - ownInTrap)} de la mesa.`}
               </p>
               <CardRow sort cards={trap.cards} size="xs" className="opacity-60" />
             </div>
           )}
           <p className="text-muted-foreground">{game.rule}</p>
+          <LessonButton id={variant.game === "holdem" ? (variant.deck === "short" ? 1 : 0) : 2} variant={variant} />
         </div>
       }
     >

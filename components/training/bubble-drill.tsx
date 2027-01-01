@@ -17,7 +17,8 @@ import { ICM_SOURCE } from "@/lib/poker/icm"
 import { describeClass } from "@/lib/poker/preflop"
 import { POSITION_INFO } from "@/lib/poker/positions"
 import { TOURNEY_SOURCE } from "@/lib/poker/tourney"
-import { AnswerButton, DrillShell, Stats, answerTone, pct, useDrill, type DrillProps } from "./drill-shell"
+import { explainCallPick } from "@/lib/poker/explain"
+import { AnswerButton, DrillShell, LessonButton, More, Stats, answerTone, pct, useDrill, type DrillProps } from "./drill-shell"
 import { HandGrid } from "./hand-grid"
 import { PotPill, RingTable, type RingSeat } from "./table-view"
 
@@ -95,13 +96,18 @@ export function BubbleDrill(props: DrillProps<BubbleData>) {
           />
         </div>
       }
+      yours={explainCallPick(picked, d.equity, d.needPrizes, "por los premios ")}
       feedback={
         <div className="space-y-3">
           <p>
             {pos} ({POSITION_INFO[pos].name.toLowerCase()}) va all-in con el {pct(pushShare(d), 0)} de las manos. Contra esas,{" "}
             <b>{describeClass(d.hand)}</b> gana el {pct(d.equity, 0)} de las veces.
           </p>
-          <div>
+          <p>
+            En premios, las fichas que arriesgás valen más que las que podés ganar. Por eso hace falta {pct(d.needPrizes, 0)} y no{" "}
+            {pct(d.needChips, 0)}.
+          </p>
+          <More>
             <p>Lo que valen tus fichas, en parte del total de premios:</p>
             <ul className="mt-1 space-y-0.5 tabular-nums">
               <li>
@@ -114,17 +120,15 @@ export function BubbleDrill(props: DrillProps<BubbleData>) {
                 Si pagás y perdés: <b>{prize(d.value.lose)}</b> (−{prize(d.value.fold - d.value.lose)})
               </li>
             </ul>
-          </div>
-          <p>
-            En premios, las fichas que arriesgás valen más que las que podés ganar. Por eso hace falta {pct(d.needPrizes, 0)} y no {pct(d.needChips, 0)}.
-          </p>
-          <div className="space-y-1">
+          </More>
+          <More title="Con qué manos se paga">
             <p>
               En verde, las manos para pagar: el <b>{pct(callShare(d, "prizes"), 0)}</b>. Contando solo fichas sería el{" "}
               {pct(callShare(d, "chips"), 0)}.
             </p>
             <HandGrid deck="long" inRange={(h) => callsWith(h, d, "prizes")} highlight={d.hand} />
-          </div>
+          </More>
+          <LessonButton id={21} variant={props.variant} />
           <p className="text-[11px] text-muted-foreground">
             Los premios se cuentan con <Src href={ICM_SOURCE.model}>ICM</Src>, que supone que todos juegan igual de bien y no mira las
             ciegas que vienen: con muy pocas fichas a veces hay que jugársela antes. Las manos del all-in son las{" "}

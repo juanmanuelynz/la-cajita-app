@@ -9,7 +9,8 @@ import type { Player } from "@/lib/types"
 import { DAILY_GOAL, goalPoints } from "@/lib/poker/daily-goal"
 import { isGameFree, isMastered, ONLY_HOLDEM_LONG, levelFor, type DrillId, type TrainingSeat, type TrainingStreet, type WeakSpot } from "@/lib/poker/training"
 import { difficultyForLevel, type Difficulty } from "@/lib/poker/difficulty"
-import { TrainingContext } from "@/components/training/drill-shell"
+import { LessonContext, TrainingContext } from "@/components/training/drill-shell"
+import { LessonPeek, type PeekedLesson } from "@/components/training/lesson-peek"
 import { TrainerCard, useTrainingProgress } from "@/components/training/progress-panel"
 import { PracticeSession, QuickSession } from "@/components/training/practice-session"
 import { BankSimulator } from "@/components/training/bank-simulator"
@@ -41,6 +42,7 @@ import type { HandPlace, HandStats } from "@/lib/poker/player-type"
 import { markNanoSeen, nanoSeen, NanoUnlock } from "@/components/training/nano-unlock"
 import { BotTable, NANO_UNLOCK_LEVEL, savedTableInfo, type SavedTable } from "@/components/training/bot-table"
 import type { DeckType } from "@/lib/poker/cards"
+import { track } from "@/lib/track"
 import { HOLDEM_LONG, matches, MIXED, MODES, pickVariant, POKER_MODES, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
 import { decksOf, GAMES, type GameId, type Variant } from "@/lib/poker/variants"
 import type { TrainingProgress } from "@/lib/types"
@@ -404,6 +406,18 @@ export function EntrenarTab({
   }, [playerId, progress])
   const difficulty: Difficulty = playerLevel === null ? "media" : difficultyForLevel(playerLevel)
   const ctx = useMemo(() => ({ onAnswer, difficulty }), [onAnswer, difficulty])
+  // "Ver la lección" en una explicación: se abre encima, sin perder el ejercicio.
+  const [peek, setPeek] = useState<PeekedLesson | null>(null)
+  const lessons = useMemo(
+    () => ({
+      mode,
+      open: (id: number, variant: Variant) => {
+        setPeek({ id, variant })
+        track("poker", "lesson", String(id))
+      },
+    }),
+    [mode],
+  )
 
   // En Calc y las lecciones hay un juego puntual; Manhattan no está en Torneo.
   const calcGame = MODES[mode].games.includes(game) ? game : "holdem"
@@ -504,7 +518,9 @@ export function EntrenarTab({
   }
 
   return (
+    <LessonContext.Provider value={lessons}>
     <TrainingContext.Provider value={ctx}>
+      <LessonPeek peek={peek} onClose={() => setPeek(null)} />
       {unlock && (
         <NanoUnlock
           onAccept={() => challenge(unlock)}
@@ -662,5 +678,6 @@ export function EntrenarTab({
         </TabsContent>
       </Tabs>
     </TrainingContext.Provider>
+    </LessonContext.Provider>
   )
 }

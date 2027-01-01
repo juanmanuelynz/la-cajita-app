@@ -2,9 +2,10 @@
 
 import { useState } from "react"
 import { callEv, makeLuz, type LuzDrill as LuzData } from "@/lib/poker/drills"
+import { explainCallPick } from "@/lib/poker/explain"
 import { cn } from "@/lib/utils"
 import { PotPill, RingTable, type RingSeat } from "./table-view"
-import { AnswerButton, DrillShell, Stats, answerTone, pct, pesos, useDrill, type DrillProps } from "./drill-shell"
+import { AnswerButton, CallCounts, DrillShell, LessonButton, More, Stats, answerTone, pct, pesos, useDrill, type DrillProps } from "./drill-shell"
 
 type Choice = "fold" | "check" | "bet" | "call"
 
@@ -105,25 +106,25 @@ export function LuzDrill(props: DrillProps<LuzData>) {
           <div className="text-xl font-black leading-tight">Fold nunca: el check es gratis</div>
         )
       }
+      yours={bet ? explainCallPick(picked && picked === "call", bet.equity, bet.needed) : "Te fuiste sin que nadie apostara: pasar era gratis."}
       feedback={
         bet ? (
           <div className="space-y-2">
-            <p>
-              Con call ponés {pesos(bet.amount)} para ganar {pesos(drill.pot + bet.amount)} (las luces más su apuesta). Te conviene
-              si ganás al menos {pesos(bet.amount)} ÷ {pesos(drill.pot + 2 * bet.amount)} = <b>{pct(bet.needed)}</b> de las
-              veces.
-            </p>
-            <p>
-              Mano a mano contra su mano ganás el <b>{pct(bet.equity)}</b> (simulando{" "}
-              {bet.samples.toLocaleString("es-AR")} mesas, empates a medias).
-            </p>
-            <p className="font-medium">
-              {pct(bet.equity)} {bet.equity >= bet.needed ? "≥" : "<"} {pct(bet.needed)} →{" "}
-              {bet.close ? "es casi lo mismo: da igual." : bet.shouldCall ? "conviene call." : "conviene fold."}
-            </p>
+            <CallCounts pot={drill.pot} bet={bet.amount} equity={bet.equity} close={bet.close} />
             <p className="text-muted-foreground">
               Con luz el pozo ya arranca con plata, así que para hacer call alcanza con menos chances que si estuviera vacío.
             </p>
+            <More>
+              <p>
+                Con call ponés {pesos(bet.amount)} para ganar {pesos(drill.pot + bet.amount)} (las luces más su apuesta). Te conviene si
+                ganás al menos {pesos(bet.amount)} ÷ {pesos(drill.pot + 2 * bet.amount)} = <b>{pct(bet.needed)}</b> de las veces.
+              </p>
+              <p>
+                Mano a mano contra su mano ganás el <b>{pct(bet.equity)}</b> (simulando {bet.samples.toLocaleString("es-AR")} mesas,
+                empates a medias).
+              </p>
+            </More>
+            <LessonButton id={17} variant={props.variant} />
           </div>
         ) : (
           <div className="space-y-2">

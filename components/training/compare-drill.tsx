@@ -2,8 +2,10 @@
 
 import { useState } from "react"
 import { handTraits, makeCompare, type CompareDrill as CompareData } from "@/lib/poker/drills"
+import { explainCompare, traitDiff } from "@/lib/poker/explain"
 import { PokerTable, type TableSeat } from "./table-view"
-import { DrillShell, Stats, pct, useDrill, type DrillProps } from "./drill-shell"
+import { OmahaPrinciples } from "./omaha-principles"
+import { DrillShell, LessonButton, More, Stats, pct, useDrill, type DrillProps } from "./drill-shell"
 
 const NAMES = ["Mano A", "Mano B"] as const
 
@@ -14,6 +16,8 @@ export function CompareDrill(props: DrillProps<CompareData>) {
 
   if (!drill) return null
   const answered = verdict !== null
+  const why = explainCompare(drill, variant)
+  const [onlyA, onlyB] = traitDiff(drill)
 
   return (
     <DrillShell
@@ -35,16 +39,37 @@ export function CompareDrill(props: DrillProps<CompareData>) {
           }))}
         />
       }
+      yours={
+        picked !== null &&
+        `Elegiste la ${NAMES[picked]}: se lleva el ${pct(drill.equity[picked], 0)} del pozo, y la otra el ${pct(drill.equity[1 - picked], 0)}.`
+      }
       feedback={
         <div className="space-y-2">
-          <p>
-            {NAMES[drill.better]} se lleva el {pct(drill.equity[drill.better], 0)} del pozo contra el{" "}
-            {pct(drill.equity[1 - drill.better], 0)} de la otra (simulando {drill.samples.toLocaleString("es-AR")} mesas,
-            los empates cuentan a medias).
+          {why && <p>{why}</p>}
+          {onlyA.length + onlyB.length === 0 ? (
+            !why && <p>Tienen los mismos rasgos: lo que cambia es el valor de las cartas.</p>
+          ) : (
+            <div>
+              <p>En qué se diferencian:</p>
+              <ul className="mt-1 space-y-0.5">
+                {[onlyA, onlyB].map((t, i) => (
+                  <li key={i}>
+                    <b>{NAMES[i]}:</b> {t.length ? t.join(", ") : "nada que la otra no tenga"}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="text-muted-foreground">
+            Los porcentajes salen de simular {drill.samples.toLocaleString("es-AR")} mesas, con los empates a medias. No miden cuánto pesa
+            cada diferencia por separado.
           </p>
           {variant.game === "omaha" && (
-            <p className="text-muted-foreground">En Jugadas tenés los principios para elegir manos de Omaha.</p>
+            <More title="Cómo elegir manos en Omaha">
+              <OmahaPrinciples variant={variant} />
+            </More>
           )}
+          {variant.game === "holdem" && variant.deck === "short" && <LessonButton id={1} variant={variant} />}
         </div>
       }
     >

@@ -18,7 +18,7 @@ import {
   type TourneyMode,
 } from "@/lib/poker/tourney"
 import { cn } from "@/lib/utils"
-import { AnswerButton, DrillShell, answerTone, pct, useDrill, type DrillProps } from "./drill-shell"
+import { AnswerButton, DrillShell, LessonButton, answerTone, pct, useDrill, type DrillProps } from "./drill-shell"
 import { HandGrid } from "./hand-grid"
 import { RingTable, type RingSeat } from "./table-view"
 
@@ -152,12 +152,18 @@ export function TourneyDrill(props: DrillProps<TourneyData>) {
             </div>
           </div>
         }
+        yours={
+          picked !== null &&
+          `${picked ? (push ? "Fuiste all-in" : "Subiste") : "Hiciste fold"}, pero desde ${drill.pos} ${describeClass(drill.hand)} ${limitText(drill.mode, drill.group, drill.hand)}. Tenés ${drill.stack}.`
+        }
         feedback={
           <div className="space-y-2">
-            <p>
-              Desde {drill.pos}, <b>{describeClass(drill.hand)}</b> {limitText(drill.mode, drill.group, drill.hand)}. Tenés{" "}
-              {drill.stack}.
-            </p>
+            {picked === drill.play && (
+              <p>
+                Desde {drill.pos}, <b>{describeClass(drill.hand)}</b> {limitText(drill.mode, drill.group, drill.hand)}. Tenés{" "}
+                {drill.stack}.
+              </p>
+            )}
             {strong && (
               <p>
                 Con una mano así y 10 ciegas o más, la fuente prefiere subir chico para que te paguen; entre all-in y fold,
@@ -170,11 +176,15 @@ export function TourneyDrill(props: DrillProps<TourneyData>) {
               </b>{" "}
               {POSITION_INFO[drill.pos].hint}
             </p>
+            <p>
+              En verde, las manos para {push ? "ir all-in" : "subir"} desde ahí: el <b>{share}</b>. La tuya, con borde dorado.
+            </p>
             <HandGrid
               deck="long"
               inRange={(h) => tourneyPlays(drill.mode, drill.group, h, drill.stack)}
               highlight={drill.hand}
             />
+            <LessonButton id={push ? 16 : 8} variant={props.variant} />
             <TourneySource mode={drill.mode} />
           </div>
         }

@@ -1,14 +1,16 @@
 "use client"
 
-import { useState } from "react"
+import { useContext, useState } from "react"
 import { callEv, makePotOdds, type PotOddsDrill as PotOddsData } from "@/lib/poker/drills"
-import { AnswerButton, DrillShell, Stats, answerTone, pct, pesos, useDrill, type DrillProps } from "./drill-shell"
-import { OutsMath, SpotView } from "./outs-drill"
+import { explainCallPick } from "@/lib/poker/explain"
+import { AnswerButton, CallCounts, DrillShell, LessonButton, LessonContext, More, Stats, answerTone, pct, pesos, useDrill, type DrillProps } from "./drill-shell"
+import { OutsList, OutsMath, SpotView } from "./outs-drill"
 
 export function PotOddsDrill(props: DrillProps<PotOddsData>) {
   const { variant } = props
   const { drill, verdict, score, answer, next, inChallenge } = useDrill("potOdds", props, makePotOdds)
   const [picked, setPicked] = useState<"call" | "fold" | null>(null)
+  const lessons = useContext(LessonContext)
 
   if (!drill) return null
   const answered = verdict !== null
@@ -56,23 +58,36 @@ export function PotOddsDrill(props: DrillProps<PotOddsData>) {
           ]}
         />
       }
+      yours={explainCallPick(picked && picked === "call", equity, needed)}
       feedback={
         <div className="space-y-2">
-          <p>
-            Con call ponés {pesos(bet)} para ganar {pesos(pot + bet)} (lo que hay en el pozo más su apuesta). Para que te convenga
-            tenés que ganar al menos {pesos(bet)} ÷ {pesos(pot + 2 * bet)} = <b>{pct(needed)}</b> de las veces.
-          </p>
-          {allIn ? (
+          <CallCounts pot={pot} bet={bet} equity={equity} close={drill.close} ties={drill.ties.length > 0} />
+          <More>
             <p>
-              Con turn y river por salir, tu chance exacta de ganar es <b>{pct(equity)}</b>.
+              Con call ponés {pesos(bet)} para ganar {pesos(pot + bet)} (lo que hay en el pozo más su apuesta). Para que te convenga tenés
+              que ganar al menos {pesos(bet)} ÷ {pesos(pot + 2 * bet)} = <b>{pct(needed)}</b> de las veces.
             </p>
-          ) : (
-            <OutsMath variant={variant} outs={drill.outs} ties={drill.ties} unseen={drill.unseen} street="turn" />
+            {allIn ? (
+              <p>
+                Con turn y river por salir, tu chance exacta de ganar es <b>{pct(equity)}</b>.
+              </p>
+            ) : (
+              <>
+                <OutsMath variant={variant} outs={drill.outs.length} unseen={drill.unseen} street="turn" />
+                {drill.ties.length > 0 && (
+                  <p>
+                    Con {drill.ties.length} más empatás: contadas a medias, te da <b>{pct(equity)}</b>.
+                  </p>
+                )}
+              </>
+            )}
+          </More>
+          {!allIn && (
+            <More title={`Tus outs: ${drill.outs.length}`}>
+              <OutsList spot={drill} variant={variant} />
+            </More>
           )}
-          <p className="font-medium">
-            {pct(equity)} {equity >= needed ? "≥" : "<"} {pct(needed)} →{" "}
-            {drill.close ? "es casi lo mismo: da igual." : drill.shouldCall ? "conviene call." : "conviene fold."}
-          </p>
+          {lessons?.mode === "cajita" && <LessonButton id={17} variant={variant} />}
         </div>
       }
     >

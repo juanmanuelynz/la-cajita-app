@@ -4,10 +4,11 @@ import { useState } from "react"
 import type { Card } from "@/lib/poker/cards"
 import type { BestHand } from "@/lib/poker/evaluator"
 import { makeOuts, type OutsDrill as OutsData } from "@/lib/poker/drills"
+import { explainOutsPick, falseOuts, groupOuts } from "@/lib/poker/explain"
 import type { Variant } from "@/lib/poker/variants"
 import { CardRow } from "./playing-card"
 import { PokerTable, TableChip } from "./table-view"
-import { AnswerButton, DrillShell, answerTone, Stats, pct, pesos, useDrill, type DrillProps } from "./drill-shell"
+import { AnswerButton, DrillShell, More, answerTone, Stats, pct, pesos, useDrill, type DrillProps } from "./drill-shell"
 
 /** Mesa + tu mano + la del rival (a la vista, para practicar). */
 export function SpotView({
@@ -51,45 +52,68 @@ export function SpotView({
   )
 }
 
-/** Explicación de cuánto vale cada out. */
+/** Con qué ganás: los outs separados por jugada, y los que parecen y no alcanzan. */
+export function OutsList({ spot, variant }: { spot: Pick<OutsData, "hero" | "villain" | "board" | "heroHand" | "outs" | "ties">; variant: Variant }) {
+  const groups = groupOuts(spot.hero, spot.board, spot.outs, variant)
+  const fakes = falseOuts(spot, variant)
+  return (
+    <div className="space-y-2">
+      {groups.map((g) => (
+        <div key={g.cat}>
+          <p className="mb-1">
+            <b>{g.cards.length}</b> para ganar con {g.name}
+          </p>
+          <CardRow sort cards={g.cards} size="xs" />
+        </div>
+      ))}
+      {fakes.length > 0 && (
+        <div>
+          <p className="mb-1">
+            <b>Ojo:</b> {fakes.length === 1 ? "esta te mejora, pero no alcanza" : "estas te mejoran, pero no alcanzan"}: el rival sigue adelante.
+          </p>
+          <CardRow sort cards={fakes} size="xs" className="opacity-60" />
+        </div>
+      )}
+      {spot.ties.length > 0 && (
+        <div>
+          <p className="mb-1">{spot.ties.length === 1 ? "Con esta empatás" : "Con estas empatás"}:</p>
+          <CardRow sort cards={spot.ties} size="xs" className="opacity-60" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Cuánto vale cada out. */
 export function OutsMath({
   variant,
-  outs,
-  ties,
+  outs: n,
   unseen,
   street,
 }: {
   variant: Variant
-  outs: readonly Card[]
-  ties: readonly Card[]
+  outs: number
   unseen: number
   street: "flop" | "turn"
 }) {
-  const n = outs.length
   const nextCard = street === "flop" ? "el turn" : "el river"
   return (
-    <div className="space-y-2">
+    <>
       <p>
-        Tenés <b>{n} outs</b>: cartas que te ponen adelante en {nextCard}.
-        {ties.length > 0 && ` Además ${ties.length} te dejan empatado.`}
-      </p>
-      <CardRow sort cards={outs} size="xs" />
-      <p>
-        Quedan {unseen} cartas en el mazo, así que la chance de ligar en {nextCard} es {n} ÷ {unseen} ={" "}
-        <b>{pct(n / unseen)}</b>.
+        Quedan {unseen} cartas sin ver, así que la chance de ligar en {nextCard} es {n} ÷ {unseen} = <b>{pct(n / unseen)}</b>.
       </p>
       {variant.deck === "long" ? (
         <p className="text-muted-foreground">
-          Regla rápida: outs × 2 ≈ % para una carta ({n} × 2 = {n * 2}%)
+          Para hacerla de memoria: outs × 2 ≈ % para una carta ({n} × 2 = {n * 2}%)
           {street === "flop" && <>; outs × 4 ≈ % hasta el river ({n} × 4 = {n * 4}%)</>}.
         </p>
       ) : (
         <p className="text-muted-foreground">
-          En Short deck quedan menos cartas, así que cada out vale más: ≈ {pct(1 / unseen)} cada uno (en Long deck
-          es ≈ 2%). La regla de «× 2» se queda corta acá.
+          En Short quedan menos cartas, así que cada out vale más: ≈ {pct(1 / unseen)} cada uno (en Long es ≈ 2%). La regla de «× 2»
+          se queda corta acá.
         </p>
       )}
-    </div>
+    </>
   )
 }
 
@@ -126,15 +150,19 @@ export function OutsDrill(props: DrillProps<OutsData>) {
           ]}
         />
       }
+      yours={explainOutsPick(picked, correct)}
       feedback={
         <div className="space-y-2">
-          <OutsMath variant={variant} outs={drill.outs} ties={drill.ties} unseen={drill.unseen} street={drill.street} />
-          {drill.riverEquity !== undefined && (
-            <p className="text-muted-foreground">
-              Contando turn y river juntos (y que el rival también puede mejorar), tu chance exacta de ganar es{" "}
-              <b>{pct(drill.riverEquity)}</b>.
-            </p>
-          )}
+          <OutsList spot={drill} variant={variant} />
+          <More title={`La chance de ligar: ${pct(drill.nextCardPct, 0)}`}>
+            <OutsMath variant={variant} outs={correct} unseen={drill.unseen} street={drill.street} />
+            {drill.riverEquity !== undefined && (
+              <p className="text-muted-foreground">
+                Contando turn y river juntos (y que el rival también puede mejorar), tu chance exacta de ganar es{" "}
+                <b>{pct(drill.riverEquity)}</b>.
+              </p>
+            )}
+          </More>
         </div>
       }
     >

@@ -2,10 +2,11 @@
 
 import { useState } from "react"
 import { makeWhoWins, type WhoWinsDrill as WhoWinsData } from "@/lib/poker/drills"
+import { explainWhoWins } from "@/lib/poker/explain"
 import { GAMES } from "@/lib/poker/variants"
 import { CardRow } from "./playing-card"
 import { PokerTable, type TableSeat } from "./table-view"
-import { AnswerButton, DrillShell, answerTone, useDrill, type DrillProps } from "./drill-shell"
+import { AnswerButton, DrillShell, LessonButton, answerTone, useDrill, type DrillProps } from "./drill-shell"
 
 const TIE = -1
 
@@ -17,6 +18,7 @@ export function WhoWinsDrill(props: DrillProps<WhoWinsData>) {
   if (!drill) return null
   const answered = verdict !== null
   const isTie = drill.winners.length > 1
+  const why = explainWhoWins(drill, variant, picked)
 
   const choose = (i: number) => {
     if (answered) return
@@ -44,15 +46,15 @@ export function WhoWinsDrill(props: DrillProps<WhoWinsData>) {
           <div className="text-base font-semibold text-muted-foreground">{drill.hands[drill.winners[0]].name}</div>
         </div>
       }
+      yours={why.yours}
       feedback={
-        <div className="space-y-1">
-          <p>
-            {isTie
-              ? `Reparten: ${drill.winners.map((i) => `Jugador ${i + 1}`).join(" y ")} con ${drill.hands[drill.winners[0]].name}.`
-              : `Gana el Jugador ${drill.winners[0] + 1} con ${drill.hands[drill.winners[0]].name}.`}
-          </p>
+        <div className="space-y-2">
+          {why.lines.map((l) => (
+            <p key={l}>{l}</p>
+          ))}
           {variant.game !== "holdem" && <p className="text-muted-foreground">{GAMES[variant.game].rule}</p>}
           <p className="text-muted-foreground">Abajo de la mesa, las 5 cartas con las que juega cada uno.</p>
+          <LessonButton id={variant.game === "holdem" ? (variant.deck === "short" ? 1 : 0) : 2} variant={variant} />
         </div>
       }
     >
