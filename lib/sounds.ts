@@ -74,7 +74,7 @@ export function setSoundEnabled(on: boolean) {
     // modo privado o storage bloqueado: queda en memoria
   }
   listeners.forEach((l) => l())
-  if (on && ctx) {
+  if (on) {
     preloaded = true
     preloadAll()
   }
@@ -157,7 +157,6 @@ export function preloadSounds(names: SoundName[]) {
   void loadAll(names)
 }
 
-let sessionSet = false
 let preloaded = false
 
 // iOS a veces no reanuda más el contexto después de cambiar de app, de una
@@ -167,6 +166,7 @@ let preloaded = false
 // de un toque). Los sonidos ya cargados sirven igual.
 const CHECK_MS = 400
 let broken = false
+let stuckAt = 0
 let checking = false
 
 function checkClock(c: AudioContext) {
@@ -178,6 +178,7 @@ function checkClock(c: AudioContext) {
     // Con la app en segundo plano es normal que esté en pausa.
     if (c !== ctx || document.visibilityState === "hidden") return
     broken = c.state !== "running" || c.currentTime === before
+    stuckAt = c.currentTime
   }, CHECK_MS)
 }
 
@@ -193,21 +194,15 @@ const GESTURES = new Set(["touchend", "click", "keydown"])
 
 function unlock(e: Event) {
   const gesture = GESTURES.has(e.type)
-  if (gesture && broken) rebuild()
+  if (gesture && broken) {
+    // Al abrir la app el audio puede tardar en arrancar: si mientras tanto
+    // despertó solo, no se toca.
+    if (ctx?.state === "running" && ctx.currentTime > stuckAt) broken = false
+    else rebuild()
+  }
   const c = getContext()
   if (!c) return
   if (gesture && isSoundEnabled()) checkClock(c)
-  // iOS 16.4+: "ambient" respeta el botón de silencio y no corta la música
-  // que esté sonando en el teléfono.
-  const nav = navigator as Navigator & { audioSession?: { type: string } }
-  if (!sessionSet && nav.audioSession) {
-    sessionSet = true
-    try {
-      nav.audioSession.type = "ambient"
-    } catch {
-      // no soportado
-    }
-  }
   // iOS suspende o "interrumpe" el contexto al cambiar de app o bloquear el
   // teléfono: hay que reanudarlo dentro de un toque, cada vez que pase.
   if (c.state !== "running") {
@@ -234,6 +229,21 @@ function unlock(e: Event) {
 const UNLOCK_EVENTS = ["touchend", "click", "keydown", "pointerdown"] as const
 if (typeof window !== "undefined") {
   UNLOCK_EVENTS.forEach((e) => window.addEventListener(e, unlock, { capture: true, passive: true }))
+  // iOS 16.4+: "ambient" respeta el botón de silencio y no corta la música que
+  // esté sonando en el teléfono. Se pide al abrir, no en medio del primer toque.
+  const nav = navigator as Navigator & { audioSession?: { type: string } }
+  try {
+    if (nav.audioSession) nav.audioSession.type = "ambient"
+  } catch {
+    // no soportado
+  }
+  // Los archivos se cargan al abrir la app (para eso no hace falta un toque):
+  // si se esperaba al primero, ese sonido llegaba tarde y se descartaba.
+  setTimeout(() => {
+    if (preloaded || !isSoundEnabled()) return
+    preloaded = true
+    preloadAll()
+  }, 300)
 }
 
 export interface PlayOptions {

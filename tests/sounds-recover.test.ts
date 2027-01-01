@@ -93,6 +93,23 @@ describe("El sonido se recupera solo", () => {
       expect(made[0].closed).toBe(true)
       expect(made[1].played).toBe(1)
     })
+  it("si al abrir arranca lento pero despierta solo, no se rehace", async () => {
+    next = "stuck"
+    await app()
+    await tap()
+    await wait(1000)
+    made[0].mode = "ok"
+    await made[0].resume()
+    await wait(200)
+    await tap()
+    expect(made).toHaveLength(1)
+  })
+  it("los archivos se cargan al abrir, sin esperar el primer toque", async () => {
+    await app()
+    await wait(500)
+    expect(fetch).toHaveBeenCalled()
+    expect(made).toHaveLength(0)
+  })
   it("en segundo plano, que esté en pausa no cuenta como trabado", async () => {
     await app()
     await tap()
