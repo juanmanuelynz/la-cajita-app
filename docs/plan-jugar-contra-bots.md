@@ -451,7 +451,7 @@ Par o Full entran hasta 6. Una mesa ya abierta sigue con los juegos que tenía. 
 reglas publicadas: son las que dio el grupo el 30/12/2026. Motor en
 `lib/poker/par-full.ts` (usa las apuestas y los pozos de `table.ts`), bots en
 `lib/poker/par-full-bot.ts`, lo propio de la pantalla en `components/training/par-full-hand.tsx`,
-reglas para leer en `components/training/par-full-rules.tsx` (la mesa y la lección
+reglas para leer en `components/training/par-full-rules.tsx` (solo en la lección
 18), tests en `tests/par-full.test.ts`.
 
 ### Reglas confirmadas

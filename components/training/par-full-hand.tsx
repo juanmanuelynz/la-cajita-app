@@ -11,7 +11,6 @@ import { RANK_LABELS, rankOf, sortHigh, type Card } from "@/lib/poker/cards"
 import { actParFull, canOpen, changeCards, flopShown, MAX_CHANGE, PHASE_NAMES, redeal, shownOpenings, type PFState } from "@/lib/poker/par-full"
 import { parFullChange, parFullDecide } from "@/lib/poker/par-full-bot"
 import { cn } from "@/lib/utils"
-import { ParFullRules } from "./par-full-rules"
 import { CardBack, CardRow, PlayingCard } from "./playing-card"
 import type { RingSeat } from "./table-view"
 
@@ -189,22 +188,6 @@ export function ParFullOpenings({ s, name }: { s: PFState; name: (seat: number) 
           {o.hole.length > 0 && <CardRow sort cards={o.hole} size="xs" className="shrink-0 flex-nowrap" />}
         </div>
       ))}
-    </div>
-  )
-}
-
-export function ParFullHelp() {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="space-y-2">
-      <Button variant="outline" size="sm" className="w-full" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        {open ? "Ocultar reglas" : "Cómo se juega Par o Full"}
-      </Button>
-      {open && (
-        <div className="rounded-2xl border p-3">
-          <ParFullRules />
-        </div>
-      )}
     </div>
   )
 }

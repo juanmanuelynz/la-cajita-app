@@ -67,7 +67,7 @@ import { GAMES, isOffered, type Variant } from "@/lib/poker/variants"
 import { MIXED, MODES, modeVariants, validFilter, type PokerMode, type VariantFilter } from "@/lib/poker/modes"
 import { gamesConfig, savedGames, TABLE_GAMES, tableGameName, type TableGame } from "@/lib/poker/table-games"
 import { gameForHand, PF_MAX_SEATS, shownOpenings, startParFull, winningParFull, actParFull, type PFState } from "@/lib/poker/par-full"
-import { OpeningNote, ParFullBoard, ParFullHelp, ParFullOpenings, ParFullPanel, ParFullPhase, parFullSeats, parFullTurn, useParFullHand } from "./par-full-hand"
+import { OpeningNote, ParFullBoard, ParFullOpenings, ParFullPanel, ParFullPhase, parFullSeats, parFullTurn, useParFullHand } from "./par-full-hand"
 import { NanoIntro } from "./nano-intro"
 import { CardRow, deckClass } from "./playing-card"
 import { PotPill, RingTable, type RingSeat } from "./table-view"
@@ -2049,7 +2049,8 @@ export function BotTable({
       )}
 
       {tour && <PositionsHelp h={h} />}
-      {pf ? <ParFullHelp /> : <WhoIsWho t={table} />}
+      {/* En Par o Full el estilo de cada bot no cuenta; las reglas están en Aprender. */}
+      {!pf && <WhoIsWho t={table} />}
 
       <div className="flex items-center justify-between gap-2 pt-1">
         {!r && canAsk ? (

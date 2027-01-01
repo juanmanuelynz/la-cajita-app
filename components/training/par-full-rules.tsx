@@ -1,5 +1,5 @@
-// Las reglas de Par o Full (del grupo, 30/12/2026): las usan la mesa ("Cómo se
-// juega") y la lección de Aprender.
+// Las reglas de Par o Full (del grupo, 30/12/2026): van en la lección de
+// Aprender.
 
 import { parseCards } from "@/lib/poker/cards"
 import { CardBack, CardRow } from "./playing-card"
