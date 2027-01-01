@@ -103,14 +103,33 @@ function getContext(): AudioContext | null {
   return ctx
 }
 
+/** Si tarda más que esto se da por perdida y se vuelve a intentar la próxima vez. */
+const LOAD_TIMEOUT_MS = 8000
+
+/**
+ * Decodifica sin usar el contexto que suena: en iOS, si ese está en pausa, la
+ * decodificación puede no terminar nunca. El resultado sirve en cualquiera.
+ */
+function decode(data: ArrayBuffer): Promise<AudioBuffer> {
+  if (typeof OfflineAudioContext !== "undefined") return new OfflineAudioContext(1, 1, 44100).decodeAudioData(data)
+  const c = getContext()
+  return c ? c.decodeAudioData(data) : Promise.reject(new Error("sin audio"))
+}
+
 function load(file: string): Promise<AudioBuffer | null> {
   let p = buffers.get(file)
   if (!p) {
-    const c = getContext()
-    if (!c) return Promise.resolve(null)
-    p = fetch(soundUrl(file))
+    if (typeof window === "undefined") return Promise.resolve(null)
+    const get = fetch(soundUrl(file))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-      .then((data) => c.decodeAudioData(data))
+      .then(decode)
+    // Sin este límite, una carga que se cuelga dejaba mudo ese sonido hasta cerrar la app.
+    let timer: ReturnType<typeof setTimeout>
+    const late = new Promise<never>((_, no) => {
+      timer = setTimeout(() => no(new Error("tardó demasiado")), LOAD_TIMEOUT_MS)
+    })
+    p = Promise.race([get, late])
+      .finally(() => clearTimeout(timer))
       .catch(() => {
         buffers.delete(file) // reintenta la próxima vez (p. ej. volvió la conexión)
         return null
@@ -141,9 +160,43 @@ export function preloadSounds(names: SoundName[]) {
 let sessionSet = false
 let preloaded = false
 
-function unlock() {
+// iOS a veces no reanuda más el contexto después de cambiar de app, de una
+// llamada o de bloquear el teléfono, o dice "running" con el reloj parado: queda
+// todo mudo hasta cerrar la app. Después de cada toque se mira si el reloj
+// avanza; si no, en el toque siguiente se arma uno nuevo (tiene que ser dentro
+// de un toque). Los sonidos ya cargados sirven igual.
+const CHECK_MS = 400
+let broken = false
+let checking = false
+
+function checkClock(c: AudioContext) {
+  if (checking) return
+  checking = true
+  const before = c.currentTime
+  setTimeout(() => {
+    checking = false
+    // Con la app en segundo plano es normal que esté en pausa.
+    if (c !== ctx || document.visibilityState === "hidden") return
+    broken = c.state !== "running" || c.currentTime === before
+  }, CHECK_MS)
+}
+
+function rebuild() {
+  const old = ctx
+  broken = false
+  ctx = null
+  void old?.close().catch(() => {})
+}
+
+/** Los toques que iOS acepta para habilitar audio (apoyar el dedo todavía no). */
+const GESTURES = new Set(["touchend", "click", "keydown"])
+
+function unlock(e: Event) {
+  const gesture = GESTURES.has(e.type)
+  if (gesture && broken) rebuild()
   const c = getContext()
   if (!c) return
+  if (gesture && isSoundEnabled()) checkClock(c)
   // iOS 16.4+: "ambient" respeta el botón de silencio y no corta la música
   // que esté sonando en el teléfono.
   const nav = navigator as Navigator & { audioSession?: { type: string } }
