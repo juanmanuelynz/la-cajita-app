@@ -189,8 +189,8 @@ function checkClock(c: AudioContext) {
 
 /**
  * Tira el contexto; el próximo toque arma otro. Se hace siempre que se sale de
- * la app, sin mirar si quedó bien: en iPhone puede volver diciendo "running" y
- * con el reloj andando, pero sin que se escuche nada.
+ * la app, sin mirar si quedó bien: según otros desarrolladores, en iPhone puede
+ * volver diciendo "running" y con el reloj andando, pero sin que se escuche nada.
  */
 function discard() {
   const old = ctx
