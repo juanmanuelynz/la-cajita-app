@@ -993,6 +993,30 @@
   border-radius: 5px;
 }
 
+/* Paño de las mesas: Long verde, Short azul (pedido el 31/12/2026). Los dos con
+   la misma luminosidad: cambia el color, no la fuerza. En modo claro son tintes
+   suaves, para que el texto oscuro se lea. */
+:root {
+  --felt-center: oklch(0.87 0.08 163);
+  --felt-line: oklch(0.596 0.145 163 / 0.6);
+  --felt-line-in: oklch(0.596 0.145 163 / 0.25);
+}
+.deck-short {
+  --felt-center: oklch(0.87 0.06 258);
+  --felt-line: oklch(0.55 0.15 258 / 0.6);
+  --felt-line-in: oklch(0.55 0.15 258 / 0.25);
+}
+.dark {
+  --felt-center: oklch(0.37 0.08 163);
+  --felt-line: oklch(0.696 0.15 163 / 0.6);
+  --felt-line-in: oklch(0.696 0.15 163 / 0.25);
+}
+.dark .deck-short {
+  --felt-center: oklch(0.37 0.095 258);
+  --felt-line: oklch(0.7 0.14 255 / 0.6);
+  --felt-line-in: oklch(0.7 0.14 255 / 0.25);
+}
+
 /* Cara de las cartas (CARD_FACE). El mazo Short va en crema con dorso dorado:
    se nota de qué mazo es la mano sin leer nada. */
 .card-face {
@@ -1008,11 +1032,6 @@
   --back-to: #7a4a06;
   --back-glow: rgb(253 224 130 / 0.5);
   --back-leaf: #fff7e0;
-  /* La mesa, azul (pedido el 31/12/2026; antes dorada como las cartas): se nota
-     aunque no haya cartas dadas vuelta a la vista. */
-  --felt-center: #14418f;
-  --felt-line: rgb(96 165 250 / 0.8);
-  --felt-line-in: rgb(96 165 250 / 0.3);
 }
 .short-mark {
   display: none;

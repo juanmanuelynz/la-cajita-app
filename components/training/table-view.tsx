@@ -157,11 +157,11 @@ export function PokerTable({
     <div className="px-1 py-3">
       <div
         className={cn(
-          "relative mx-auto flex w-full max-w-[380px] flex-col justify-between rounded-[50%] border border-[var(--felt-line,color-mix(in_oklab,var(--primary)_45%,transparent))] px-6",
+          "relative mx-auto flex w-full max-w-[380px] flex-col justify-between rounded-[50%] border border-[var(--felt-line)] px-6",
           top.length > 0 && bottom.length > 0 ? "min-h-[300px]" : "min-h-[220px]",
-          "bg-[radial-gradient(ellipse_at_center,var(--felt-center,color-mix(in_oklch,var(--primary)_14%,var(--background))),var(--background)_75%)]",
+          "bg-[radial-gradient(ellipse_at_center,var(--felt-center),var(--background)_75%)]",
           // Segunda línea fina adentro, como el borde del paño.
-          "outline outline-1 -outline-offset-[10px] outline-[var(--felt-line-in,color-mix(in_oklab,var(--primary)_15%,transparent))]",
+          "outline outline-1 -outline-offset-[10px] outline-[var(--felt-line-in)]",
         )}
       >
         {row(top, "top")}
@@ -311,9 +311,9 @@ export function RingTable({
       {layout && (
         <div
           className={cn(
-            "absolute rounded-[50%] border border-[var(--felt-line,color-mix(in_oklab,var(--primary)_45%,transparent))]",
-            "bg-[radial-gradient(ellipse_at_center,var(--felt-center,color-mix(in_oklch,var(--primary)_14%,var(--background))),var(--background)_75%)]",
-            "outline outline-1 -outline-offset-[10px] outline-[var(--felt-line-in,color-mix(in_oklab,var(--primary)_15%,transparent))]",
+            "absolute rounded-[50%] border border-[var(--felt-line)]",
+            "bg-[radial-gradient(ellipse_at_center,var(--felt-center),var(--background)_75%)]",
+            "outline outline-1 -outline-offset-[10px] outline-[var(--felt-line-in)]",
           )}
           style={{
             left: layout.felt.x - layout.felt.rx,
