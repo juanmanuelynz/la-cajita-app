@@ -808,7 +808,6 @@ function SetupScreen({
                     En Par o Full los bots de Difícil{nanoUnlocked && ` y ${NANO_NAME}`} juegan como Media, y el estilo de cada uno no cuenta.
                   </p>
                 )}
-                {parFullOf(s, mode) && <ParFullHelp />}
               </Field>
               <Field title="Fichas">
                 <Stepper
