@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTheme } from "next-themes";
 import { LogOut } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,15 +14,13 @@ import type { AuthRole } from "@/lib/auth";
 import { ChangePinButton } from "@/components/change-pin";
 
 /**
- * Tema, sonidos y cerrar sesión. Va en Configuración → Ajustes (y es todo lo
+ * Sonidos y cerrar sesión. Va en Configuración → Ajustes (y es todo lo
  * que ve el invitado ahí) en Poker y en Truco. Pasar de una app a la otra está
  * en las presentaciones de arriba (TrucoPromo en Poker, PokerPromo en Truco).
  */
 export function AjustesCard() {
-  const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const isDark = mounted && theme === "dark";
   const [soundOn, setSoundOn] = useSoundEnabled();
   // El admin entra con APP_PIN (se cambia en Vercel); los demás cambian el suyo acá.
   const [me, setMe] = useState<{ role: AuthRole; name: string | null } | null>(null);
@@ -43,21 +40,6 @@ export function AjustesCard() {
         <CardTitle className="text-xl">Configuración</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex items-center gap-2" suppressHydrationWarning>
-          <span className="text-sm">☀️</span>
-          <Switch
-            checked={isDark}
-            onCheckedChange={(checked) =>
-              setTheme(checked ? "dark" : "light")
-            }
-            aria-label="Cambiar tema"
-          />
-          <span className="text-sm">🌙</span>
-          <span className="ml-2 text-sm" suppressHydrationWarning>
-            Tema {mounted ? (isDark ? "oscuro" : "claro") : ""}
-          </span>
-        </div>
-
         <div className="flex items-center gap-2" suppressHydrationWarning>
           <span className="text-sm">🔇</span>
           <Switch

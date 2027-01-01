@@ -78,10 +78,14 @@ export default function RootLayout({
         <link rel="apple-touch-startup-image" href="/icon-512.png" />
       </head>
       <body className={`${inter.className} ${oswald.variable} ${bebas.variable}`}>
+        {/* Solo modo oscuro: el claro no está trabajado y se sacó el botón
+            (1/1/2027). La clave nueva olvida a quien lo tenía en claro. */}
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
-          enableSystem
+          forcedTheme="dark"
+          storageKey="la-cajita:tema"
+          enableSystem={false}
           disableTransitionOnChange
         >
           {children}

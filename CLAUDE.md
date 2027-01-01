@@ -99,7 +99,7 @@ Tests: `tests/offline.test.ts`, `tests/offline-sync.test.ts`.
 
 ### Components
 - [components/ui/](components/ui/) — shadcn/ui component library (do not modify these directly; regenerate with shadcn CLI if needed)
-- [components/theme-provider.tsx](components/theme-provider.tsx) — next-themes wrapper, default dark mode
+- [components/theme-provider.tsx](components/theme-provider.tsx) — next-themes wrapper; dark only since 01/01/2027, on request (`forcedTheme` in app/layout.tsx, no switch in Ajustes): the light tokens in globals.css are unfinished and unused
 - [components/offline-indicator.tsx](components/offline-indicator.tsx) — thin "Sin señal" strip under the header (in the layout flow, never floating over content), closable with its X, brief "Volvió la señal" when back
 - [components/pwa-install.tsx](components/pwa-install.tsx) — install prompt in Poker and Truco (iPhone steps with "Abrir como app web", "Ya la tengo" since Safari can't know it's installed; Chrome's own prompt on Android). In the installed app, [lib/install-mark.ts](lib/install-mark.ts) (an inline script in `<head>`, before anything else writes storage) marks the install with `ICON_VERSION`, or `old` if storage already had data; an `old` iPhone install is asked to re-add the app for the new icon. Bump `ICON_VERSION` when the icon changes
 - [components/poker-chip.tsx](components/poker-chip.tsx) — SVG poker chip + `ChipSpinner` (the app-wide loading indicator)
