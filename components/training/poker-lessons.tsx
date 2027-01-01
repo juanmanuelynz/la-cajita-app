@@ -447,7 +447,8 @@ export function pokerLessons({ picker, variant }: { picker: ReactNode; variant: 
         <>
           <ParFullRules />
           <Tip>
-            Lo jugás contra bots en la <b>Mesa de La Cajita</b>: entra en la rotación, o elegí &quot;Solo Par o Full&quot; en Más opciones.
+            Lo jugás contra bots en la <b>Mesa de La Cajita</b>: es uno de los juegos que van cambiando. Para jugar solo a este, dejalo
+            como único marcado en Más opciones.
           </Tip>
         </>
       ),
