@@ -95,12 +95,17 @@ const buffers = new Map<string, Promise<AudioBuffer | null>>()
 
 function getContext(): AudioContext | null {
   if (ctx) return ctx
-  if (typeof window === "undefined") return null
+  if (typeof window === "undefined" || document.visibilityState === "hidden") return null
   const AC =
     window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!AC) return null
-  ctx = new AC()
-  return ctx
+  const c = new AC()
+  ctx = c
+  // Una llamada o Siri, sin salir de la app.
+  c.onstatechange = () => {
+    if (c === ctx && (c.state as string) === "interrupted") discard()
+  }
+  return c
 }
 
 /** Si tarda más que esto se da por perdida y se vuelve a intentar la próxima vez. */
@@ -182,7 +187,12 @@ function checkClock(c: AudioContext) {
   }, CHECK_MS)
 }
 
-function rebuild() {
+/**
+ * Tira el contexto; el próximo toque arma otro. Se hace siempre que se sale de
+ * la app, sin mirar si quedó bien: en iPhone puede volver diciendo "running" y
+ * con el reloj andando, pero sin que se escuche nada.
+ */
+function discard() {
   const old = ctx
   broken = false
   ctx = null
@@ -198,7 +208,7 @@ function unlock(e: Event) {
     // Al abrir la app el audio puede tardar en arrancar: si mientras tanto
     // despertó solo, no se toca.
     if (ctx?.state === "running" && ctx.currentTime > stuckAt) broken = false
-    else rebuild()
+    else discard()
   }
   const c = getContext()
   if (!c) return
@@ -229,6 +239,10 @@ function unlock(e: Event) {
 const UNLOCK_EVENTS = ["touchend", "click", "keydown", "pointerdown"] as const
 if (typeof window !== "undefined") {
   UNLOCK_EVENTS.forEach((e) => window.addEventListener(e, unlock, { capture: true, passive: true }))
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") discard()
+  })
+  window.addEventListener("pagehide", discard)
   // iOS 16.4+: "ambient" respeta el botón de silencio y no corta la música que
   // esté sonando en el teléfono. Se pide al abrir, no en medio del primer toque.
   const nav = navigator as Navigator & { audioSession?: { type: string } }

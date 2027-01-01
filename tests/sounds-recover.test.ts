@@ -8,6 +8,7 @@ class FakeContext {
   mode = next
   played = 0
   closed = false
+  onstatechange: (() => void) | null = null
   since = 0
   destination = {}
   constructor() {
@@ -39,6 +40,11 @@ class FakeContext {
   }
 }
 
+const doc = { visibilityState: "visible", addEventListener: (t: string, h: (e: Event) => void) => void (handlers[t] = h) }
+const show = (v: "visible" | "hidden") => {
+  doc.visibilityState = v
+  handlers.visibilitychange({ type: "visibilitychange" } as Event)
+}
 const handlers: Record<string, (e: Event) => void> = {}
 const tap = async () => {
   for (const type of ["pointerdown", "touchend", "click"]) handlers[type]({ type } as Event)
@@ -57,7 +63,8 @@ beforeEach(() => {
   next = "ok"
   fetchFile = () => Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })
   vi.stubGlobal("window", { AudioContext: FakeContext, addEventListener: (t: string, h: (e: Event) => void) => (handlers[t] = h) })
-  vi.stubGlobal("document", { visibilityState: "visible" })
+  doc.visibilityState = "visible"
+  vi.stubGlobal("document", doc)
   vi.stubGlobal("navigator", {})
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} })
   vi.stubGlobal("fetch", vi.fn(() => fetchFile()))
@@ -110,14 +117,33 @@ describe("El sonido se recupera solo", () => {
     expect(fetch).toHaveBeenCalled()
     expect(made).toHaveLength(0)
   })
-  it("en segundo plano, que esté en pausa no cuenta como trabado", async () => {
-    await app()
+  it("al salir y volver se arma uno nuevo, aunque el viejo parezca andar bien", async () => {
+    const { playSound } = await app()
     await tap()
-    made[0].state = "suspended"
-    vi.stubGlobal("document", { visibilityState: "hidden" })
     await wait(1000)
-    await tap()
+    show("hidden")
+    expect(made[0].closed).toBe(true)
+    playSound("chipsBurst") // un bot que juega con la app cerrada
+    await wait(1000)
     expect(made).toHaveLength(1)
+    show("visible")
+    await tap()
+    playSound("chipsBurst")
+    await wait(100)
+    expect(made).toHaveLength(2)
+    expect(made[0].played).toBe(0)
+    expect(made[1].played).toBe(1)
+  })
+  it("una llamada sin salir de la app también lo rehace", async () => {
+    const { playSound } = await app()
+    await tap()
+    made[0].state = "interrupted"
+    made[0].onstatechange?.()
+    await tap()
+    playSound("chipsBurst")
+    await wait(100)
+    expect(made).toHaveLength(2)
+    expect(made[1].played).toBe(1)
   })
   it("una carga que se cuelga se vuelve a intentar", async () => {
     fetchFile = () => new Promise(() => {})
